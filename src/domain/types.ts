@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore'
+import type { Gender } from './patients'
 import type { SpecialtyId } from './specialties'
 
 export type Role = 'owner' | 'staff'
@@ -56,4 +57,21 @@ export interface Invite {
   clinicName: string
   invitedBy: string
   invitedAt: Timestamp
+}
+
+export interface Patient {
+  id: string
+  /** Human-friendly number shown on the register, e.g. P-0042. */
+  code: string
+  name: string
+  /** 10-digit mobile, or '' if the patient has none. */
+  phone: string
+  address: string
+  gender: Gender | null
+  /** Approximate date of birth (YYYY-MM-DD) derived from the age entered. */
+  dob: string | null
+  keywords: string[]
+  createdAt: Timestamp
+  createdBy: string
+  updatedAt: Timestamp
 }

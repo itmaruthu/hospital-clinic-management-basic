@@ -7,6 +7,8 @@ rules_version = '2';
 //   clinics/{clinicId}/members/{uid}       who can use the clinic and their role (owner | staff)
 //   clinics/{clinicId}/services/{id}       fee master (consultation, injection, ...)
 //   clinics/{clinicId}/invites/{phone}     pending staff invites, keyed by +91 phone number
+//   clinics/{clinicId}/patients/{id}       patient register
+//   clinics/{clinicId}/counters/{name}     running numbers (patient codes)
 //   userClinics/{uid}                      pointer: which clinic this login belongs to
 //
 // Principle: a signed-in user can only touch a clinic's data if they are an
@@ -82,6 +84,17 @@ service cloud.firestore {
         && (d.price is int || d.price is float) && d.price >= 0 && d.price <= 1000000
         && d.active is bool
         && d.sortOrder is int;
+    }
+
+    function validPatient(d) {
+      return d.keys().hasOnly(['code', 'name', 'phone', 'address', 'gender', 'dob', 'keywords',
+                               'createdAt', 'createdBy', 'updatedAt'])
+        && isShortText(d.name, 80)
+        && d.phone is string && (d.phone == '' || d.phone.matches('^[6-9][0-9]{9}$'))
+        && d.address is string && d.address.size() <= 200
+        && (d.gender == null || d.gender in ['male', 'female', 'other'])
+        && (d.dob == null || (d.dob is string && d.dob.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && d.keywords is list && d.keywords.size() <= 80;
     }
 
     // ---------- userClinics ----------
@@ -163,6 +176,36 @@ service cloud.firestore {
         allow read: if isMember(clinicId);
         allow create, update: if isOwnerAfter(clinicId) && validService(request.resource.data);
         allow delete: if false; // deactivate instead, so old bills keep their meaning
+      }
+
+      // ---------- patients ----------
+      match /patients/{patientId} {
+        allow read: if isMember(clinicId);
+        allow create: if isMember(clinicId)
+          && validPatient(request.resource.data)
+          && request.resource.data.code is string
+          && request.resource.data.code.matches('^P-[0-9]{4,}$')
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isMember(clinicId)
+          && validPatient(request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['code', 'createdAt', 'createdBy'])
+          && request.resource.data.updatedAt == request.time;
+        // Patients are never deleted: their visits and bills refer to them.
+        allow delete: if false;
+      }
+
+      // Running numbers (patient codes, later tokens). Only ever goes up by one.
+      match /counters/{counterId} {
+        allow read: if isMember(clinicId);
+        allow create: if isMember(clinicId)
+          && request.resource.data.keys().hasOnly(['value'])
+          && request.resource.data.value == 1;
+        allow update: if isMember(clinicId)
+          && request.resource.data.keys().hasOnly(['value'])
+          && request.resource.data.value == resource.data.value + 1;
+        allow delete: if false;
       }
 
       // ---------- staff invites ----------

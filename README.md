@@ -15,7 +15,11 @@ See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP s
 |---|---|---|---|
 | <img src="docs/screenshots/login.png" width="180"> | <img src="docs/screenshots/onboarding.png" width="180"> | <img src="docs/screenshots/services.png" width="180"> | <img src="docs/screenshots/staff.png" width="180"> |
 
-<img src="docs/screenshots/more-desktop.png" width="640">
+| New patient (family on same number) | Search | Patient profile |
+|---|---|---|
+| <img src="docs/screenshots/patient-new.png" width="220"> | <img src="docs/screenshots/patient-search.png" width="220"> | <img src="docs/screenshots/patient-profile.png" width="220"> |
+
+<img src="docs/screenshots/patients-desktop.png" width="640">
 
 ## Tech stack
 
@@ -54,6 +58,19 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 - **Owner** signs in with phone OTP and creates the clinic (name, doctor, specialty, UPI ID, evening session time). The specialty loads default services and fees. Every clinic starts on a 30-day free trial.
 - **Staff**: the owner invites them by mobile number. When they sign in with that number they join the clinic. Staff can't change settings.
 - Owners can turn staff access off at any time; it takes effect immediately on the staff member's device.
+## Patient register
+
+- Same fields as the paper register: **mobile number, name, address**, plus optional age (years/months) and gender. Only the name is required.
+- Each patient gets a running number: **P-0001, P-0002…**
+- Typing a mobile number that's already registered shows **who else is on that number** (families often share one phone), so staff can open the existing record instead of creating a duplicate.
+- **Search as you type** by any word of the name, the start of the mobile number, its **last 4 digits**, or the P- number.
+- Age is saved as an approximate date of birth, so it stays correct in later years.
+- Works offline: patients registered without internet are saved on the phone, are searchable straight away, and sync later.
+  If two phones register patients at the same moment *while both are offline*, they can get the same P- number; no record is lost.
+- Patients are never deleted (their visits and bills will refer to them).
+
+## Security
+
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
 
 ## Scripts
@@ -67,6 +84,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `npm run test:rules` | Run security-rules tests on the Firestore emulator (needs Java 25+) |
 | `npm run emulators` / `npm run dev:local` | Local Firebase emulators / app connected to them |
 | `node tests/e2e/onboarding.e2e.cjs` | End-to-end browser run of sign-up → staff invite → access removal |
+| `node tests/e2e/patients.e2e.cjs` | End-to-end browser run of the patient register, search, edit and offline use |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -76,8 +94,8 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
-  data/        Firestore reads/writes (clinicRepo)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff)
+  data/        Firestore reads/writes (clinicRepo, patientRepo)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices
