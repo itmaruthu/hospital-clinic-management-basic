@@ -10,7 +10,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-clinicdesk \"vitest run --config vitest.rules.config.ts\"",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-clinicdesk",
+    "dev:local": "vite --mode emulator"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -19,6 +22,7 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -27,6 +31,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "firebase-tools": "^16.0.1",
     "jsdom": "^31.3.0",
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",

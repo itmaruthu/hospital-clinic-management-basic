@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { APP_NAME } from '../config/app'
+import { useClinic } from '../features/auth/AuthContext'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
 import { NAV_ITEMS } from './navItems'
 
@@ -10,6 +11,7 @@ import { NAV_ITEMS } from './navItems'
  */
 export function AppShell() {
   const online = useOnlineStatus()
+  const { clinic } = useClinic()
 
   return (
     <div className="flex h-full">
@@ -38,12 +40,11 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:h-16 md:px-6">
-          <span className="text-base font-semibold text-brand-800 md:hidden">{APP_NAME}</span>
-          <span className="hidden md:block" />
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:h-16 md:px-6">
+          <span className="truncate text-base font-semibold text-brand-800 md:text-lg md:text-slate-800">{clinic.name}</span>
           <span
             role="status"
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
               online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
             }`}
           >

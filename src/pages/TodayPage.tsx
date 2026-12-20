@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { ComingSoon, PageHeader } from '../components/PageHeader'
+import { useClinic } from '../features/auth/AuthContext'
 import { sessionFor } from '../lib/session'
 
 export function TodayPage() {
+  const { clinic } = useClinic()
   const [now] = useState(() => new Date())
-  const session = sessionFor(now)
+  const session = sessionFor(now, clinic.sessionSplitHour)
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
 
   return (

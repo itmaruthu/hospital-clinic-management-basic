@@ -11,9 +11,11 @@ used for the OP register, cash book, dues and pharmacy sales. It is sold as a mu
 
 See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP scope and build plan.
 
-| Phone | Desktop |
-|---|---|
-| <img src="docs/screenshots/mobile.png" width="220"> | <img src="docs/screenshots/desktop.png" width="520"> |
+| Sign in | Clinic sign-up | Services & fees | Staff |
+|---|---|---|---|
+| <img src="docs/screenshots/login.png" width="180"> | <img src="docs/screenshots/onboarding.png" width="180"> | <img src="docs/screenshots/services.png" width="180"> | <img src="docs/screenshots/staff.png" width="180"> |
+
+<img src="docs/screenshots/more-desktop.png" width="640">
 
 ## Tech stack
 
@@ -28,18 +30,31 @@ See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP s
 
 ## Getting started
 
-Requires Node.js 22+.
+Requires Node.js 22+ and, for the local Firebase emulators, Java 25+.
+
+### Try it locally (no Firebase account needed)
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run emulators   # terminal 1: local Auth + Firestore
+npm run dev:local   # terminal 2: http://localhost:5173
 ```
 
-The app runs without Firebase; cloud features stay off until it is configured:
+Sign in with any Indian mobile number. No SMS is sent: the emulator prints the OTP in terminal 1.
 
-1. Create a project in the [Firebase console](https://console.firebase.google.com/) and add a **Web app**.
-2. Enable **Firestore** and **Authentication → Phone**.
-3. Copy `.env.example` to `.env.local` and fill in the web app config values.
+### Connect a real Firebase project
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/) (Firestore location: `asia-south1`, Mumbai) and add a **Web app**.
+2. Enable **Firestore** and **Authentication → Sign-in method → Phone**.
+3. Copy `.env.example` to `.env.local` and fill in the web app config values, then `npm run dev`.
+4. Deploy the security rules: `npx firebase deploy --only firestore --project <your-project-id>`.
+
+## How accounts work
+
+- **Owner** signs in with phone OTP and creates the clinic (name, doctor, specialty, UPI ID, evening session time). The specialty loads default services and fees. Every clinic starts on a 30-day free trial.
+- **Staff**: the owner invites them by mobile number. When they sign in with that number they join the clinic. Staff can't change settings.
+- Owners can turn staff access off at any time; it takes effect immediately on the staff member's device.
+- Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
 
 ## Scripts
 
@@ -48,7 +63,10 @@ The app runs without Firebase; cloud features stay off until it is configured:
 | `npm run dev` | Start the dev server |
 | `npm run build` | Type-check and build to `dist/` (includes service worker) |
 | `npm run preview` | Serve the production build locally (to test install/offline) |
-| `npm test` | Run unit tests |
+| `npm test` | Run unit and screen tests |
+| `npm run test:rules` | Run security-rules tests on the Firestore emulator (needs Java 25+) |
+| `npm run emulators` / `npm run dev:local` | Local Firebase emulators / app connected to them |
+| `node tests/e2e/onboarding.e2e.cjs` | End-to-end browser run of sign-up → staff invite → access removal |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -57,8 +75,15 @@ The app runs without Firebase; cloud features stay off until it is configured:
 ```
 src/
   config/      product constants (name, currency, locale)
+  domain/      types, specialty templates, validation
+  data/        Firestore reads/writes (clinicRepo)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff)
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
-  components/  app shell (bottom tabs on phone, sidebar on desktop), shared UI
+  components/  app shell (bottom tabs on phone, sidebar on desktop)
+  ui/          buttons, fields, cards, notices
   pages/       Today (OP queue), Patients, Pharmacy, Reports, More
-docs/          analysis, decisions, screenshots
+firestore.rules  multi-clinic security rules
+tests/rules/     security-rules tests (emulator)
+tests/e2e/       end-to-end browser script
+docs/            analysis, decisions, screenshots
 ```

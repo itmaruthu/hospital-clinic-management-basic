@@ -1,4 +1,4 @@
-import { formatINR, normalizeIndianPhone } from './format'
+import { formatINR, formatPhone, normalizeIndianPhone } from './format'
 
 describe('formatINR', () => {
   it('uses Indian digit grouping', () => {
@@ -18,5 +18,11 @@ describe('normalizeIndianPhone', () => {
 
   it.each(['12345', '5876543210', '98765432101'])('rejects %s', (input) => {
     expect(normalizeIndianPhone(input)).toBeNull()
+  })
+})
+
+describe('formatPhone', () => {
+  it('groups an Indian mobile for display', () => {
+    expect(formatPhone('+919876543210')).toBe('+91 98765 43210')
   })
 })

@@ -1,0 +1,191 @@
+rules_version = '2';
+
+// Multi-clinic (multi-tenant) access rules.
+//
+// Data layout
+//   clinics/{clinicId}                     clinic profile + plan (trial/active/suspended)
+//   clinics/{clinicId}/members/{uid}       who can use the clinic and their role (owner | staff)
+//   clinics/{clinicId}/services/{id}       fee master (consultation, injection, ...)
+//   clinics/{clinicId}/invites/{phone}     pending staff invites, keyed by +91 phone number
+//   userClinics/{uid}                      pointer: which clinic this login belongs to
+//
+// Principle: a signed-in user can only touch a clinic's data if they are an
+// active member of that clinic. Owners manage settings and staff. Only the
+// platform admin (custom claim `admin`) can change a clinic's plan.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function myPhone() {
+      return request.auth.token.phone_number;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    function clinicPath(clinicId) {
+      return /databases/$(database)/documents/clinics/$(clinicId);
+    }
+    function memberPath(clinicId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid);
+    }
+    function userClinicPath() {
+      return /databases/$(database)/documents/userClinics/$(request.auth.uid);
+    }
+    function invitePath(clinicId, phone) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/invites/$(phone);
+    }
+
+    // State before this write.
+    function isMember(clinicId) {
+      return signedIn()
+        && exists(memberPath(clinicId))
+        && get(memberPath(clinicId)).data.active == true;
+    }
+    function isOwner(clinicId) {
+      return isMember(clinicId) && get(memberPath(clinicId)).data.role == 'owner';
+    }
+    // State after this write/batch (used while a clinic is being created in one batch).
+    function isOwnerAfter(clinicId) {
+      return signedIn()
+        && existsAfter(memberPath(clinicId))
+        && getAfter(memberPath(clinicId)).data.active == true
+        && getAfter(memberPath(clinicId)).data.role == 'owner';
+    }
+
+    function isIndianMobile(phone) {
+      return phone is string && phone.matches('^\\+91[6-9][0-9]{9}$');
+    }
+    function isShortText(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+    function isOptionalText(data, key, max) {
+      return !(key in data) || (data[key] is string && data[key].size() <= max);
+    }
+
+    function validClinicProfile(d) {
+      return isShortText(d.name, 80)
+        && isShortText(d.doctorName, 80)
+        && isShortText(d.specialty, 40)
+        && isOptionalText(d, 'address', 200)
+        && isOptionalText(d, 'phone', 20)
+        && isOptionalText(d, 'upiId', 60)
+        && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18;
+    }
+
+    function validService(d) {
+      return d.keys().hasOnly(['name', 'price', 'active', 'sortOrder'])
+        && isShortText(d.name, 60)
+        && (d.price is int || d.price is float) && d.price >= 0 && d.price <= 1000000
+        && d.active is bool
+        && d.sortOrder is int;
+    }
+
+    // ---------- userClinics ----------
+    match /userClinics/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Written once, in the same batch that makes the user a member of the clinic.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['clinicId', 'role'])
+        && existsAfter(memberPath(request.resource.data.clinicId))
+        && getAfter(memberPath(request.resource.data.clinicId)).data.role == request.resource.data.role;
+      allow update, delete: if false;
+    }
+
+    // ---------- clinics ----------
+    match /clinics/{clinicId} {
+      allow read: if isMember(clinicId) || isAdmin();
+
+      // Onboarding: a new user creates exactly one clinic, as its owner, on a trial plan.
+      allow create: if signedIn()
+        && !exists(userClinicPath())
+        && request.resource.data.ownerUid == request.auth.uid
+        && validClinicProfile(request.resource.data)
+        && request.resource.data.plan.keys().hasOnly(['status', 'trialEndsAt'])
+        && request.resource.data.plan.status == 'trial'
+        && request.resource.data.plan.trialEndsAt is timestamp
+        && request.resource.data.plan.trialEndsAt <= request.time + duration.value(31, 'd')
+        && request.resource.data.createdAt == request.time
+        && isOwnerAfter(clinicId)
+        && existsAfter(userClinicPath());
+
+      // Owners edit the profile; they cannot change ownership, plan or creation time.
+      allow update: if (isOwner(clinicId)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['ownerUid', 'plan', 'createdAt'])
+          && validClinicProfile(request.resource.data))
+        || isAdmin();
+
+      allow delete: if false;
+
+      // ---------- members ----------
+      match /members/{uid} {
+        allow read: if isMember(clinicId);
+
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name', 'phone', 'role', 'active', 'joinedAt'])
+          && isShortText(request.resource.data.name, 80)
+          && request.resource.data.active == true
+          && request.resource.data.joinedAt == request.time
+          && !exists(userClinicPath())
+          && (
+            // 1) the founder of a brand-new clinic
+            (request.resource.data.role == 'owner'
+              && !exists(clinicPath(clinicId))
+              && getAfter(clinicPath(clinicId)).data.ownerUid == request.auth.uid)
+            ||
+            // 2) a staff member accepting an invite sent to their verified phone number
+            (exists(invitePath(clinicId, myPhone()))
+              && request.resource.data.phone == myPhone()
+              && request.resource.data.role == get(invitePath(clinicId, myPhone())).data.role
+              && !existsAfter(invitePath(clinicId, myPhone())))
+          );
+
+        // Owners can rename staff, change roles or deactivate them, but not themselves
+        // (so a clinic can never lose its last owner by accident).
+        allow update: if isOwner(clinicId)
+          && uid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'active'])
+          && request.resource.data.role in ['owner', 'staff']
+          && request.resource.data.active is bool
+          && isShortText(request.resource.data.name, 80);
+
+        allow delete: if false;
+      }
+
+      // ---------- services (fee master) ----------
+      match /services/{serviceId} {
+        allow read: if isMember(clinicId);
+        allow create, update: if isOwnerAfter(clinicId) && validService(request.resource.data);
+        allow delete: if false; // deactivate instead, so old bills keep their meaning
+      }
+
+      // ---------- staff invites ----------
+      match /invites/{phone} {
+        allow read: if isOwner(clinicId) || (signedIn() && myPhone() == phone);
+        allow create: if isOwner(clinicId)
+          && isIndianMobile(phone)
+          && request.resource.data.keys().hasOnly(['name', 'phone', 'role', 'invitedBy', 'invitedAt', 'clinicId', 'clinicName'])
+          && request.resource.data.phone == phone
+          && request.resource.data.clinicId == clinicId
+          && isShortText(request.resource.data.name, 80)
+          && request.resource.data.role == 'staff'
+          && request.resource.data.invitedBy == request.auth.uid
+          && request.resource.data.invitedAt == request.time;
+        allow update: if false;
+        // Owner cancels; invitee deletes it when accepting.
+        allow delete: if isOwner(clinicId) || (signedIn() && myPhone() == phone);
+      }
+    }
+
+    // Staff find their invite with a collection-group query: where('phone', '==', <their phone>).
+    match /{path=**}/invites/{inviteId} {
+      allow read: if signedIn() && resource.data.phone == myPhone();
+    }
+  }
+}

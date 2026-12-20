@@ -1,17 +1,66 @@
+import { Link } from 'react-router-dom'
 import { ComingSoon, PageHeader } from '../components/PageHeader'
-import { isFirebaseConfigured } from '../lib/firebase'
+import { useClinic } from '../features/auth/AuthContext'
+import { formatPhone } from '../lib/format'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+
+function daysLeft(ms: number) {
+  return Math.max(0, Math.ceil((ms - Date.now()) / 86_400_000))
+}
+
+const ownerLinks = [
+  { to: '/settings/clinic', label: 'Clinic details', hint: 'Name, doctor, address, UPI ID, session time' },
+  { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
+  { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
+]
 
 export function MorePage() {
+  const { clinic, member, isOwner, signOut } = useClinic()
+  const { plan } = clinic
+
   return (
-    <>
-      <PageHeader title="More" subtitle="Expenses, dues, clinic settings and staff" />
-      <div className="mb-4 rounded-xl bg-white p-4 text-sm shadow-sm ring-1 ring-slate-200">
-        <p className="font-medium">Cloud sync</p>
-        <p className="mt-1 text-slate-500">
-          {isFirebaseConfigured ? 'Connected to Firebase.' : 'Not configured yet. Add Firebase keys to .env.local (see .env.example).'}
-        </p>
+    <div className="max-w-2xl">
+      <PageHeader title="More" subtitle={clinic.name} />
+
+      {plan.status === 'trial' && (
+        <Card className="mb-4">
+          <p className="font-medium">Free trial</p>
+          <p className="mt-0.5 text-sm text-slate-600">{daysLeft(plan.trialEndsAt.toMillis())} days left</p>
+        </Card>
+      )}
+
+      {isOwner && (
+        <Card title="Settings" className="mb-4">
+          <ul className="-mx-2">
+            {ownerLinks.map((l) => (
+              <li key={l.to}>
+                <Link to={l.to} className="flex items-center justify-between rounded-lg px-2 py-3 hover:bg-slate-50">
+                  <span>
+                    <span className="block font-medium">{l.label}</span>
+                    <span className="block text-xs text-slate-500">{l.hint}</span>
+                  </span>
+                  <span aria-hidden className="text-slate-400">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div className="mb-4">
+        <ComingSoon step={6}>Expenses and dues will appear here.</ComingSoon>
       </div>
-      <ComingSoon step={2}>Clinic profile, specialty, staff accounts and roles. Expenses and dues follow in steps 6–7.</ComingSoon>
-    </>
+
+      <Card title="Your account">
+        <p className="text-sm">
+          {member.name} · {member.role === 'owner' ? 'Owner' : 'Staff'}
+        </p>
+        <p className="mb-4 text-sm text-slate-500">{formatPhone(member.phone)}</p>
+        <Button variant="secondary" onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      </Card>
+    </div>
   )
 }

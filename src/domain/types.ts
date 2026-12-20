@@ -1,0 +1,59 @@
+import type { Timestamp } from 'firebase/firestore'
+import type { SpecialtyId } from './specialties'
+
+export type Role = 'owner' | 'staff'
+export type PlanStatus = 'trial' | 'active' | 'suspended'
+
+/** Fields an owner can edit in clinic settings. */
+export interface ClinicProfile {
+  name: string
+  doctorName: string
+  specialty: SpecialtyId
+  address: string
+  phone: string
+  upiId: string
+  /** Hour (24h) when the evening OP session starts. Tokens restart at this hour. */
+  sessionSplitHour: number
+}
+
+export interface Clinic extends ClinicProfile {
+  id: string
+  ownerUid: string
+  plan: { status: PlanStatus; trialEndsAt: Timestamp }
+  createdAt: Timestamp
+}
+
+export interface Member {
+  uid: string
+  name: string
+  phone: string
+  role: Role
+  active: boolean
+  joinedAt: Timestamp
+}
+
+/** Pointer from a login to its clinic: userClinics/{uid}. */
+export interface UserClinic {
+  clinicId: string
+  role: Role
+}
+
+/** An item in the fee master: consultation, injection, dressing… */
+export interface Service {
+  id: string
+  name: string
+  price: number
+  active: boolean
+  sortOrder: number
+}
+
+export interface Invite {
+  /** +91XXXXXXXXXX; also the document id. */
+  phone: string
+  name: string
+  role: Role
+  clinicId: string
+  clinicName: string
+  invitedBy: string
+  invitedAt: Timestamp
+}

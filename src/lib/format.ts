@@ -22,3 +22,8 @@ export function normalizeIndianPhone(input: string): string | null {
       : digits
   return /^[6-9]\d{9}$/.test(local) ? local : null
 }
+
+/** +919876543210 → "+91 98765 43210" for display. */
+export function formatPhone(e164: string): string {
+  return e164.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2')
+}
