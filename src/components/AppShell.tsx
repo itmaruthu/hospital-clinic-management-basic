@@ -1,0 +1,82 @@
+import { NavLink, Outlet } from 'react-router-dom'
+import { APP_NAME } from '../config/app'
+import { useOnlineStatus } from '../lib/useOnlineStatus'
+import { NAV_ITEMS } from './navItems'
+
+/**
+ * Responsive layout:
+ * - phones: top bar + bottom tab bar (thumb-friendly)
+ * - tablets/desktops (md+): left sidebar, wider content area
+ */
+export function AppShell() {
+  const online = useOnlineStatus()
+
+  return (
+    <div className="flex h-full">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+        <div className="flex h-16 items-center gap-2 px-5">
+          <img src="/favicon.svg" alt="" className="h-8 w-8" />
+          <span className="text-lg font-semibold text-brand-800">{APP_NAME}</span>
+        </div>
+        <nav aria-label="Main" className="flex flex-col gap-1 px-3">
+          {NAV_ITEMS.map(({ to, label, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'
+                }`
+              }
+            >
+              <Icon className="h-5 w-5" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:h-16 md:px-6">
+          <span className="text-base font-semibold text-brand-800 md:hidden">{APP_NAME}</span>
+          <span className="hidden md:block" />
+          <span
+            role="status"
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+              online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {online ? 'Online' : 'Offline – saving on this device'}
+          </span>
+        </header>
+
+        <main className="flex-1 overflow-y-auto px-4 pt-4 pb-24 md:px-8 md:pt-6 md:pb-8">
+          <Outlet />
+        </main>
+
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          {NAV_ITEMS.map(({ to, label, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-brand-700' : 'text-slate-500'
+                }`
+              }
+            >
+              <Icon className="h-6 w-6" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </div>
+  )
+}
