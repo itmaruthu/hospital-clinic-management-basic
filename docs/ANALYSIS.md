@@ -171,19 +171,58 @@ Key rules:
 
 ---
 
-## 9. Proposed step-by-step build plan
+## 9. Decisions (answers received)
+
+| # | Question | Answer | What it means for the build |
+|---|---|---|---|
+| 1 | Country | **India** | ₹ currency, UPI/Cash/Card modes, DPDP Act 2023, GST-ready later, Indian phone (+91) validation |
+| 2 | Single clinic or product | **Product sold to many small clinics** | **Multi-tenant SaaS from day 1**: each clinic's data fully isolated; self sign-up and onboarding; super-admin panel; subscription and trial handling |
+| 3 | Size | **One room + pharmacy, 30–50 patients morning + 30–50 evening** | **Morning/Evening sessions** (OP shifts); up to ~100 visits/day; tokens restart each session; the queue must stay fast on a single phone |
+| 3 | Specialty | **Varies: General, Pediatric, Ortho, Gynec, Dental, …** | Specialty chosen at onboarding; it loads **default services and fees**; optional specialty fields come later (child weight, LMP/EDD, tooth number) |
+| 4 | Notebook columns | **S.No, Name, Phone, Address, Amount** | Registration form = exactly these 4 fields + amount. Age/gender optional. Matches what staff already do, so it's easy to adopt |
+| 5 | Pharmacy | **Yes, recorded separately today** | Two income heads: **OP/Consultation** and **Pharmacy**. MVP: quick pharmacy sale entry (amount + optional items). Phase 2: medicine stock and expiry |
+| 6 | Payments | **Record first; collect by UPI/QR later** | MVP records mode only. Phase 2: show the clinic's **UPI QR** (built from its UPI ID, no gateway, staff confirms manually). Phase 3: payment gateway (Razorpay/Cashfree) with automatic confirmation |
+
+### SaaS-specific additions (because it is sold to many clinics)
+- **Clinic onboarding:** sign up with phone OTP → clinic name, address, specialty, doctor name, UPI ID (optional) → ready in under 2 minutes.
+- **Tenant isolation:** every record carries `clinic_id`; database security rules allow access only to members of that clinic.
+- **Super-admin panel (for you):** list of clinics, plan/trial status, activate/suspend, usage counts.
+- **Subscription:** 14–30 day free trial → monthly/yearly plan (for example ₹299–₹599/month; to be decided). Start with manual payment and activation; automate later.
+- **Branding per clinic:** name/logo on receipts and reports.
+
+---
+
+## 10. Locked MVP scope (v1)
+
+1. Clinic sign-up (phone OTP), clinic profile, specialty, staff accounts (Owner / Staff)
+2. **Session-wise OP register**: Morning/Evening tokens; fields: Name, Phone, Address, Amount (+ optional age/gender/complaint); returning patient found by phone search
+3. Queue status: Waiting → Done (with Doctor optional)
+4. **OP billing**: services from the specialty template, discount, payment mode (Cash/UPI/Card), part payment → dues
+5. **Pharmacy sales**: quick entry (patient optional, amount, mode, optional item names)
+6. **Dues**: list, collect later
+7. **Expenses**
+8. **Reports**: session close / day close (OP vs Pharmacy, Cash vs UPI, expenses, net), date range, export Excel/PDF, WhatsApp share
+9. Offline-first + sync, audit log, no hard deletes of money entries
+10. Super-admin: clinic list, trial/active/suspended
+
+**Phase 2:** UPI QR display, receipt printing/PDF, prescriptions, pharmacy stock & expiry, WhatsApp reminders, Tamil/Hindi/other languages, specialty fields, subscription automation.
+**Phase 3:** payment gateway auto-confirmation, appointments/online booking, multi-doctor, GST invoices, Tally export, ABHA.
+
+---
+
+## 11. Proposed step-by-step build plan
 
 | Step | Deliverable |
 |---|---|
-| **0** | Answer the open questions above; freeze MVP scope |
+| **0** | ✅ Key questions answered; MVP scope locked (section 10) |
 | **1** | Project setup: React + TS + Vite + Tailwind PWA, Firebase project, folder structure, CI |
-| **2** | Auth and clinic setup: login, create clinic, add staff, roles |
+| **2** | Auth and multi-clinic setup: phone OTP, clinic onboarding + specialty template, staff, roles, tenant security rules |
 | **3** | Patients: register, search, edit, patient profile |
-| **4** | Today's queue: token issue, status flow |
+| **4** | Session-wise OP register (Morning/Evening tokens), queue status |
 | **5** | Fee master + billing + payments (cash/UPI/card, partial) |
-| **6** | Dues: list, collect later |
+| **6** | Pharmacy sales entry + Dues |
 | **7** | Expenses |
 | **8** | Reports: day close, date range, export Excel/PDF, WhatsApp share |
-| **9** | Offline testing, audit log, security rules, backups |
+| **9** | Offline testing, audit log, super-admin panel, backups |
 | **10** | Pilot in a real clinic → fix feedback → v1.0 |
 | **11+** | Phase 2 features (prescriptions, receipts, reminders, inventory) |
