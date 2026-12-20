@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { RequireOwner } from './features/auth/AuthGate'
+import { BillPage } from './features/billing/BillPage'
+import { NewBillPage } from './features/billing/NewBillPage'
 import { EditPatientPage } from './features/patients/EditPatientPage'
 import { NewPatientPage } from './features/patients/NewPatientPage'
 import { PatientPage } from './features/patients/PatientPage'
@@ -23,6 +25,8 @@ export function AppRoutes() {
         <Route path="patients/new" element={<NewPatientPage />} />
         <Route path="patients/:id" element={<PatientPage />} />
         <Route path="patients/:id/edit" element={<EditPatientPage />} />
+        <Route path="bill/new" element={<NewBillPage />} />
+        <Route path="bills/:id" element={<BillPage />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="more" element={<MorePage />} />

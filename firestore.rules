@@ -9,7 +9,9 @@ rules_version = '2';
 //   clinics/{clinicId}/invites/{phone}     pending staff invites, keyed by +91 phone number
 //   clinics/{clinicId}/patients/{id}       patient register
 //   clinics/{clinicId}/visits/{id}         OP visits: one token per patient per session
-//   clinics/{clinicId}/counters/{name}     running numbers (patient codes, tokens per session)
+//   clinics/{clinicId}/bills/{id}          bills (amounts in paise); paid = sum of active payments
+//   clinics/{clinicId}/payments/{id}       money received, by mode, on the day received
+//   clinics/{clinicId}/counters/{name}     running numbers (patient codes, tokens per session, bills)
 //   userClinics/{uid}                      pointer: which clinic this login belongs to
 //
 // Principle: a signed-in user can only touch a clinic's data if they are an
@@ -113,6 +115,118 @@ service cloud.firestore {
         && d.token is int && d.token >= 1
         && d.status in ['waiting', 'with_doctor', 'done', 'cancelled']
         && d.complaint is string && d.complaint.size() <= 200;
+    }
+
+    function patientPath(clinicId, patientId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/patients/$(patientId);
+    }
+    function billPath(clinicId, billId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/bills/$(billId);
+    }
+    function paymentPath(clinicId, paymentId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/payments/$(paymentId);
+    }
+    function isDate(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function isPaise(v) {
+      return v is int && v >= 0 && v <= 100000000; // up to ₹10 lakh
+    }
+
+    // Staff can cancel money entries for 12 hours (same-day mistakes); owners any time.
+    function canCancel(clinicId, createdAt) {
+      return isOwner(clinicId) || request.time < createdAt + duration.value(12, 'h');
+    }
+
+    function validBill(d) {
+      return d.keys().hasOnly(['billNo', 'kind', 'visitId', 'patientId', 'patientName', 'patientCode',
+                               'date', 'session', 'items', 'subtotal', 'discount', 'total', 'paid',
+                               'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
+                               'createdAt', 'createdBy', 'updatedAt'])
+        && d.billNo is string && d.billNo.matches('^B-[0-9]{4,}$')
+        && d.kind in ['op', 'pharmacy']
+        && (d.visitId == null || d.visitId is string)
+        && d.patientId is string
+        && isShortText(d.patientName, 80)
+        && d.patientCode is string
+        && isDate(d.date)
+        && d.session in ['morning', 'evening']
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 30
+        && isPaise(d.subtotal) && isPaise(d.discount) && isPaise(d.total) && isPaise(d.paid)
+        && d.discount <= d.subtotal
+        && d.total == d.subtotal - d.discount
+        && d.paid <= d.total
+        && (d.lastPaymentId == null || d.lastPaymentId is string)
+        && d.status in ['active', 'cancelled'];
+    }
+
+    function validPayment(d) {
+      return d.keys().hasOnly(['billId', 'billNo', 'billKind', 'patientId', 'patientName', 'amount', 'mode',
+                               'date', 'session', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
+                               'createdAt', 'createdBy'])
+        && d.billId is string
+        && d.billNo is string
+        && d.billKind in ['op', 'pharmacy']
+        && d.patientId is string
+        && isShortText(d.patientName, 80)
+        && d.amount is int && d.amount > 0 && d.amount <= 100000000
+        && d.mode in ['cash', 'upi', 'card', 'other']
+        && isDate(d.date)
+        && d.session in ['morning', 'evening'];
+    }
+
+    function paidBefore(clinicId, billId) {
+      return exists(billPath(clinicId, billId)) ? get(billPath(clinicId, billId)).data.paid : 0;
+    }
+
+    // New bill created together with its first payment.
+    function firstPaymentMatches(clinicId, billId, bill) {
+      let pay = getAfter(paymentPath(clinicId, bill.lastPaymentId));
+      return bill.lastPaymentId is string
+        && !exists(paymentPath(clinicId, bill.lastPaymentId))
+        && existsAfter(paymentPath(clinicId, bill.lastPaymentId))
+        && pay.data.billId == billId
+        && pay.data.status == 'active'
+        && pay.data.amount == bill.paid;
+    }
+
+    // A payment added to, or cancelled from, an existing bill.
+    function paymentChange(clinicId, billId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let pid = after.lastPaymentId;
+      return after.diff(before).affectedKeys().hasOnly(['paid', 'lastPaymentId', 'updatedAt'])
+        && before.status == 'active'
+        && pid is string
+        && (
+          // a new payment
+          (!exists(paymentPath(clinicId, pid))
+            && existsAfter(paymentPath(clinicId, pid))
+            && getAfter(paymentPath(clinicId, pid)).data.billId == billId
+            && getAfter(paymentPath(clinicId, pid)).data.status == 'active'
+            && after.paid == before.paid + getAfter(paymentPath(clinicId, pid)).data.amount)
+          ||
+          // a payment being cancelled
+          (exists(paymentPath(clinicId, pid))
+            && get(paymentPath(clinicId, pid)).data.billId == billId
+            && get(paymentPath(clinicId, pid)).data.status == 'active'
+            && getAfter(paymentPath(clinicId, pid)).data.status == 'cancelled'
+            && after.paid == before.paid - get(paymentPath(clinicId, pid)).data.amount)
+        );
+    }
+
+    // Cancelling a whole bill: only once nothing is paid on it.
+    function billCancel(clinicId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      return after.diff(before).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt', 'updatedAt'])
+        && before.status == 'active'
+        && after.status == 'cancelled'
+        && before.paid == 0
+        && isShortText(after.cancelReason, 200)
+        && after.cancelledBy == request.auth.uid
+        && after.cancelledAt == request.time
+        && canCancel(clinicId, before.createdAt);
     }
 
     // ---------- userClinics ----------
@@ -230,6 +344,63 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'updatedAt'])
           && request.resource.data.updatedAt == request.time;
         // Visits are cancelled, never deleted.
+        allow delete: if false;
+      }
+
+      // ---------- bills ----------
+      // `paid` always equals the sum of the bill's active payments: every change
+      // to it must come in the same batch as the payment it refers to.
+      match /bills/{billId} {
+        allow read: if isMember(clinicId);
+
+        allow create: if isMember(clinicId)
+          && validBill(request.resource.data)
+          && request.resource.data.status == 'active'
+          && (request.resource.data.kind != 'op' || exists(patientPath(clinicId, request.resource.data.patientId)))
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && (
+            (request.resource.data.paid == 0 && request.resource.data.lastPaymentId == null)
+            || firstPaymentMatches(clinicId, billId, request.resource.data)
+          );
+
+        allow update: if isMember(clinicId)
+          && validBill(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && (paymentChange(clinicId, billId) || billCancel(clinicId));
+
+        allow delete: if false;
+      }
+
+      // ---------- payments ----------
+      match /payments/{paymentId} {
+        allow read: if isMember(clinicId);
+
+        allow create: if isMember(clinicId)
+          && validPayment(request.resource.data)
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.lastPaymentId == paymentId
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.status == 'active'
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.paid ==
+               paidBefore(clinicId, request.resource.data.billId) + request.resource.data.amount;
+
+        // Only cancelling, with a reason, and taking the amount off the bill.
+        allow update: if isMember(clinicId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt'])
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled'
+          && isShortText(request.resource.data.cancelReason, 200)
+          && request.resource.data.cancelledBy == request.auth.uid
+          && request.resource.data.cancelledAt == request.time
+          && canCancel(clinicId, resource.data.createdAt)
+          && getAfter(billPath(clinicId, resource.data.billId)).data.lastPaymentId == paymentId
+          && getAfter(billPath(clinicId, resource.data.billId)).data.paid ==
+               get(billPath(clinicId, resource.data.billId)).data.paid - resource.data.amount;
+
         allow delete: if false;
       }
 

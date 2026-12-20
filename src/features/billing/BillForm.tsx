@@ -1,0 +1,178 @@
+import { useState, type FormEvent } from 'react'
+import { computeBill, formatPaise, rupeesText, toPaise, validateReceive, type BillTotals, type DraftItem, type PaymentMode } from '../../domain/billing'
+import type { Service } from '../../domain/types'
+import { Button } from '../../ui/Button'
+import { Card } from '../../ui/Card'
+import { AmountInput } from './AmountInput'
+import { ModePicker } from './ModePicker'
+import { blankLine, draftFromService } from './draft'
+
+interface Props {
+  services: Service[]
+  initialItems: DraftItem[]
+  busy?: boolean
+  onSave: (totals: BillTotals, receive: { amount: number; mode: PaymentMode }) => void
+}
+
+/**
+ * Bill builder: tap services to add them, adjust quantity/price, discount,
+ * then record what was paid now (full, part, or nothing).
+ */
+export function BillForm({ services, initialItems, busy, onSave }: Props) {
+  const [items, setItems] = useState<DraftItem[]>(initialItems)
+  const [discount, setDiscount] = useState('')
+  const [received, setReceived] = useState<string | null>(null) // null = follow the total
+  const [mode, setMode] = useState<PaymentMode>('cash')
+  const [submitted, setSubmitted] = useState(false)
+
+  const { totals, errors } = computeBill(items, discount)
+  const total = totals?.total ?? 0
+  const receivedText = received ?? rupeesText(total)
+  const receive = validateReceive(receivedText, total)
+  const dueAfter = receive.amount !== null ? total - receive.amount : null
+
+  function addService(s: Service) {
+    setItems((list) => {
+      const existing = list.find((i) => i.serviceId === s.id)
+      if (existing) return list.map((i) => (i === existing ? { ...i, qty: Math.min(99, i.qty + 1) } : i))
+      return [...list, draftFromService(s)]
+    })
+  }
+
+  function update(key: string, change: Partial<DraftItem>) {
+    setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)))
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    setSubmitted(true)
+    if (!totals || receive.amount === null) return
+    onSave(totals, { amount: receive.amount, mode })
+  }
+
+  const showErr = submitted
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-4">
+      <Card title="Services">
+        {services.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" aria-label="Add a service">
+            {services.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => addService(s)}
+                className="min-h-10 rounded-full bg-brand-50 px-3 text-sm font-medium text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100"
+              >
+                + {s.name} <span className="font-normal text-brand-700">{formatPaise(toPaise(s.price))}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {items.length === 0 ? (
+          <p className={`text-sm ${showErr && errors.items ? 'text-red-700' : 'text-slate-500'}`}>
+            {showErr && errors.items ? errors.items : 'Tap a service above to add it.'}
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {items.map((i) => {
+              const lineError = showErr ? errors.lines[i.key] : undefined
+              const amount = toPaise(Number(i.price) || 0) * i.qty
+              return (
+                <li key={i.key} className="py-3">
+                  <div className="flex items-center gap-2">
+                    {i.serviceId ? (
+                      <p className="min-w-0 flex-1 truncate font-medium">{i.name}</p>
+                    ) : (
+                      <div className="min-w-0 flex-1">
+                        <label htmlFor={`${i.key}-name`} className="sr-only">
+                          Charge description
+                        </label>
+                        <input
+                          id={`${i.key}-name`}
+                          value={i.name}
+                          placeholder="What is this charge for?"
+                          onChange={(e) => update(i.key, { name: e.target.value })}
+                          className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+                        />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${i.name || 'charge'}`}
+                      onClick={() => setItems((l) => l.filter((x) => x.key !== i.key))}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl text-slate-400 hover:bg-slate-100 hover:text-red-700"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="flex items-center rounded-lg ring-1 ring-slate-300" role="group" aria-label={`Quantity of ${i.name || 'charge'}`}>
+                      <button type="button" aria-label="Decrease quantity" className="h-11 w-10 text-lg" onClick={() => update(i.key, { qty: Math.max(1, i.qty - 1) })}>
+                        −
+                      </button>
+                      <span className="w-6 text-center tabular-nums" aria-live="polite">
+                        {i.qty}
+                      </span>
+                      <button type="button" aria-label="Increase quantity" className="h-11 w-10 text-lg" onClick={() => update(i.key, { qty: Math.min(99, i.qty + 1) })}>
+                        +
+                      </button>
+                    </div>
+                    <span className="text-slate-400">×</span>
+                    <AmountInput label={`Price of ${i.name || 'charge'}`} hideLabel className="w-28" value={i.price} onValue={(v) => update(i.key, { price: v })} />
+                    <span className="ml-auto text-right font-semibold tabular-nums">{formatPaise(amount)}</span>
+                  </div>
+                  {lineError && <p className="mt-1 text-sm text-red-700">{lineError}</p>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <Button variant="ghost" className="mt-1 -ml-2" onClick={() => setItems((l) => [...l, blankLine()])}>
+          + Other charge
+        </Button>
+      </Card>
+
+      <Card>
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-slate-600">Subtotal</dt>
+            <dd className="tabular-nums">{formatPaise(totals?.subtotal ?? 0)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-slate-600">Discount</dt>
+            <dd>
+              <AmountInput label="Discount" hideLabel className="w-32" value={discount} onValue={setDiscount} placeholder="0" error={errors.discount} />
+            </dd>
+          </div>
+          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-semibold">
+            <dt>Total</dt>
+            <dd className="tabular-nums">{formatPaise(total)}</dd>
+          </div>
+        </dl>
+      </Card>
+
+      <Card title="Payment now">
+        <div className="space-y-3">
+          <ModePicker value={mode} onChange={setMode} />
+          <div className="flex items-end gap-2">
+            <AmountInput label="Amount received" className="flex-1" value={receivedText} onValue={setReceived} error={receive.error} />
+            <Button variant="secondary" onClick={() => setReceived('0')}>
+              Pay later
+            </Button>
+          </div>
+          {dueAfter !== null && dueAfter > 0 && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" role="status">
+              {formatPaise(dueAfter)} will be recorded as due.
+            </p>
+          )}
+        </div>
+      </Card>
+
+      <Button type="submit" full busy={busy}>
+        {receive.amount ? `Save bill · received ${formatPaise(receive.amount)}` : 'Save bill (unpaid)'}
+      </Button>
+    </form>
+  )
+}

@@ -2,10 +2,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Timestamp } from 'firebase/firestore'
 import { MemoryRouter } from 'react-router-dom'
+import type { Bill } from '../../domain/billing'
 import type { Visit, VisitStatus } from '../../domain/visits'
 import { QueueCard } from './QueueCard'
 
-function renderCard(status: VisitStatus, complaint = '') {
+function renderCard(status: VisitStatus, complaint = '', bill?: Bill) {
   const visit: Visit = {
     id: 'v1', patientId: 'p1', patientName: 'Lakshmi Devi', patientCode: 'P-0001', patientPhone: '9876543210',
     patientDob: null, patientGender: 'female', date: '2026-12-21', session: 'morning', token: 7, status, complaint,
@@ -15,7 +16,7 @@ function renderCard(status: VisitStatus, complaint = '') {
   const onComplaint = vi.fn()
   render(
     <MemoryRouter>
-      <QueueCard visit={visit} onStatus={onStatus} onComplaint={onComplaint} />
+      <QueueCard visit={visit} bill={bill} onStatus={onStatus} onComplaint={onComplaint} />
     </MemoryRouter>,
   )
   return { onStatus, onComplaint, user: userEvent.setup() }
@@ -65,5 +66,17 @@ describe('QueueCard', () => {
     await user.click(screen.getByRole('button', { name: 'Cough' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(onComplaint).not.toHaveBeenCalled()
+  })
+
+  it('offers to bill a visit that has no bill yet', () => {
+    renderCard('done')
+    expect(screen.getByRole('link', { name: 'Bill' })).toHaveAttribute('href', '/bill/new?visit=v1')
+  })
+
+  it('shows what is due on a billed visit', () => {
+    renderCard('done', '', { id: 'b1', billNo: 'B-0003', total: 50000, paid: 20000, status: 'active' } as Bill)
+    const link = screen.getByRole('link', { name: 'Open bill B-0003' })
+    expect(link).toHaveAttribute('href', '/bills/b1')
+    expect(link).toHaveTextContent('Due ₹300')
   })
 })

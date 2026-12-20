@@ -5,6 +5,7 @@ import { Card } from '../../ui/Card'
 import { LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
+import { PatientBills } from '../billing/PatientBills'
 import { PatientVisits } from '../queue/PatientVisits'
 import { usePatient } from './usePatient'
 
@@ -77,6 +78,8 @@ export function PatientPage() {
           ))}
         </dl>
       </Card>
+
+      <PatientBills patientId={patient.id} />
 
       <PatientVisits patient={patient} />
     </div>

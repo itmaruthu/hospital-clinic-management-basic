@@ -84,6 +84,19 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|---|---|
 | <img src="docs/screenshots/queue-mobile.png" width="220"> | <img src="docs/screenshots/queue-desktop.png" width="360"> | <img src="docs/screenshots/patient-visits.png" width="220"> |
 
+## Billing and payments
+
+- On the Today screen each token has a **Bill** button. The bill starts with the clinic's **Consultation** fee; tap other services from the fee list (Settings → Services), change quantity or price, add an **Other charge** with a description, and give a **discount**.
+- Record what was paid now: **Cash, UPI, Card or Other**. *Amount received* starts at the full total; change it for a **part payment**, or tap **Pay later**. Whatever is left is recorded as **due**.
+- After saving, the token shows **Paid ₹X** or **Due ₹X**, and the **Collected** tile adds up today's session by mode (e.g. *Cash ₹400 · UPI ₹200*).
+- The bill page (bill numbers B-0001, B-0002, …) lets you **receive the balance** later; the patient's profile lists all their bills and the **total due**.
+- Money is stored in paise (whole numbers) and **never deleted**. A payment is **cancelled with a reason** and stays visible, struck through. A bill can be cancelled (with a reason) only once it has no payments left. Staff can cancel entries for 12 hours; the owner any time. The security rules check that a bill's *paid* always matches its payments.
+- Works offline like tokens (bills sync later, with the same rare duplicate-number caveat).
+
+| New bill | Bill with payments | Queue with paid / due |
+|---|---|---|
+| <img src="docs/screenshots/bill-new.png" width="220"> | <img src="docs/screenshots/bill-page.png" width="220"> | <img src="docs/screenshots/queue-billing.png" width="220"> |
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
@@ -101,6 +114,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `node tests/e2e/onboarding.e2e.cjs` | End-to-end browser run of sign-up → staff invite → access removal |
 | `node tests/e2e/patients.e2e.cjs` | End-to-end browser run of the patient register, search, edit and offline use |
 | `node tests/e2e/queue.e2e.cjs` | End-to-end run of the token queue on two devices, sessions and offline tokens |
+| `node tests/e2e/billing.e2e.cjs` | End-to-end run of billing: full, part and later payment, cancelling, offline bill |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -110,14 +124,14 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
-  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, counters)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue
+  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, counters)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices
   pages/       Today (OP queue), Patients, Pharmacy, Reports, More
 firestore.rules  multi-clinic security rules
 tests/rules/     security-rules tests (emulator)
-tests/e2e/       end-to-end browser script
+tests/e2e/       end-to-end browser scripts
 docs/            analysis, decisions, screenshots
 ```

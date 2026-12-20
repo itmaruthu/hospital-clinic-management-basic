@@ -92,3 +92,7 @@ export function watchPatientVisits(db: Firestore, clinicId: string, patientId: s
     onError,
   )
 }
+
+export function watchVisit(db: Firestore, clinicId: string, id: string, cb: (v: Visit | null) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(doc(visitsCol(db, clinicId), id), (s) => cb(s.exists() ? toVisit(s.id, s.data()) : null), onError)
+}

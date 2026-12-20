@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import type { Bill } from '../../domain/billing'
 import { patientSummary } from '../../domain/patients'
 import { STATUS_LABEL, type Visit, type VisitStatus } from '../../domain/visits'
 import { formatLocalPhone } from '../../lib/format'
 import { Button } from '../../ui/Button'
+import { BillStateBadge } from '../billing/BillStateBadge'
 
 const STATUS_STYLE: Record<VisitStatus, string> = {
   waiting: 'bg-amber-50 text-amber-800 ring-amber-200',
@@ -21,11 +23,13 @@ const TOKEN_STYLE: Record<VisitStatus, string> = {
 
 interface Props {
   visit: Visit
+  /** The visit's active bill, if one has been made. */
+  bill?: Bill
   onStatus: (status: VisitStatus) => void
   onComplaint: (complaint: string) => void
 }
 
-export function QueueCard({ visit, onStatus, onComplaint }: Props) {
+export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
   const [editing, setEditing] = useState(false)
   const [reason, setReason] = useState(visit.complaint)
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -105,7 +109,26 @@ export function QueueCard({ visit, onStatus, onComplaint }: Props) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
+      {visit.status !== 'cancelled' && (
+        <div className="mt-2 flex items-center justify-end gap-2">
+          {bill ? (
+            <Link to={`/bills/${bill.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-700" aria-label={`Open bill ${bill.billNo}`}>
+              {bill.billNo} <BillStateBadge bill={bill} />
+            </Link>
+          ) : (
+            <Link
+              to={`/bill/new?visit=${visit.id}`}
+              className={`inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${
+                visit.status === 'done' ? 'bg-brand-700 text-white hover:bg-brand-800' : 'bg-white text-brand-700 ring-1 ring-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              Bill
+            </Link>
+          )}
+        </div>
+      )}
+
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
         {confirmCancel ? (
           <>
             <span className="mr-auto self-center text-sm text-slate-700">Cancel token {visit.token}?</span>
