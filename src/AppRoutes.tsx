@@ -12,7 +12,7 @@ import { MorePage } from './pages/MorePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PharmacyPage } from './pages/PharmacyPage'
 import { ReportsPage } from './pages/ReportsPage'
-import { TodayPage } from './pages/TodayPage'
+import { TodayPage } from './features/queue/TodayPage'
 
 export function AppRoutes() {
   return (

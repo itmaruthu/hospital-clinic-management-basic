@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { Patient } from '../../domain/types'
+import { openVisitFor, STATUS_LABEL } from '../../domain/visits'
+import { SESSION_LABEL, sessionKeyFor } from '../../lib/session'
+import { useNow } from '../../lib/useNow'
+import { friendlyError } from '../../lib/writes'
+import { Button } from '../../ui/Button'
+import { Card } from '../../ui/Card'
+import { Notice } from '../../ui/Notice'
+import { useClinic } from '../auth/AuthContext'
+import { useDayVisits, useGiveToken, usePatientVisits, type TokenResult } from './useVisits'
+
+function formatDate(date: string) {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** On the patient profile: give today's token, and list past visits. */
+export function PatientVisits({ patient }: { patient: Patient }) {
+  const { clinic } = useClinic()
+  const now = useNow()
+  const key = sessionKeyFor(now, clinic.sessionSplitHour)
+  const today = useDayVisits(key.date)
+  const history = usePatientVisits(patient.id)
+  const giveToken = useGiveToken()
+  const [busy, setBusy] = useState(false)
+  const [given, setGiven] = useState<TokenResult | null>(null)
+  const [error, setError] = useState('')
+
+  const open = today ? openVisitFor(today.filter((v) => v.session === key.session), patient.id) : undefined
+
+  async function give() {
+    setBusy(true)
+    setError('')
+    try {
+      setGiven(await giveToken(patient, key))
+    } catch (err) {
+      setError(friendlyError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Card className="mb-4">
+        {error && (
+          <div className="mb-3">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        )}
+        {open ? (
+          <div className="flex items-center justify-between gap-3">
+            <p>
+              <span className="text-2xl font-bold tabular-nums">Token {open.token}</span>
+              <span className="ml-2 text-sm text-slate-600">
+                {SESSION_LABEL[open.session]} · {STATUS_LABEL[open.status]}
+                {given?.queued ? ' · saved on this device' : ''}
+              </span>
+            </p>
+            <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700">
+              Open queue ›
+            </Link>
+          </div>
+        ) : (
+          <Button full busy={busy} disabled={today === undefined} onClick={() => void give()}>
+            Give token · {SESSION_LABEL[key.session]} session
+          </Button>
+        )}
+      </Card>
+
+      <Card title="Visits">
+        {history === undefined ? (
+          <p className="text-sm text-slate-500">Loading…</p>
+        ) : history.length === 0 ? (
+          <p className="text-sm text-slate-500">No visits yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {history.map((v) => (
+              <li key={v.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {formatDate(v.date)} · {SESSION_LABEL[v.session]}
+                  </p>
+                  {v.complaint && <p className="text-slate-600">{v.complaint}</p>}
+                </div>
+                <p className="shrink-0 text-right text-slate-500">
+                  Token {v.token}
+                  <br />
+                  {STATUS_LABEL[v.status]}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  )
+}

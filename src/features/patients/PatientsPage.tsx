@@ -6,6 +6,7 @@ import { parseSearch } from '../../domain/patients'
 import type { Patient } from '../../domain/types'
 import { db } from '../../lib/firebase'
 import { useDebounced } from '../../lib/useDebounced'
+import { useOnlineStatus } from '../../lib/useOnlineStatus'
 import { friendlyError } from '../../lib/writes'
 import { Card } from '../../ui/Card'
 import { Notice } from '../../ui/Notice'
@@ -16,6 +17,7 @@ type Results = { query: string; patients: Patient[] } | null
 
 export function PatientsPage() {
   const { clinic } = useClinic()
+  const online = useOnlineStatus()
   const [params, setParams] = useSearchParams()
   const text = params.get('q') ?? ''
   const debounced = useDebounced(text.trim(), 250)
@@ -41,7 +43,8 @@ export function PatientsPage() {
   }, [clinic.id, debounced, parsed])
 
   const searching = text.trim() !== '' && parsed.kind !== 'none'
-  const current = results && results.query === debounced ? results.patients : null
+  // Never show results for an older search while the user is still typing.
+  const current = results && debounced === text.trim() && results.query === debounced ? results.patients : null
   const newPatientHref = `/patients/new${text.trim() ? `?q=${encodeURIComponent(text.trim())}` : ''}`
 
   return (
@@ -94,7 +97,11 @@ export function PatientsPage() {
           ) : current.length === 0 ? (
             <div className="py-4 text-center">
               <p className="font-medium">No patient found for “{text.trim()}”</p>
-              <p className="mt-1 mb-4 text-sm text-slate-500">Check the spelling or number, or register them now.</p>
+              <p className="mt-1 mb-4 text-sm text-slate-500">
+                {online
+                  ? 'Check the spelling or number, or register them now.'
+                  : 'You are offline, so only patients already opened on this device can be found.'}
+              </p>
               <Link
                 to={newPatientHref}
                 className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"

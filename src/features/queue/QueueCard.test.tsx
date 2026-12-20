@@ -1,0 +1,69 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Timestamp } from 'firebase/firestore'
+import { MemoryRouter } from 'react-router-dom'
+import type { Visit, VisitStatus } from '../../domain/visits'
+import { QueueCard } from './QueueCard'
+
+function renderCard(status: VisitStatus, complaint = '') {
+  const visit: Visit = {
+    id: 'v1', patientId: 'p1', patientName: 'Lakshmi Devi', patientCode: 'P-0001', patientPhone: '9876543210',
+    patientDob: null, patientGender: 'female', date: '2026-12-21', session: 'morning', token: 7, status, complaint,
+    createdAt: Timestamp.now(), createdBy: 'u', updatedAt: Timestamp.now(),
+  }
+  const onStatus = vi.fn()
+  const onComplaint = vi.fn()
+  render(
+    <MemoryRouter>
+      <QueueCard visit={visit} onStatus={onStatus} onComplaint={onComplaint} />
+    </MemoryRouter>,
+  )
+  return { onStatus, onComplaint, user: userEvent.setup() }
+}
+
+describe('QueueCard', () => {
+  it('shows the token and calls a waiting patient in', async () => {
+    const { onStatus, user } = renderCard('waiting')
+    expect(screen.getByLabelText('Token 7')).toHaveTextContent('7')
+    await user.click(screen.getByRole('button', { name: 'Call in' }))
+    expect(onStatus).toHaveBeenCalledWith('with_doctor')
+  })
+
+  it('asks before cancelling a token', async () => {
+    const { onStatus, user } = renderCard('waiting')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Cancel token 7?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(onStatus).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel token' }))
+    expect(onStatus).toHaveBeenCalledWith('cancelled')
+  })
+
+  it('marks the patient with the doctor as done, or sends them back', async () => {
+    const { onStatus, user } = renderCard('with_doctor')
+    await user.click(screen.getByRole('button', { name: 'Back to waiting' }))
+    await user.click(screen.getByRole('button', { name: 'Mark done' }))
+    expect(onStatus.mock.calls).toEqual([['waiting'], ['done']])
+  })
+
+  it('lets a mistaken "done" be undone', async () => {
+    const { onStatus, user } = renderCard('done')
+    await user.click(screen.getByRole('button', { name: 'Undo done' }))
+    expect(onStatus).toHaveBeenCalledWith('waiting')
+  })
+
+  it('adds a reason for visit with Enter', async () => {
+    const { onComplaint, user } = renderCard('waiting')
+    await user.click(screen.getByRole('button', { name: '+ Add reason for visit' }))
+    await user.type(screen.getByLabelText('Reason for visit'), 'Fever 3 days{Enter}')
+    expect(onComplaint).toHaveBeenCalledWith('Fever 3 days')
+  })
+
+  it('does not save when the reason is unchanged', async () => {
+    const { onComplaint, user } = renderCard('waiting', 'Cough')
+    await user.click(screen.getByRole('button', { name: 'Cough' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onComplaint).not.toHaveBeenCalled()
+  })
+})

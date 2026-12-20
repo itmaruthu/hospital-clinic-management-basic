@@ -5,10 +5,7 @@
 import {
   collection,
   doc,
-  getDoc,
-  getDocFromCache,
   getDocs,
-  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -22,9 +19,9 @@ import {
 import { dobFromAge, formatPatientCode, nameWords, patientKeywords, type PatientInput, type SearchQuery } from '../domain/patients'
 import type { Patient } from '../domain/types'
 import { normalizeIndianPhone } from '../lib/format'
+import { bumpCounter, nextCounterValue } from './counters'
 
 const patientsCol = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'patients')
-const counterRef = (db: Firestore, clinicId: string) => doc(db, 'clinics', clinicId, 'counters', 'patients')
 
 const SEARCH_LIMIT = 25
 
@@ -41,24 +38,13 @@ function cleanFields(input: PatientInput) {
   }
 }
 
-/**
- * Reads the last patient number. Online it asks the server; offline it uses
- * the copy on this device. Two phones registering at the exact same moment
- * while offline could get the same P- number; the patient record itself is
- * never lost (each has its own unique id).
- */
-async function lastPatientNumber(db: Firestore, clinicId: string, online: boolean): Promise<number> {
-  try {
-    const snap = online ? await getDoc(counterRef(db, clinicId)) : await getDocFromCache(counterRef(db, clinicId))
-    return (snap.data()?.value as number | undefined) ?? 0
-  } catch {
-    return 0
-  }
-}
+/** The patient fields an OP token needs. */
+export type TokenPatient = Pick<Patient, 'id' | 'code' | 'name' | 'phone' | 'dob' | 'gender'>
 
 export interface CreatedPatient {
   id: string
   code: string
+  patient: TokenPatient
   /** Resolves when the server has the record (may take long offline). */
   committed: Promise<void>
 }
@@ -70,21 +56,22 @@ export async function createPatient(
   input: PatientInput,
   online: boolean,
 ): Promise<CreatedPatient> {
-  const code = formatPatientCode((await lastPatientNumber(db, clinicId, online)) + 1)
+  const code = formatPatientCode(await nextCounterValue(db, clinicId, 'patients', online))
   const fields = cleanFields(input)
   const ref = doc(patientsCol(db, clinicId))
+  const dob = dobFromAge(input.ageYears, input.ageMonths)
   const batch = writeBatch(db)
   batch.set(ref, {
     ...fields,
     code,
-    dob: dobFromAge(input.ageYears, input.ageMonths),
+    dob,
     keywords: patientKeywords(fields.name, fields.phone, code),
     createdAt: serverTimestamp(),
     createdBy: uid,
     updatedAt: serverTimestamp(),
   })
-  batch.set(counterRef(db, clinicId), { value: increment(1) }, { merge: true })
-  return { id: ref.id, code, committed: batch.commit() }
+  bumpCounter(batch, db, clinicId, 'patients')
+  return { id: ref.id, code, patient: { id: ref.id, code, dob, ...fields }, committed: batch.commit() }
 }
 
 /**

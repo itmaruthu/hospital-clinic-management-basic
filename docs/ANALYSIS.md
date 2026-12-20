@@ -218,7 +218,7 @@ Key rules:
 | **1** | ✅ Project setup: React + TS + Vite + Tailwind PWA, Firebase project, folder structure, CI |
 | **2** | ✅ Auth and multi-clinic setup: phone OTP, clinic onboarding + specialty template, staff, roles, tenant security rules |
 | **3** | ✅ Patients: register, search, edit, patient profile |
-| **4** | Session-wise OP register (Morning/Evening tokens), queue status |
+| **4** | ✅ Session-wise OP register (Morning/Evening tokens), queue status |
 | **5** | Fee master + billing + payments (cash/UPI/card, partial) |
 | **6** | Pharmacy sales entry + Dues |
 | **7** | Expenses |

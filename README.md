@@ -51,7 +51,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 1. Create a project in the [Firebase console](https://console.firebase.google.com/) (Firestore location: `asia-south1`, Mumbai) and add a **Web app**.
 2. Enable **Firestore** and **Authentication → Sign-in method → Phone**.
 3. Copy `.env.example` to `.env.local` and fill in the web app config values, then `npm run dev`.
-4. Deploy the security rules: `npx firebase deploy --only firestore --project <your-project-id>`.
+4. Deploy the security rules and indexes: `npx firebase deploy --only firestore --project <your-project-id>`.
 
 ## How accounts work
 
@@ -69,6 +69,21 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
   If two phones register patients at the same moment *while both are offline*, they can get the same P- number; no record is lost.
 - Patients are never deleted (their visits and bills will refer to them).
 
+## OP token queue (Today)
+
+- Tokens restart from **1 in each session** (morning / evening; the evening start time is a clinic setting).
+- Give a token three ways: search on the Today screen → **Give token**; **New patient** from the queue (registers and gives a token in one step); or **Give token** on the patient's profile.
+- A patient who already has an open token in the session shows **"Has token N"** instead of a button, so nobody gets two by mistake.
+- Queue sections: **With doctor → Waiting → Done → Cancelled**, with a big **Call next** button. Every phone and computer of the clinic sees changes live.
+- Add a **reason for visit** on any token. Mistakes can be undone (done → waiting, cancelled → restored). Tokens are cancelled, never deleted.
+- Patient profiles list all visits.
+- Offline: tokens are given from this device's numbering and sync later (the same rare duplicate-number caveat as patient numbers).
+  Offline search only finds patients this device has already opened; the app says so.
+
+| Queue on phone | Doctor's desktop | Patient visits |
+|---|---|---|
+| <img src="docs/screenshots/queue-mobile.png" width="220"> | <img src="docs/screenshots/queue-desktop.png" width="360"> | <img src="docs/screenshots/patient-visits.png" width="220"> |
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
@@ -85,6 +100,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `npm run emulators` / `npm run dev:local` | Local Firebase emulators / app connected to them |
 | `node tests/e2e/onboarding.e2e.cjs` | End-to-end browser run of sign-up → staff invite → access removal |
 | `node tests/e2e/patients.e2e.cjs` | End-to-end browser run of the patient register, search, edit and offline use |
+| `node tests/e2e/queue.e2e.cjs` | End-to-end run of the token queue on two devices, sessions and offline tokens |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -94,8 +110,8 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
-  data/        Firestore reads/writes (clinicRepo, patientRepo)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients
+  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, counters)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices

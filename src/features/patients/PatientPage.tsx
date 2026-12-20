@@ -1,11 +1,11 @@
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { ComingSoon } from '../../components/PageHeader'
 import { formatAge, GENDER_LABEL } from '../../domain/patients'
 import { formatLocalPhone } from '../../lib/format'
 import { Card } from '../../ui/Card'
 import { LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
+import { PatientVisits } from '../queue/PatientVisits'
 import { usePatient } from './usePatient'
 
 export function PatientPage() {
@@ -78,7 +78,7 @@ export function PatientPage() {
         </dl>
       </Card>
 
-      <ComingSoon step={4}>Give an OP token for today, and see this patient's visits, bills and payments.</ComingSoon>
+      <PatientVisits patient={patient} />
     </div>
   )
 }

@@ -8,7 +8,8 @@ rules_version = '2';
 //   clinics/{clinicId}/services/{id}       fee master (consultation, injection, ...)
 //   clinics/{clinicId}/invites/{phone}     pending staff invites, keyed by +91 phone number
 //   clinics/{clinicId}/patients/{id}       patient register
-//   clinics/{clinicId}/counters/{name}     running numbers (patient codes)
+//   clinics/{clinicId}/visits/{id}         OP visits: one token per patient per session
+//   clinics/{clinicId}/counters/{name}     running numbers (patient codes, tokens per session)
 //   userClinics/{uid}                      pointer: which clinic this login belongs to
 //
 // Principle: a signed-in user can only touch a clinic's data if they are an
@@ -95,6 +96,23 @@ service cloud.firestore {
         && (d.gender == null || d.gender in ['male', 'female', 'other'])
         && (d.dob == null || (d.dob is string && d.dob.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && d.keywords is list && d.keywords.size() <= 80;
+    }
+
+    function validVisit(d) {
+      return d.keys().hasOnly(['patientId', 'patientName', 'patientCode', 'patientPhone', 'patientDob',
+                               'patientGender', 'date', 'session', 'token', 'status', 'complaint',
+                               'createdAt', 'createdBy', 'updatedAt'])
+        && d.patientId is string
+        && isShortText(d.patientName, 80)
+        && d.patientCode is string
+        && d.patientPhone is string
+        && (d.patientDob == null || d.patientDob is string)
+        && (d.patientGender == null || d.patientGender in ['male', 'female', 'other'])
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.session in ['morning', 'evening']
+        && d.token is int && d.token >= 1
+        && d.status in ['waiting', 'with_doctor', 'done', 'cancelled']
+        && d.complaint is string && d.complaint.size() <= 200;
     }
 
     // ---------- userClinics ----------
@@ -196,7 +214,26 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Running numbers (patient codes, later tokens). Only ever goes up by one.
+      // ---------- OP visits (token queue) ----------
+      match /visits/{visitId} {
+        allow read: if isMember(clinicId);
+        allow create: if isMember(clinicId)
+          && validVisit(request.resource.data)
+          && request.resource.data.status == 'waiting'
+          && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        // Only the status and the reason for visit change after a token is given.
+        allow update: if isMember(clinicId)
+          && validVisit(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time;
+        // Visits are cancelled, never deleted.
+        allow delete: if false;
+      }
+
+      // Running numbers (patient codes, OP tokens). Only ever goes up by one.
       match /counters/{counterId} {
         allow read: if isMember(clinicId);
         allow create: if isMember(clinicId)

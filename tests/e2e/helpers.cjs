@@ -41,4 +41,27 @@ function trackErrors(page, label, errors) {
   page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`))
 }
 
-module.exports = { BASE, resetEmulators, login, signUpClinic, trackErrors }
+// Moves inside the app (no page reload), the way staff use it, so it also works offline.
+async function openNav(page, label) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label, exact: true }).last().click()
+}
+
+async function registerPatient(page, { phone = '', name, years = '', months = '', gender, address = '' }) {
+  await openNav(page, 'Patients')
+  await page.getByRole('link', { name: 'New patient' }).click()
+  if (phone) await page.getByLabel('Mobile number').fill(phone)
+  await page.getByLabel('Patient name').fill(name)
+  if (years) await page.getByLabel('Years').fill(years)
+  if (months) await page.getByLabel('Months').fill(months)
+  if (gender) await page.getByRole('radio', { name: gender, exact: true }).click()
+  if (address) await page.getByLabel('Address / area (optional)').fill(address)
+  await page.getByRole('button', { name: 'Register patient' }).click()
+  await page.getByText(/Registered as P-\d{4}/).waitFor({ timeout: 15000 })
+}
+
+function check(cond, msg) {
+  if (!cond) throw new Error('Assertion failed: ' + msg)
+  console.log('✓', msg)
+}
+
+module.exports = { BASE, resetEmulators, login, signUpClinic, trackErrors, openNav, registerPatient, check }
