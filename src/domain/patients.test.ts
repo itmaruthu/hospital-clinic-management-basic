@@ -34,9 +34,12 @@ describe('age', () => {
 })
 
 describe('validatePatient', () => {
-  it('needs only a name', () => {
-    expect(validatePatient({ ...EMPTY_PATIENT, name: 'Ravi' })).toEqual({})
-    expect(validatePatient(EMPTY_PATIENT).name).toBeTruthy()
+  it('needs a name and a mobile number', () => {
+    expect(validatePatient({ ...EMPTY_PATIENT, name: 'Ravi', phone: '9876543210' })).toEqual({})
+    const e = validatePatient(EMPTY_PATIENT)
+    expect(e.name).toBeTruthy()
+    expect(e.phone).toMatch(/Enter the mobile number/)
+    expect(validatePatient({ ...EMPTY_PATIENT, name: 'Ravi', phone: '98765' }).phone).toBe('Enter a 10-digit mobile number')
   })
 
   it('checks phone, age and months when given', () => {

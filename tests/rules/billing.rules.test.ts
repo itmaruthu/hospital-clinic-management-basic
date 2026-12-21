@@ -34,7 +34,7 @@ async function setup() {
   await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, { uid: OWNER.uid, name: 'Dr. A' }, { name: 'Ravi', phone: STAFF.phone })
   const staffDb = dbFor(STAFF)
   await acceptInvite(staffDb, STAFF.uid, (await findInvitesForPhone(staffDb, STAFF.phone))[0])
-  const p = await createPatient(ownerDb, clinicId, OWNER.uid, { ...EMPTY_PATIENT, name: 'Lakshmi' }, true)
+  const p = await createPatient(ownerDb, clinicId, OWNER.uid, { ...EMPTY_PATIENT, name: 'Lakshmi', phone: '9876543210' }, true)
   await p.committed
   const target: BillFor = { kind: 'op', visitId: null, patientId: p.id, patientName: 'Lakshmi', patientCode: p.code }
   return { ownerDb, staffDb, clinicId, target }

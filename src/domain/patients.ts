@@ -3,7 +3,7 @@ import { localDateKey } from '../lib/session'
 
 export type Gender = 'male' | 'female' | 'other'
 
-/** What reception types in. Mirrors the notebook: name, phone, address (+ optional age/gender). */
+/** What reception types in. Mirrors the notebook: name and phone (required), address (+ optional age/gender). */
 export interface PatientInput {
   name: string
   phone: string
@@ -29,7 +29,8 @@ export function validatePatient(p: PatientInput): PatientErrors {
   const name = p.name.trim()
   if (!name) e.name = "Enter the patient's name"
   else if (name.length > 80) e.name = 'Keep the name under 80 characters'
-  if (p.phone.trim() && !normalizeIndianPhone(p.phone)) e.phone = 'Enter a 10-digit mobile number, or leave it empty'
+  if (!p.phone.trim()) e.phone = 'Enter the mobile number (a family member’s number is fine)'
+  else if (!normalizeIndianPhone(p.phone)) e.phone = 'Enter a 10-digit mobile number'
   if (p.address.trim().length > 200) e.address = 'Keep the address under 200 characters'
   if (p.ageYears.trim() && !/^\d{1,3}$/.test(p.ageYears.trim())) e.ageYears = 'Enter age in years'
   else if (Number(p.ageYears) > 120) e.ageYears = 'Age looks too high'

@@ -50,17 +50,24 @@ describe('PatientForm', () => {
   })
 
   it('reports that age was not changed when editing other fields', async () => {
-    const { onSubmit, user } = setup({ ...EMPTY_PATIENT, name: 'Ravi', ageYears: '40' })
+    const { onSubmit, user } = setup({ ...EMPTY_PATIENT, name: 'Ravi', phone: '9944556677', ageYears: '40' })
     await user.type(screen.getByLabelText('Address / area (optional)'), 'KK Nagar')
     await user.click(screen.getByRole('button', { name: 'Register patient' }))
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ ageYears: '40' }), false)
   })
 
   it('rejects months above 11', async () => {
-    const { onSubmit, user } = setup({ ...EMPTY_PATIENT, name: 'Baby' })
+    const { onSubmit, user } = setup({ ...EMPTY_PATIENT, name: 'Baby', phone: '9944556677' })
     await user.type(screen.getByLabelText('Months'), '14')
     await user.click(screen.getByRole('button', { name: 'Register patient' }))
     expect(screen.getByText('Months must be 0–11')).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('needs a mobile number as well as the name', async () => {
+    const { onSubmit, user } = setup({ ...EMPTY_PATIENT, name: 'Ravi' })
+    await user.click(screen.getByRole('button', { name: 'Register patient' }))
+    expect(screen.getByText(/Enter the mobile number/)).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 })

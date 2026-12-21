@@ -52,6 +52,7 @@ async function giveFromQueue(page, query, name) {
   await phone.getByLabel('Find patient to give a token').fill('Selvam')
   await phone.getByRole('link', { name: /Register “Selvam” and give a token/ }).click()
   check((await phone.getByLabel('Patient name').inputValue()) === 'Selvam', 'new patient form pre-filled from the search')
+  await phone.getByLabel('Mobile number').fill('9000011111')
   await phone.getByLabel('Years').fill('8')
   await phone.getByRole('button', { name: 'Register and give token' }).click()
   await phone.getByRole('status').filter({ hasText: 'Selvam' }).waitFor({ timeout: 15000 })

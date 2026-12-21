@@ -55,6 +55,7 @@ export function groupQueue(visits: Visit[]): QueueGroups {
 export interface QueueStats {
   /** Tokens given, not counting cancelled ones. */
   patients: number
+  /** Still to be seen: waiting, or with the doctor now. */
   waiting: number
   done: number
 }

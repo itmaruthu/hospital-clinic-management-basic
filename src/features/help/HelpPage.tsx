@@ -15,7 +15,7 @@ const GUIDE: { q: string; a: string[]; owner?: boolean }[] = [
     q: 'A patient comes in',
     a: [
       'Today → type the mobile number or name in the search box.',
-      'If they are new, tap “New patient” — only the name is needed. Family members can share one number.',
+      'If they are new, tap “New patient” — name and mobile number are needed. Family members can share one number.',
       'Tap “Give token”. The token number is for the current session (morning or evening).',
     ],
   },

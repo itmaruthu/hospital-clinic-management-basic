@@ -4,7 +4,7 @@
 
 ## A patient comes in
 1. **Today** → type the **mobile number** or **name** in the search box.
-2. Found → tap **Give token**. Not found → **New patient** (only the name is needed; family members can share one number).
+2. Found → tap **Give token**. Not found → **New patient** (name and mobile number are needed; family members can share one number).
 3. Tell the patient their **token number**. Morning and evening sessions have their own numbers.
 
 ## Taking the fee

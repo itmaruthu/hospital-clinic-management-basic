@@ -15,7 +15,7 @@ interface Props {
 const GENDERS = Object.keys(GENDER_LABEL) as Gender[]
 
 /**
- * Same fields as the paper register (name, phone, address) plus optional age
+ * Same fields as the paper register (name and phone required, address) plus optional age
  * and gender. Phone comes first so a returning family is spotted immediately.
  */
 export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }: Props) {
@@ -59,7 +59,7 @@ export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }
           onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
           onBlur={() => blur('phone')}
           error={err('phone')}
-          hint="Leave empty if the patient has no phone"
+          hint="Family members can share one number"
         />
         {phoneExtra?.(form.phone)}
       </div>

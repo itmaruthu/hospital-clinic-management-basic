@@ -18,7 +18,7 @@ const adminDb = () => env.authenticatedContext('admin-1', { phone_number: '+9198
 async function setup() {
   const db = ownerDb()
   const clinicId = await createClinic(db, { ...OWNER, profile })
-  const p = await createPatient(db, clinicId, OWNER.uid, { ...EMPTY_PATIENT, name: 'Lakshmi' }, true)
+  const p = await createPatient(db, clinicId, OWNER.uid, { ...EMPTY_PATIENT, name: 'Lakshmi', phone: '9876543210' }, true)
   await p.committed
   const clinic = { id: clinicId, ...(await getDoc(doc(db, 'clinics', clinicId))).data() } as Clinic
   return { db, clinicId, patientId: p.id, clinic }

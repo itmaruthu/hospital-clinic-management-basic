@@ -143,7 +143,7 @@ export function TodayPage() {
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ['Tokens', String(stats.patients)],
-          ['Waiting', String(stats.waiting)],
+          ['To see', String(stats.waiting)],
           ['Done', String(stats.done)],
           ['OP collected', formatPaise(collected.total)],
         ].map(([label, value]) => (

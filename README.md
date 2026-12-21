@@ -60,7 +60,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 - Owners can turn staff access off at any time; it takes effect immediately on the staff member's device.
 ## Patient register
 
-- Same fields as the paper register: **mobile number, name, address**, plus optional age (years/months) and gender. Only the name is required.
+- Same fields as the paper register: **mobile number, name, address**, plus optional age (years/months) and gender. **Name and mobile number are required** (family members can share one number).
 - Each patient gets a running number: **P-0001, P-0002…**
 - Typing a mobile number that's already registered shows **who else is on that number** (families often share one phone), so staff can open the existing record instead of creating a duplicate.
 - **Search as you type** by any word of the name, the start of the mobile number, its **last 4 digits**, or the P- number.

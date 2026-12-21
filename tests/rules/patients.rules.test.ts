@@ -47,7 +47,7 @@ describe('patient register', () => {
   it('lets staff register patients with running codes P-0001, P-0002…', async () => {
     const { staffDb, clinicId } = await clinicWithStaff()
     const a = await register(staffDb, clinicId, STAFF.uid, lakshmi)
-    const b = await register(staffDb, clinicId, STAFF.uid, { ...EMPTY_PATIENT, name: 'Ravi Kumar' })
+    const b = await register(staffDb, clinicId, STAFF.uid, { ...EMPTY_PATIENT, name: 'Ravi Kumar', phone: '9944556677' })
     expect([a.code, b.code]).toEqual(['P-0001', 'P-0002'])
 
     const saved = (await getDoc(doc(staffDb, 'clinics', clinicId, 'patients', a.id))).data()
@@ -88,11 +88,12 @@ describe('patient register', () => {
 
   it('rejects invalid patient data', async () => {
     const { staffDb, clinicId } = await clinicWithStaff()
-    const base = { code: 'P-0001', name: 'A', phone: '', address: '', gender: null, dob: null, keywords: [], createdAt: serverTimestamp(), createdBy: STAFF.uid, updatedAt: serverTimestamp() }
+    const base = { code: 'P-0001', name: 'A', phone: '9876543210', address: '', gender: null, dob: null, keywords: [], createdAt: serverTimestamp(), createdBy: STAFF.uid, updatedAt: serverTimestamp() }
     const ref = (id: string) => doc(staffDb, 'clinics', clinicId, 'patients', id)
     await assertSucceeds(setDoc(ref('ok'), base))
     await assertFails(setDoc(ref('a'), { ...base, name: '' }))
     await assertFails(setDoc(ref('b'), { ...base, phone: '12345' }))
+    await assertFails(setDoc(ref('b2'), { ...base, phone: '' })) // mobile number is required
     await assertFails(setDoc(ref('c'), { ...base, gender: 'x' }))
     await assertFails(setDoc(ref('d'), { ...base, createdBy: OWNER.uid }))
     await assertFails(setDoc(ref('e'), { ...base, diagnosis: 'not allowed yet' }))

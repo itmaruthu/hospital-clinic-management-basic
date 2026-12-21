@@ -66,8 +66,15 @@ async function search(page, q) {
   assert(c2 === 'P-0002', 'family member warning shown, second patient gets P-0002')
   assert((await page.locator('dd').nth(1).innerText()) === '8 m', 'infant age shows in months')
 
-  const c3 = await register(page, { name: 'Ravi Kumar', years: '61', gender: 'Male' })
-  assert(c3 === 'P-0003', 'patient without phone can be registered')
+  // Mobile number is required: saving without it shows an error and nothing is saved.
+  await openPatients(page)
+  await page.getByRole('link', { name: 'New patient' }).click()
+  await page.getByLabel('Patient name').fill('Ravi Kumar')
+  await page.getByRole('button', { name: 'Register patient' }).click()
+  await page.getByText(/Enter the mobile number/).waitFor()
+  assert(true, 'a patient cannot be saved without a mobile number')
+  const c3 = await register(page, { phone: '9790012345', name: 'Ravi Kumar', years: '61', gender: 'Male' })
+  assert(c3 === 'P-0003', 'third patient gets P-0003 once the number is given')
 
   // Search
   assert(JSON.stringify(await search(page, 'devi')) === '["Lakshmi Devi"]', 'search by second name word')

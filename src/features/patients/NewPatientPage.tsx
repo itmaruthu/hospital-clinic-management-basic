@@ -55,7 +55,7 @@ export function NewPatientPage() {
 
   return (
     <div className="max-w-xl">
-      <PageHeader title="New patient" subtitle={withToken ? 'Only the name is required. A token is given after saving.' : 'Only the name is required'} />
+      <PageHeader title="New patient" subtitle={withToken ? 'Name and mobile number are required. A token is given after saving.' : 'Name and mobile number are required'} />
       {error && (
         <div className="mb-4">
           <Notice tone="error">{error}</Notice>
