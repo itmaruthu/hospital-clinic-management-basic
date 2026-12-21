@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test:rules": "firebase emulators:exec --only firestore --project demo-clinicdesk \"vitest run --config vitest.rules.config.ts\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-clinicdesk",
-    "dev:local": "vite --mode emulator"
+    "dev:local": "vite --mode emulator",
+    "set-admin": "node scripts/set-admin.cjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",

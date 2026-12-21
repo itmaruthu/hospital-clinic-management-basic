@@ -1,6 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { APP_NAME } from '../config/app'
 import { useClinic } from '../features/auth/AuthContext'
+import { PlanBanner } from '../features/plan/PlanGate'
+import { usePendingWrites } from '../lib/syncStatus'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
 import { NAV_ITEMS } from './navItems'
 
@@ -11,6 +13,8 @@ import { NAV_ITEMS } from './navItems'
  */
 export function AppShell() {
   const online = useOnlineStatus()
+  const unsynced = usePendingWrites()
+  const syncing = online && unsynced
   const { clinic } = useClinic()
 
   return (
@@ -44,14 +48,16 @@ export function AppShell() {
           <span className="truncate text-base font-semibold text-brand-800 md:text-lg md:text-slate-800">{clinic.name}</span>
           <span
             role="status"
+            data-sync={!online ? 'offline' : syncing ? 'syncing' : 'online'}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-              online ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+              online && !syncing ? 'bg-emerald-50 text-emerald-700' : online ? 'bg-sky-50 text-sky-800' : 'bg-amber-50 text-amber-800'
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-            {online ? 'Online' : 'Offline – saving on this device'}
+            <span className={`h-2 w-2 rounded-full ${online && !syncing ? 'bg-emerald-500' : online ? 'animate-pulse bg-sky-500' : 'bg-amber-500'}`} />
+            {!online ? 'Offline – saving on this device' : syncing ? 'Syncing…' : 'Online'}
           </span>
         </header>
+        <PlanBanner />
 
         <main className="flex-1 overflow-y-auto px-4 pt-4 pb-24 md:px-8 md:pt-6 md:pb-8 print:overflow-visible print:p-0">
           <Outlet />

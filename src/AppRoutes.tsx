@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import { ActivityPage } from './features/activity/ActivityPage'
 import { AppShell } from './components/AppShell'
 import { RequireOwner } from './features/auth/AuthGate'
 import { BillPage } from './features/billing/BillPage'
@@ -13,6 +14,7 @@ import { EditPatientPage } from './features/patients/EditPatientPage'
 import { NewPatientPage } from './features/patients/NewPatientPage'
 import { PatientPage } from './features/patients/PatientPage'
 import { PatientsPage } from './features/patients/PatientsPage'
+import { BackupPage } from './features/settings/BackupPage'
 import { ClinicSettingsPage } from './features/settings/ClinicSettingsPage'
 import { ServicesPage } from './features/settings/ServicesPage'
 import { StaffPage } from './features/settings/StaffPage'
@@ -37,9 +39,11 @@ export function AppRoutes() {
         <Route path="expenses" element={<ExpensesPage />} />
         <Route path="expenses/new" element={<NewExpensePage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="activity" element={<RequireOwner><ActivityPage /></RequireOwner>} />
         <Route path="more" element={<MorePage />} />
         <Route path="settings/clinic" element={<RequireOwner><ClinicSettingsPage /></RequireOwner>} />
         <Route path="settings/services" element={<RequireOwner><ServicesPage /></RequireOwner>} />
+        <Route path="settings/backup" element={<RequireOwner><BackupPage /></RequireOwner>} />
         <Route path="settings/staff" element={<RequireOwner><StaffPage /></RequireOwner>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

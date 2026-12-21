@@ -3,11 +3,14 @@
  * only resolves once the server confirms. Offline, that can take hours, so the
  * UI treats an offline write as "saved on this device" and moves on.
  */
+import { checkPendingWrites } from './syncStatus'
+
 export type WriteResult = 'synced' | 'queued'
 
 export async function runWrite(write: Promise<unknown>, online: boolean): Promise<WriteResult> {
   if (!online) {
     write.catch((err: unknown) => console.error('Queued write was rejected when it synced', err))
+    checkPendingWrites()
     return 'queued'
   }
   await write

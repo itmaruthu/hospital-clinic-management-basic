@@ -27,6 +27,6 @@ export function readyState(role: Role = 'owner'): AuthState {
 }
 
 export function FakeAuth({ state, children }: { state: AuthState; children: ReactNode }) {
-  const value: AuthContextValue = { state, signOut: async () => {} }
+  const value: AuthContextValue = { state, isAdmin: false, refreshClaims: async () => {}, signOut: async () => {} }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

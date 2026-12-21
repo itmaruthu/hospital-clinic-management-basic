@@ -3,7 +3,8 @@ import type { Gender } from './patients'
 import type { SpecialtyId } from './specialties'
 
 export type Role = 'owner' | 'staff'
-export type PlanStatus = 'trial' | 'active' | 'suspended'
+import type { Plan } from './plan'
+export type { PlanStatus } from './plan'
 
 /** Fields an owner can edit in clinic settings. */
 export interface ClinicProfile {
@@ -20,7 +21,7 @@ export interface ClinicProfile {
 export interface Clinic extends ClinicProfile {
   id: string
   ownerUid: string
-  plan: { status: PlanStatus; trialEndsAt: Timestamp }
+  plan: Plan
   createdAt: Timestamp
   /** May staff record expenses? Missing means yes. */
   staffCanAddExpenses?: boolean

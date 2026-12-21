@@ -17,6 +17,10 @@ export type AuthState =
 
 export interface AuthContextValue {
   state: AuthState
+  /** Platform admin (custom claim `admin`); undefined while checking. */
+  isAdmin: boolean | undefined
+  /** Re-reads the login's claims, e.g. right after being made admin. */
+  refreshClaims: () => Promise<void>
   signOut: () => Promise<void>
 }
 

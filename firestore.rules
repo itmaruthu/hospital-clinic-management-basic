@@ -31,6 +31,17 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && request.auth.token.admin == true;
     }
+    function validPlan(p) {
+      return p is map
+        && p.keys().hasAll(['status', 'trialEndsAt', 'changedAt'])
+        && p.keys().hasOnly(['status', 'trialEndsAt', 'paidUntil', 'note', 'changedAt'])
+        && p.status in ['trial', 'active', 'suspended']
+        && p.trialEndsAt is timestamp
+        && (!('paidUntil' in p) || p.paidUntil is timestamp)
+        && (p.status != 'active' || 'paidUntil' in p)
+        && (!('note' in p) || (p.note is string && p.note.size() <= 200))
+        && p.changedAt == request.time;
+    }
     function clinicPath(clinicId) {
       return /databases/$(database)/documents/clinics/$(clinicId);
     }
@@ -294,17 +305,20 @@ service cloud.firestore {
         && existsAfter(userClinicPath());
 
       // Owners edit the profile; they cannot change ownership, plan or creation time.
+      // The platform admin changes the plan and nothing else.
       allow update: if (isOwner(clinicId)
           && !request.resource.data.diff(resource.data).affectedKeys()
                .hasAny(['ownerUid', 'plan', 'createdAt'])
           && validClinicProfile(request.resource.data))
-        || isAdmin();
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan'])
+          && validPlan(request.resource.data.plan));
 
       allow delete: if false;
 
       // ---------- members ----------
       match /members/{uid} {
-        allow read: if isMember(clinicId);
+        allow read: if isMember(clinicId) || isAdmin();
 
         allow create: if signedIn()
           && uid == request.auth.uid
@@ -503,7 +517,7 @@ service cloud.firestore {
 
       // Running numbers (patient codes, OP tokens). Only ever goes up by one.
       match /counters/{counterId} {
-        allow read: if isMember(clinicId);
+        allow read: if isMember(clinicId) || isAdmin();
         allow create: if isMember(clinicId)
           && request.resource.data.keys().hasOnly(['value'])
           && request.resource.data.value == 1;

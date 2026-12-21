@@ -1,32 +1,32 @@
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { useClinic } from '../features/auth/AuthContext'
+import { usePlanAccess } from '../features/plan/usePlanAccess'
+import { planLabel } from '../domain/plan'
 import { formatPhone } from '../lib/format'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
-
-function daysLeft(ms: number) {
-  return Math.max(0, Math.ceil((ms - Date.now()) / 86_400_000))
-}
 
 const ownerLinks = [
   { to: '/settings/clinic', label: 'Clinic details', hint: 'Name, doctor, address, UPI ID, session time' },
   { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
   { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
+  { to: '/activity', label: 'Activity log', hint: 'Who cancelled or changed what, and why' },
+  { to: '/settings/backup', label: 'Backup', hint: 'Download all clinic data as a file' },
 ]
 
 export function MorePage() {
   const { clinic, member, isOwner, signOut } = useClinic()
-  const { plan } = clinic
+  const access = usePlanAccess()
 
   return (
     <div className="max-w-2xl">
       <PageHeader title="More" subtitle={clinic.name} />
 
-      {plan.status === 'trial' && (
+      {isOwner && (
         <Card className="mb-4">
-          <p className="font-medium">Free trial</p>
-          <p className="mt-0.5 text-sm text-slate-600">{daysLeft(plan.trialEndsAt.toMillis())} days left</p>
+          <p className="font-medium" data-plan>{planLabel(access)}</p>
+          <p className="mt-0.5 text-xs text-slate-500">Clinic ID: {clinic.id}</p>
         </Card>
       )}
 

@@ -2,3 +2,11 @@
 export const APP_NAME = 'ClinicDesk'
 export const CURRENCY = 'INR'
 export const LOCALE = 'en-IN'
+
+/**
+ * Your sales/support WhatsApp number (10 digits), shown when a trial ends or a
+ * payment is due. Set VITE_SUPPORT_PHONE in .env.local; empty hides the button.
+ */
+export const SUPPORT_PHONE: string = (import.meta.env.VITE_SUPPORT_PHONE ?? '').replace(/\D/g, '').slice(-10)
+
+export const supportWhatsAppLink = (text: string) => `https://wa.me/91${SUPPORT_PHONE}?text=${encodeURIComponent(text)}`

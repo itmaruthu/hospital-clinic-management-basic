@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut as fbSignOut } from 'firebase/auth'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { watchClinic, watchMember, watchUserClinic } from '../../data/clinicRepo'
 import type { Clinic, Member, UserClinic } from '../../domain/types'
 import { auth, db, isFirebaseConfigured } from '../../lib/firebase'
@@ -32,6 +32,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const uid = user?.uid ?? null
+  const [claims, setClaims] = useState<Keyed<boolean> | null>(null)
+  const readClaims = useCallback(async (force: boolean) => {
+    const u = auth?.currentUser
+    if (!u) return
+    const admin = await u.getIdTokenResult(force).then((t) => t.claims.admin === true, () => false)
+    setClaims({ key: u.uid, value: admin })
+  }, [])
+  useEffect(() => {
+    const u = auth?.currentUser
+    if (!uid || !u) return
+    let live = true
+    u.getIdTokenResult().then(
+      (t) => live && setClaims({ key: uid, value: t.claims.admin === true }),
+      () => live && setClaims({ key: uid, value: false }),
+    )
+    return () => {
+      live = false
+    }
+  }, [uid])
+  const isAdmin = uid ? current(claims, uid) : false
   useEffect(() => {
     if (!db || !uid) return
     return watchUserClinic(
@@ -75,11 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       state,
+      isAdmin,
+      refreshClaims: () => readClaims(true),
       signOut: async () => {
         if (auth) await fbSignOut(auth)
       },
     }),
-    [state],
+    [state, isAdmin, readClaims],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
