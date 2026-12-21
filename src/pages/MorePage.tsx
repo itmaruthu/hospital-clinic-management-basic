@@ -3,6 +3,7 @@ import { PageHeader } from '../components/PageHeader'
 import { useClinic } from '../features/auth/AuthContext'
 import { usePlanAccess } from '../features/plan/usePlanAccess'
 import { planLabel } from '../domain/plan'
+import { APP_NAME, APP_VERSION } from '../config/app'
 import { formatPhone } from '../lib/format'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -71,6 +72,16 @@ export function MorePage() {
         </ul>
       </Card>
 
+      <Card className="mb-4">
+        <Link to="/help" className="-mx-2 flex items-center justify-between rounded-lg px-2 py-1 hover:bg-slate-50">
+          <span>
+            <span className="block font-medium">Help & feedback</span>
+            <span className="block text-xs text-slate-500">How-to guide, and tell us what to improve</span>
+          </span>
+          <span aria-hidden className="text-slate-400">›</span>
+        </Link>
+      </Card>
+
       <Card title="Your account">
         <p className="text-sm">
           {member.name} · {member.role === 'owner' ? 'Owner' : 'Staff'}
@@ -80,6 +91,9 @@ export function MorePage() {
           Sign out
         </Button>
       </Card>
+      <p className="mt-4 text-center text-xs text-slate-400">
+        {APP_NAME} {APP_VERSION}
+      </p>
     </div>
   )
 }

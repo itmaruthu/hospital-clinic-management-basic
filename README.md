@@ -9,7 +9,7 @@ used for the OP register, cash book, dues and pharmacy sales. It is sold as a mu
 - Keeps working **without internet** and syncs when back online
 - Morning / evening OP sessions, OP vs pharmacy income, cash vs UPI totals
 
-See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP scope and build plan.
+See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP scope and build plan, and [docs/PILOT.md](docs/PILOT.md) for going live and running the first clinic pilot ([staff guide](docs/STAFF-GUIDE.md) to print).
 
 | Sign in | Clinic sign-up | Services & fees | Staff |
 |---|---|---|---|
@@ -193,6 +193,18 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 - `tests/e2e/offline.e2e.cjs` checks this on the real production build: open offline, register a patient and give a token, close and reopen while offline, reconnect, and confirm both reached the server.
 - Signing in for the first time needs internet (the OTP SMS). Reports, dues and backup download show what is on the device; the backup button asks for internet so the file is complete.
 
+## Help, feedback and problem reports
+
+- **More → Help & feedback** has a short how-to for everyday tasks (owner-only ones hidden from staff), a box to **send feedback**, a **WhatsApp support** link (when `VITE_SUPPORT_PHONE` is set), and the app version and clinic ID.
+- If the app hits an unexpected error, it shows a "Something went wrong — Reload" screen instead of a blank page and sends a **problem report** (error text, screen, app version — never form contents or patient details).
+- Feedback and problem reports appear in the **admin panel** tabs. The clinic list also shows **tokens given today** for each clinic, the simplest sign it is really being used.
+
+## Updates
+
+- When a new version is published, open apps show **"A new version of the app is ready" — Update / Later**, so nobody loses a half-filled bill to an automatic reload. Apps also check for updates every hour, since clinics keep them open all day.
+- The version (e.g. `0.9.0 (a1b2c3d)`) is shown at the bottom of More and on Help & feedback.
+- Publishing: GitHub → Actions → **Deploy** (manual). It runs all tests, then deploys the app, security rules and indexes to your Firebase project. Setup is described at the top of `.github/workflows/deploy.yml` and in [docs/PILOT.md](docs/PILOT.md).
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
@@ -217,7 +229,7 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 | `node tests/e2e/expenses.e2e.cjs` | End-to-end run of the expense book with an owner and a staff phone |
 | `node tests/e2e/reports.e2e.cjs` | End-to-end run of the day close, WhatsApp text, Excel downloads and print layout |
 | `node tests/e2e/admin.e2e.cjs` | End-to-end run of the activity log, backup download, admin panel and plan lock |
-| `E2E_BASE_URL=http://localhost:4173 node tests/e2e/offline.e2e.cjs` | Offline use of the installed app (run `npx vite build --mode emulator && npx vite preview --port 4173` first) |
+| `E2E_BASE_URL=http://localhost:4173 DIST_SW=dist/sw.js node tests/e2e/offline.e2e.cjs` | Offline use of the installed app and the "new version" prompt (run `npx vite build --mode emulator && npx vite preview --port 4173` first) |
 | `npm run set-admin -- --project ID PHONE` | Make a login the platform admin (`--emulator` for local, `--remove` to undo) |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
@@ -228,8 +240,8 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
-  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, expenseRepo, audit, backupRepo, adminRepo, counters)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff, backup), patients, queue, billing, pharmacy, dues, expenses, reports, activity, plan, admin
+  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, expenseRepo, audit, backupRepo, adminRepo, feedbackRepo, counters)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff, backup), patients, queue, billing, pharmacy, dues, expenses, reports, activity, plan, admin, help
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices
@@ -238,5 +250,5 @@ firestore.rules  multi-clinic security rules
 tests/rules/     security-rules tests (emulator)
 tests/e2e/       end-to-end browser scripts
 scripts/         icon generator, set-admin
-docs/            analysis, decisions, screenshots
+docs/            analysis, pilot playbook, staff guide, screenshots
 ```

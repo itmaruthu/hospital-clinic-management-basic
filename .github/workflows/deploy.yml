@@ -1,0 +1,74 @@
+name: Deploy
+
+# Publishes the app, security rules and indexes to your Firebase project.
+# Runs only when you start it: GitHub → Actions → Deploy → Run workflow.
+#
+# One-time setup (GitHub → Settings → Secrets and variables → Actions):
+#   Secret   FIREBASE_SERVICE_ACCOUNT   JSON key of a service account with the
+#                                       "Firebase Admin" role (Google Cloud console → IAM)
+#   Variable FIREBASE_PROJECT_ID        e.g. clinicdesk-prod
+#   Variables VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+#            VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID
+#            (from Firebase console → Project settings → Your apps; these are public by design)
+#   Variable VITE_SUPPORT_PHONE         optional, your support WhatsApp number
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to deploy
+        type: choice
+        default: everything
+        options:
+          - everything
+          - app only
+          - rules and indexes only
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:rules
+      - name: Build
+        run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_SUPPORT_PHONE: ${{ vars.VITE_SUPPORT_PHONE }}
+      - name: Check configuration
+        run: |
+          test -n "${{ vars.FIREBASE_PROJECT_ID }}" || { echo "Set the FIREBASE_PROJECT_ID variable"; exit 1; }
+          test -n "${{ vars.VITE_FIREBASE_API_KEY }}" || { echo "Set the VITE_FIREBASE_* variables"; exit 1; }
+      - name: Deploy
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          WHAT: ${{ inputs.what }}
+        run: |
+          test -n "$SA" || { echo "Add the FIREBASE_SERVICE_ACCOUNT secret"; exit 1; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          case "$WHAT" in
+            "app only") ONLY=hosting ;;
+            "rules and indexes only") ONLY=firestore ;;
+            *) ONLY=hosting,firestore ;;
+          esac
+          npx firebase deploy --only "$ONLY" --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

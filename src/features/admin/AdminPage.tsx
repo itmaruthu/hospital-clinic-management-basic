@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { APP_NAME } from '../../config/app'
+import type { Firestore } from 'firebase/firestore'
 import { changePlan, listClinics, type ClinicSummary, type PlanChange } from '../../data/adminRepo'
+import { recentFeedback, recentProblems } from '../../data/feedbackRepo'
 import { planAccess, planLabel } from '../../domain/plan'
 import { getSpecialty } from '../../domain/specialties'
 import { db } from '../../lib/firebase'
@@ -42,10 +44,116 @@ export function AdminPage() {
       </FullScreen>
     )
   }
-  return <ClinicList onSignOut={() => void signOut()} />
+  return <AdminHome onSignOut={() => void signOut()} />
 }
 
-function ClinicList({ onSignOut }: { onSignOut: () => void }) {
+type Tab = 'clinics' | 'feedback' | 'problems'
+
+function AdminHome({ onSignOut }: { onSignOut: () => void }) {
+  const [tab, setTab] = useState<Tab>('clinics')
+  return (
+    <div className="min-h-full bg-slate-50">
+      <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-8">
+        <span className="font-semibold text-brand-800">{APP_NAME} admin</span>
+        <Button variant="secondary" onClick={onSignOut}>
+          Sign out
+        </Button>
+      </header>
+      <main className="mx-auto max-w-4xl px-4 py-6 md:px-8">
+        <div role="tablist" aria-label="Admin" className="mb-4 flex gap-2">
+          {(
+            [
+              ['clinics', 'Clinics'],
+              ['feedback', 'Feedback'],
+              ['problems', 'Problems'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`rounded-full px-3 py-1.5 text-sm ring-1 ${tab === id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === 'clinics' ? <ClinicList /> : tab === 'feedback' ? <FeedbackList /> : <ProblemList />}
+      </main>
+    </div>
+  )
+}
+
+const when = (t: { toDate?: () => Date } | undefined) =>
+  t?.toDate?.().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) ?? ''
+
+function useAdminList<T>(load: (db: Firestore) => Promise<T[]>) {
+  const [rows, setRows] = useState<T[] | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!db) return
+    let live = true
+    load(db).then(
+      (r) => live && setRows(r),
+      (e) => live && setError(friendlyError(e)),
+    )
+    return () => {
+      live = false
+    }
+    // `load` is a module-level function.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return { rows, error }
+}
+
+function FeedbackList() {
+  const { rows, error } = useAdminList(recentFeedback)
+  if (error) return <Notice tone="error">{error}</Notice>
+  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
+  if (rows.length === 0) return <p className="py-6 text-center text-sm text-slate-600">No feedback yet. Clinics send it from More → Help & feedback.</p>
+  return (
+    <ul className="divide-y divide-slate-100 rounded-xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Feedback">
+      {rows.map((f) => (
+        <li key={f.id} className="p-3 md:p-4" data-feedback>
+          <p className="whitespace-pre-wrap">{f.message}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {f.clinicName} · {f.name} ({f.role}) · {when(f.at)} · v{f.version}
+          </p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ProblemList() {
+  const { rows, error } = useAdminList(recentProblems)
+  if (error) return <Notice tone="error">{error}</Notice>
+  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
+  if (rows.length === 0) return <p className="py-6 text-center text-sm text-slate-600">No problems reported. App crashes and unexpected errors show up here.</p>
+  return (
+    <ul className="divide-y divide-slate-100 rounded-xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Problems">
+      {rows.map((p) => (
+        <li key={p.id} className="p-3 md:p-4">
+          <p className="font-mono text-sm break-words text-red-800">{p.message}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {p.path} · {when(p.at)} · v{p.version} · clinic {p.clinicId || '—'}
+          </p>
+          {p.stack && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-xs text-slate-500">Details</summary>
+              <pre className="mt-1 max-h-48 overflow-auto rounded bg-slate-50 p-2 text-[11px] whitespace-pre-wrap">{p.stack}</pre>
+              <p className="mt-1 text-[11px] text-slate-400">{p.userAgent}</p>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ClinicList() {
   const now = useNow().getTime()
   const [rows, setRows] = useState<ClinicSummary[] | null>(null)
   const [error, setError] = useState('')
@@ -64,8 +172,8 @@ function ClinicList({ onSignOut }: { onSignOut: () => void }) {
     }
   }, [reload])
 
-  if (error) return <FullScreen><Notice tone="error">{error}</Notice></FullScreen>
-  if (!rows) return <LoadingScreen />
+  if (error) return <Notice tone="error">{error}</Notice>
+  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
 
   const q = search.trim().toLowerCase()
   const shown = q
@@ -79,48 +187,40 @@ function ClinicList({ onSignOut }: { onSignOut: () => void }) {
   }
 
   return (
-    <div className="min-h-full bg-slate-50">
-      <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-8">
-        <span className="font-semibold text-brand-800">{APP_NAME} admin</span>
-        <Button variant="secondary" onClick={onSignOut}>
-          Sign out
-        </Button>
-      </header>
-      <main className="mx-auto max-w-4xl px-4 py-6 md:px-8">
-        <div className="mb-4 grid grid-cols-3 gap-3">
-          {(
-            [
-              ['On trial', tally.trial],
-              ['Paying', tally.paid],
-              ['Locked', tally.locked],
-            ] as const
-          ).map(([label, n]) => (
-            <div key={label} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat={label}>
-              <p className="text-xs text-slate-500">{label}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{n}</p>
-            </div>
-          ))}
-        </div>
+    <>
+      <div className="mb-4 grid grid-cols-3 gap-3">
+        {(
+          [
+            ['On trial', tally.trial],
+            ['Paying', tally.paid],
+            ['Locked', tally.locked],
+          ] as const
+        ).map(([label, n]) => (
+          <div key={label} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat={label}>
+            <p className="text-xs text-slate-500">{label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{n}</p>
+          </div>
+        ))}
+      </div>
 
-        <div className="mb-4">
-          <TextField label="Find a clinic" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Clinic, doctor, phone or ID" />
-        </div>
+      <div className="mb-4">
+        <TextField label="Find a clinic" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Clinic, doctor, phone or ID" />
+      </div>
 
-        <ul className="space-y-2" aria-label="Clinics">
-          {shown.map((row) => (
-            <ClinicRow
-              key={row.clinic.id}
-              row={row}
-              now={now}
-              open={openId === row.clinic.id}
-              onToggle={() => setOpenId(openId === row.clinic.id ? null : row.clinic.id)}
-              onChanged={() => setReload((n) => n + 1)}
-            />
-          ))}
-        </ul>
-        {shown.length === 0 && <p className="py-6 text-center text-sm text-slate-600">No clinics found.</p>}
-      </main>
-    </div>
+      <ul className="space-y-2" aria-label="Clinics">
+        {shown.map((row) => (
+          <ClinicRow
+            key={row.clinic.id}
+            row={row}
+            now={now}
+            open={openId === row.clinic.id}
+            onToggle={() => setOpenId(openId === row.clinic.id ? null : row.clinic.id)}
+            onChanged={() => setReload((n) => n + 1)}
+          />
+        ))}
+      </ul>
+      {shown.length === 0 && <p className="py-6 text-center text-sm text-slate-600">No clinics found.</p>}
+    </>
   )
 }
 
@@ -139,7 +239,10 @@ function ClinicRow({ row, now, open, onToggle, onChanged }: { row: ClinicSummary
             {clinic.doctorName} · {getSpecialty(clinic.specialty).label} · {owner ? formatPhone(owner.phone) : 'owner unknown'}
           </p>
           <p className="text-xs text-slate-500">
-            Joined {created} · {row.patients} patients · {row.opBills + row.pharmacyBills} bills
+            Joined {created} · {row.patients} patients · {row.opBills + row.pharmacyBills} bills ·{' '}
+            <span className={row.todayTokens ? 'font-medium text-emerald-700' : ''} data-today>
+              {row.todayTokens} tokens today
+            </span>
           </p>
         </div>
         <span className={`shrink-0 text-sm font-medium ${tone}`} data-plan-label>

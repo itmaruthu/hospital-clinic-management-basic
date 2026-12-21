@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { ActivityPage } from './features/activity/ActivityPage'
+import { HelpPage } from './features/help/HelpPage'
 import { AppShell } from './components/AppShell'
 import { RequireOwner } from './features/auth/AuthGate'
 import { BillPage } from './features/billing/BillPage'
@@ -40,6 +41,7 @@ export function AppRoutes() {
         <Route path="expenses/new" element={<NewExpensePage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="activity" element={<RequireOwner><ActivityPage /></RequireOwner>} />
+        <Route path="help" element={<HelpPage />} />
         <Route path="more" element={<MorePage />} />
         <Route path="settings/clinic" element={<RequireOwner><ClinicSettingsPage /></RequireOwner>} />
         <Route path="settings/services" element={<RequireOwner><ServicesPage /></RequireOwner>} />

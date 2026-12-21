@@ -546,6 +546,36 @@ service cloud.firestore {
     }
 
     // Staff find their invite with a collection-group query: where('phone', '==', <their phone>).
+    // ---------- pilot feedback and problem reports (platform admin reads) ----------
+    match /feedback/{id} {
+      allow read: if isAdmin();
+      allow create: if isMember(request.resource.data.clinicId)
+        && request.resource.data.keys().hasOnly(['clinicId', 'clinicName', 'uid', 'name', 'role', 'message', 'version', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == get(memberPath(request.resource.data.clinicId)).data.name
+        && request.resource.data.role == get(memberPath(request.resource.data.clinicId)).data.role
+        && isShortText(request.resource.data.clinicName, 80)
+        && isShortText(request.resource.data.message, 1000)
+        && isShortText(request.resource.data.version, 40)
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    match /problems/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['message', 'stack', 'path', 'version', 'clinicId', 'uid', 'userAgent', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.clinicId is string && request.resource.data.clinicId.size() <= 40
+        && isShortText(request.resource.data.message, 500)
+        && request.resource.data.stack is string && request.resource.data.stack.size() <= 2000
+        && request.resource.data.path is string && request.resource.data.path.size() <= 200
+        && isShortText(request.resource.data.version, 40)
+        && request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 300
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     match /{path=**}/invites/{inviteId} {
       allow read: if signedIn() && resource.data.phone == myPhone();
     }

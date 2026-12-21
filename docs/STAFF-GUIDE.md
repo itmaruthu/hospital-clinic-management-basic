@@ -1,0 +1,39 @@
+# ClinicDesk — staff guide (print and keep at the desk)
+
+**Open the app** from the phone's home screen. The top bar shows **Online**, **Syncing…** or **Offline – saving on this device**. All three are fine — keep working.
+
+## A patient comes in
+1. **Today** → type the **mobile number** or **name** in the search box.
+2. Found → tap **Give token**. Not found → **New patient** (only the name is needed; family members can share one number).
+3. Tell the patient their **token number**. Morning and evening sessions have their own numbers.
+
+## Taking the fee
+1. On **Today**, tap **Bill** on the patient's token.
+2. Pick the services. Prices fill in; you can change them.
+3. Choose **Cash**, **UPI** or **Card** → save.
+   - Part payment: change *amount received*; the rest becomes a **due**.
+   - Paying later: **Pay later**.
+
+## Old due paid
+**More → Dues** → open the patient → open the bill → **Receive payment**.
+
+## Pharmacy sale
+**Pharmacy → New sale** → pick the patient (credit allowed) or **Walk-in customer** (must pay in full) → enter medicines and amounts → save.
+
+## Expense (if the doctor allows it)
+**More → Expenses → Add expense** → category, amount, paid by → save.
+
+## Made a mistake?
+Open the bill → **Cancel** next to the payment or bill → write **why** → make a fresh entry.
+You can cancel your own entries for **12 hours**. After that, ask the doctor. The doctor sees every cancellation.
+
+## No internet
+Keep working — everything saves on the phone and is sent later.
+**Do not sign out or clear browser data while it says Offline.**
+
+## "A new version of the app is ready"
+Tap **Update** when you are free (not in the middle of a bill). *Later* is fine too.
+
+## Need help?
+**More → Help & feedback** → write what is confusing or missing → **Send feedback**.
+Support WhatsApp: ______________________

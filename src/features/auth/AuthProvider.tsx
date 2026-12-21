@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { watchClinic, watchMember, watchUserClinic } from '../../data/clinicRepo'
 import type { Clinic, Member, UserClinic } from '../../domain/types'
 import { auth, db, isFirebaseConfigured } from '../../lib/firebase'
+import { setProblemContext } from '../../lib/problemReports'
 import { AuthContext, type AppUser, type AuthState } from './AuthContext'
 
 /** A loaded value tagged with the key it was loaded for, so stale data from a previous user is never shown. */
@@ -91,6 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!c || !m || !m.active) return { status: 'accessRemoved', user }
     return { status: 'ready', user, clinic: c, member: m }
   }, [user, pointer, clinic, member, clinicKey])
+
+  // Problem reports say which clinic and login they came from.
+  useEffect(() => {
+    setProblemContext(state.status === 'ready' ? { uid: state.user.uid, clinicId: state.clinic.id } : user ? { uid: user.uid, clinicId: '' } : null)
+  }, [state, user])
 
   const value = useMemo(
     () => ({

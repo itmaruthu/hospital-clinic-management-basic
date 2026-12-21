@@ -6,6 +6,8 @@
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, Timestamp, updateDoc, type Firestore } from 'firebase/firestore'
 import type { Plan } from '../domain/plan'
 import type { Clinic, Member } from '../domain/types'
+import { tokenCounterId } from '../domain/visits'
+import { sessionKeyFor } from '../lib/session'
 
 export interface ClinicSummary {
   clinic: Clinic
@@ -13,6 +15,8 @@ export interface ClinicSummary {
   patients: number
   opBills: number
   pharmacyBills: number
+  /** OP tokens given today (morning + evening): the clearest sign a clinic is really using the app. */
+  todayTokens: number
 }
 
 const count = async (db: Firestore, clinicId: string, name: string) =>
@@ -23,13 +27,16 @@ export async function listClinics(db: Firestore, max = 500): Promise<ClinicSumma
   return Promise.all(
     snap.docs.map(async (d) => {
       const clinic = { id: d.id, ...d.data() } as Clinic
-      const [owner, patients, opBills, pharmacyBills] = await Promise.all([
+      const today = sessionKeyFor(new Date(), clinic.sessionSplitHour).date
+      const [owner, patients, opBills, pharmacyBills, morning, evening] = await Promise.all([
         getDoc(doc(db, 'clinics', d.id, 'members', clinic.ownerUid)).then((m) => (m.exists() ? ({ uid: m.id, ...m.data() } as Member) : null)),
         count(db, d.id, 'patients'),
         count(db, d.id, 'bills'),
         count(db, d.id, 'pharmacyBills'),
+        count(db, d.id, tokenCounterId(today, 'morning')),
+        count(db, d.id, tokenCounterId(today, 'evening')),
       ])
-      return { clinic, owner, patients, opBills, pharmacyBills }
+      return { clinic, owner, patients, opBills, pharmacyBills, todayTokens: morning + evening }
     }),
   )
 }

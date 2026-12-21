@@ -224,5 +224,5 @@ Key rules:
 | **7** | ✅ Expenses |
 | **8** | ✅ Reports: day close, date range, export Excel/PDF, WhatsApp share |
 | **9** | ✅ Offline testing, audit log, super-admin panel, backups |
-| **10** | Pilot in a real clinic → fix feedback → v1.0 |
+| **10** | 🟡 Pilot in a real clinic → fix feedback → v1.0 — pilot kit ready (deploy, update prompt, feedback, problem reports, [playbook](PILOT.md)); waiting on the clinic |
 | **11+** | Phase 2 features (prescriptions, receipts, reminders, inventory) |

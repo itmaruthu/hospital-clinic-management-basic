@@ -61,6 +61,14 @@ let page
   await owner.locator('[data-count="patients"]').waitFor()
   check(true, 'backup lists what was included')
 
+  // 2b. Feedback from the clinic.
+  await openMore(owner, 'Help & feedback')
+  await owner.getByLabel(/What is slow, confusing/).fill('Please add a printed receipt')
+  await owner.getByRole('button', { name: 'Send feedback' }).click()
+  await owner.getByText(/Thank you!/).waitFor({ timeout: 10000 })
+  check(/\d+\.\d+\.\d+/.test(await owner.locator('[data-version]').innerText()), 'help page shows the app version')
+  await owner.screenshot({ path: SHOTS + 'help.png' })
+
   // 3. The platform admin. Not an admin until the claim is set.
   const adminCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   const admin = await adminCtx.newPage()
@@ -76,7 +84,16 @@ let page
   await row.waitFor({ timeout: 10000 })
   check(/Free trial · 30 days left/.test(await row.innerText()), 'admin sees the clinic on a 30-day trial')
   check(/Dr\. Priya Raman/.test(await row.innerText()) && /98000 00001|9800000001/.test(await row.innerText()), 'admin sees doctor and owner phone')
+  check(/0 tokens today/.test(await row.innerText()), 'admin sees tokens given today')
   await admin.screenshot({ path: SHOTS + 'admin.png' })
+  await admin.getByRole('tab', { name: 'Feedback' }).click()
+  const fb = admin.locator('[data-feedback]').first()
+  await fb.waitFor({ timeout: 10000 })
+  check(/Please add a printed receipt/.test(await fb.innerText()) && /Sri Lakshmi Clinic · Dr\. Priya Raman \(owner\)/.test(await fb.innerText()), 'admin reads the clinic’s feedback')
+  await admin.getByRole('tab', { name: 'Problems' }).click()
+  await admin.getByText('No problems reported.').waitFor()
+  check(true, 'no problems reported during the run')
+  await admin.getByRole('tab', { name: 'Clinics' }).click()
 
   // 4. Suspend: the clinic's app locks at once; data stays downloadable.
   await row.getByRole('button').first().click()

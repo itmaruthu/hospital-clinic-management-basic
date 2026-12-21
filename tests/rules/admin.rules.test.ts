@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, serverTimestamp, Timestamp, updateDoc, type Firestore } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, Timestamp, updateDoc, type Firestore } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { changePlan, listClinics } from '../../src/data/adminRepo'
+import { recentFeedback, recentProblems, sendFeedback } from '../../src/data/feedbackRepo'
 import { createClinic } from '../../src/data/clinicRepo'
 import { createPatient } from '../../src/data/patientRepo'
 import { EMPTY_PATIENT } from '../../src/domain/patients'
@@ -60,5 +61,32 @@ describe('platform admin', () => {
     const { clinicId, clinic } = await setup()
     await assertFails(changePlan(ownerDb(), clinic, { kind: 'extendTrial', days: 365 }))
     await assertFails(updateDoc(doc(ownerDb(), 'clinics', clinicId), { 'plan.status': 'active' }))
+  })
+
+  it('takes feedback from clinic members; only the admin reads it', async () => {
+    const { clinicId } = await setup()
+    const by = { uid: OWNER.uid, name: 'Dr. A', role: 'owner' as const }
+    await assertSucceeds(sendFeedback(ownerDb(), { id: clinicId, name: 'Sri Clinic' }, by, 'Please add receipts'))
+    await assertFails(sendFeedback(ownerDb(), { id: clinicId, name: 'Sri Clinic' }, { ...by, name: 'Someone else' }, 'x'))
+    await assertFails(sendFeedback(ownerDb(), { id: clinicId, name: 'Sri Clinic' }, by, ''))
+    const stranger = env.authenticatedContext('stranger', { phone_number: '+919800000077' }).firestore() as unknown as Firestore
+    await assertFails(sendFeedback(stranger, { id: clinicId, name: 'Sri Clinic' }, { ...by, uid: 'stranger' }, 'spam'))
+    await assertFails(getDocs(collection(ownerDb(), 'feedback')))
+    const rows = await recentFeedback(adminDb())
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ message: 'Please add receipts', name: 'Dr. A', clinicName: 'Sri Clinic' })
+    await assertFails(deleteDoc(doc(adminDb(), 'feedback', rows[0].id)))
+  })
+
+  it('accepts problem reports from any login, readable by the admin only', async () => {
+    const report = (uid: string, over: Record<string, unknown> = {}) => ({
+      message: 'TypeError: x is undefined', stack: 'at y', path: '/bill/new', version: '0.9.0 (abc1234)', clinicId: '', uid, userAgent: 'test', at: serverTimestamp(), ...over,
+    })
+    await assertSucceeds(addDoc(collection(ownerDb(), 'problems'), report(OWNER.uid)))
+    await assertFails(addDoc(collection(ownerDb(), 'problems'), report('someone-else')))
+    await assertFails(addDoc(collection(ownerDb(), 'problems'), report(OWNER.uid, { patientName: 'Lakshmi' })))
+    await assertFails(addDoc(collection(ownerDb(), 'problems'), report(OWNER.uid, { stack: 'x'.repeat(2001) })))
+    await assertFails(getDocs(collection(ownerDb(), 'problems')))
+    expect(await recentProblems(adminDb())).toHaveLength(1)
   })
 })

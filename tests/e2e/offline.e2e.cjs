@@ -2,7 +2,8 @@
 // build and its service worker: open the app offline, register a patient and give a token,
 // close and reopen the app while still offline, then reconnect and confirm it all reached the server.
 // Needs: `npm run emulators`, then `npx vite build --mode emulator && npx vite preview --port 4173`.
-// Run: E2E_BASE_URL=http://localhost:4173 node tests/e2e/offline.e2e.cjs
+// Run: E2E_BASE_URL=http://localhost:4173 DIST_SW=dist/sw.js node tests/e2e/offline.e2e.cjs
+// (DIST_SW also checks the "new version ready" prompt by changing the built service worker.)
 const { chromium, devices } = require('playwright')
 const path = require('node:path')
 const { BASE, resetEmulators, signUpClinic, trackErrors, openNav, registerPatient, check } = require('./helpers.cjs')
@@ -67,6 +68,20 @@ let page
   check(visits.length === 1 && visits[0].fields.status.stringValue === 'waiting', 'OP token reached the server')
   await page.waitForFunction(() => document.querySelector('[data-sync]')?.getAttribute('data-sync') === 'online', null, { timeout: 15000 })
   check(true, 'header shows Online once everything is sent')
+
+  // 5. A new version is published: the app asks before switching, and nothing reloads by itself.
+  if (process.env.DIST_SW) {
+    const fs = require('node:fs')
+    fs.appendFileSync(process.env.DIST_SW, `\n// e2e new version ${Date.now()}\n`)
+    await openNav(page, 'Patients')
+    await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r && r.update()))
+    await page.getByText('A new version of the app is ready.').waitFor({ timeout: 20000 })
+    check(await page.getByRole('heading', { name: 'Patients' }).isVisible(), 'new version is offered without leaving the current screen')
+    await page.getByRole('button', { name: 'Update' }).click()
+    await page.getByText('A new version of the app is ready.').waitFor({ state: 'detached', timeout: 20000 })
+    await page.getByRole('heading', { name: 'Patients' }).waitFor({ timeout: 20000 })
+    check(true, 'tapping Update switches to the new version')
+  }
 
   await browser.close()
   if (errors.length) {
