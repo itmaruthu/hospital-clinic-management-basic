@@ -1,0 +1,54 @@
+import { Route, Routes } from 'react-router-dom'
+import { ActivityPage } from './features/activity/ActivityPage'
+import { HelpPage } from './features/help/HelpPage'
+import { AppShell } from './components/AppShell'
+import { RequireOwner } from './features/auth/AuthGate'
+import { BillPage } from './features/billing/BillPage'
+import { NewBillPage } from './features/billing/NewBillPage'
+import { DuesPage } from './features/dues/DuesPage'
+import { ExpensesPage } from './features/expenses/ExpensesPage'
+import { NewExpensePage } from './features/expenses/NewExpensePage'
+import { NewSalePage } from './features/pharmacy/NewSalePage'
+import { PharmacyPage } from './features/pharmacy/PharmacyPage'
+import { ReportsPage } from './features/reports/ReportsPage'
+import { EditPatientPage } from './features/patients/EditPatientPage'
+import { NewPatientPage } from './features/patients/NewPatientPage'
+import { PatientPage } from './features/patients/PatientPage'
+import { PatientsPage } from './features/patients/PatientsPage'
+import { BackupPage } from './features/settings/BackupPage'
+import { ClinicSettingsPage } from './features/settings/ClinicSettingsPage'
+import { ServicesPage } from './features/settings/ServicesPage'
+import { StaffPage } from './features/settings/StaffPage'
+import { MorePage } from './pages/MorePage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { TodayPage } from './features/queue/TodayPage'
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<TodayPage />} />
+        <Route path="patients" element={<PatientsPage />} />
+        <Route path="patients/new" element={<NewPatientPage />} />
+        <Route path="patients/:id" element={<PatientPage />} />
+        <Route path="patients/:id/edit" element={<EditPatientPage />} />
+        <Route path="bill/new" element={<NewBillPage />} />
+        <Route path="bills/:id" element={<BillPage />} />
+        <Route path="pharmacy" element={<PharmacyPage />} />
+        <Route path="pharmacy/new" element={<NewSalePage />} />
+        <Route path="dues" element={<DuesPage />} />
+        <Route path="expenses" element={<ExpensesPage />} />
+        <Route path="expenses/new" element={<NewExpensePage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="activity" element={<RequireOwner><ActivityPage /></RequireOwner>} />
+        <Route path="help" element={<HelpPage />} />
+        <Route path="more" element={<MorePage />} />
+        <Route path="settings/clinic" element={<RequireOwner><ClinicSettingsPage /></RequireOwner>} />
+        <Route path="settings/services" element={<RequireOwner><ServicesPage /></RequireOwner>} />
+        <Route path="settings/backup" element={<RequireOwner><BackupPage /></RequireOwner>} />
+        <Route path="settings/staff" element={<RequireOwner><StaffPage /></RequireOwner>} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}

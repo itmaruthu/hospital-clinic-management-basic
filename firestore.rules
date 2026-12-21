@@ -1,0 +1,583 @@
+rules_version = '2';
+
+// Multi-clinic (multi-tenant) access rules.
+//
+// Data layout
+//   clinics/{clinicId}                     clinic profile + plan (trial/active/suspended)
+//   clinics/{clinicId}/members/{uid}       who can use the clinic and their role (owner | staff)
+//   clinics/{clinicId}/services/{id}       fee master (consultation, injection, ...)
+//   clinics/{clinicId}/invites/{phone}     pending staff invites, keyed by +91 phone number
+//   clinics/{clinicId}/patients/{id}       patient register
+//   clinics/{clinicId}/visits/{id}         OP visits: one token per patient per session
+//   clinics/{clinicId}/bills/{id}          bills (amounts in paise); paid = sum of active payments
+//   clinics/{clinicId}/payments/{id}       money received, by mode, on the day received
+//   clinics/{clinicId}/counters/{name}     running numbers (patient codes, tokens per session, bills)
+//   userClinics/{uid}                      pointer: which clinic this login belongs to
+//
+// Principle: a signed-in user can only touch a clinic's data if they are an
+// active member of that clinic. Owners manage settings and staff. Only the
+// platform admin (custom claim `admin`) can change a clinic's plan.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function myPhone() {
+      return request.auth.token.phone_number;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    function validPlan(p) {
+      return p is map
+        && p.keys().hasAll(['status', 'trialEndsAt', 'changedAt'])
+        && p.keys().hasOnly(['status', 'trialEndsAt', 'paidUntil', 'note', 'changedAt'])
+        && p.status in ['trial', 'active', 'suspended']
+        && p.trialEndsAt is timestamp
+        && (!('paidUntil' in p) || p.paidUntil is timestamp)
+        && (p.status != 'active' || 'paidUntil' in p)
+        && (!('note' in p) || (p.note is string && p.note.size() <= 200))
+        && p.changedAt == request.time;
+    }
+    function clinicPath(clinicId) {
+      return /databases/$(database)/documents/clinics/$(clinicId);
+    }
+    function memberPath(clinicId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/members/$(request.auth.uid);
+    }
+    function userClinicPath() {
+      return /databases/$(database)/documents/userClinics/$(request.auth.uid);
+    }
+    function invitePath(clinicId, phone) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/invites/$(phone);
+    }
+
+    // State before this write.
+    function isMember(clinicId) {
+      return signedIn()
+        && exists(memberPath(clinicId))
+        && get(memberPath(clinicId)).data.active == true;
+    }
+    function isOwner(clinicId) {
+      return isMember(clinicId) && get(memberPath(clinicId)).data.role == 'owner';
+    }
+    // State after this write/batch (used while a clinic is being created in one batch).
+    function isOwnerAfter(clinicId) {
+      return signedIn()
+        && existsAfter(memberPath(clinicId))
+        && getAfter(memberPath(clinicId)).data.active == true
+        && getAfter(memberPath(clinicId)).data.role == 'owner';
+    }
+
+    function isIndianMobile(phone) {
+      return phone is string && phone.matches('^\\+91[6-9][0-9]{9}$');
+    }
+    function isShortText(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+    function isOptionalText(data, key, max) {
+      return !(key in data) || (data[key] is string && data[key].size() <= max);
+    }
+
+    function validClinicProfile(d) {
+      return isShortText(d.name, 80)
+        && isShortText(d.doctorName, 80)
+        && isShortText(d.specialty, 40)
+        && isOptionalText(d, 'address', 200)
+        && isOptionalText(d, 'phone', 20)
+        && isOptionalText(d, 'upiId', 60)
+        && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
+        && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool);
+    }
+
+    function validService(d) {
+      return d.keys().hasOnly(['name', 'price', 'active', 'sortOrder'])
+        && isShortText(d.name, 60)
+        && (d.price is int || d.price is float) && d.price >= 0 && d.price <= 1000000
+        && d.active is bool
+        && d.sortOrder is int;
+    }
+
+    function validPatient(d) {
+      return d.keys().hasOnly(['code', 'name', 'phone', 'address', 'gender', 'dob', 'keywords',
+                               'createdAt', 'createdBy', 'updatedAt'])
+        && isShortText(d.name, 80)
+        && d.phone is string && d.phone.matches('^[6-9][0-9]{9}$')
+        && d.address is string && d.address.size() <= 200
+        && (d.gender == null || d.gender in ['male', 'female', 'other'])
+        && (d.dob == null || (d.dob is string && d.dob.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && d.keywords is list && d.keywords.size() <= 80;
+    }
+
+    function validVisit(d) {
+      return d.keys().hasOnly(['patientId', 'patientName', 'patientCode', 'patientPhone', 'patientDob',
+                               'patientGender', 'date', 'session', 'token', 'status', 'complaint',
+                               'createdAt', 'createdBy', 'updatedAt'])
+        && d.patientId is string
+        && isShortText(d.patientName, 80)
+        && d.patientCode is string
+        && d.patientPhone is string
+        && (d.patientDob == null || d.patientDob is string)
+        && (d.patientGender == null || d.patientGender in ['male', 'female', 'other'])
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.session in ['morning', 'evening']
+        && d.token is int && d.token >= 1
+        && d.status in ['waiting', 'with_doctor', 'done', 'cancelled']
+        && d.complaint is string && d.complaint.size() <= 200;
+    }
+
+    function patientPath(clinicId, patientId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/patients/$(patientId);
+    }
+    function billPath(clinicId, billId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/bills/$(billId);
+    }
+    function paymentPath(clinicId, paymentId) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/payments/$(paymentId);
+    }
+    function isDate(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function isPaise(v) {
+      return v is int && v >= 0 && v <= 100000000; // up to ₹10 lakh
+    }
+
+    // Staff can cancel money entries for 12 hours (same-day mistakes); owners any time.
+    function canCancel(clinicId, createdAt) {
+      return isOwner(clinicId) || request.time < createdAt + duration.value(12, 'h');
+    }
+
+    function validBill(d) {
+      return d.keys().hasOnly(['billNo', 'kind', 'visitId', 'patientId', 'patientName', 'patientCode',
+                               'date', 'session', 'items', 'subtotal', 'discount', 'total', 'paid', 'open',
+                               'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
+                               'createdAt', 'createdBy', 'updatedAt'])
+        && d.kind in ['op', 'pharmacy']
+        && d.billNo is string
+        && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : '^PH-[0-9]{4,}$')
+        && (d.visitId == null || d.visitId is string)
+        && d.patientId is string
+        && isShortText(d.patientName, 80)
+        && d.patientCode is string
+        && isDate(d.date)
+        && d.session in ['morning', 'evening']
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 30
+        && isPaise(d.subtotal) && isPaise(d.discount) && isPaise(d.total) && isPaise(d.paid)
+        && d.discount <= d.subtotal
+        && d.total == d.subtotal - d.discount
+        && d.paid <= d.total
+        // `open` drives the dues list, so it must match the amounts.
+        && d.open == (d.status == 'active' && d.paid < d.total)
+        && (d.lastPaymentId == null || d.lastPaymentId is string)
+        && d.status in ['active', 'cancelled'];
+    }
+
+    function validPayment(d) {
+      return d.keys().hasOnly(['billId', 'billNo', 'billKind', 'patientId', 'patientName', 'amount', 'mode',
+                               'date', 'session', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
+                               'createdAt', 'createdBy'])
+        && d.billId is string
+        && d.billNo is string
+        && d.billKind in ['op', 'pharmacy']
+        && d.patientId is string
+        && isShortText(d.patientName, 80)
+        && d.amount is int && d.amount > 0 && d.amount <= 100000000
+        && d.mode in ['cash', 'upi', 'card', 'other']
+        && isDate(d.date)
+        && d.session in ['morning', 'evening'];
+    }
+
+    function validExpense(d) {
+      return d.keys().hasOnly(['date', 'category', 'amount', 'mode', 'paidTo', 'note', 'status',
+                               'cancelReason', 'cancelledBy', 'cancelledAt', 'createdAt', 'createdBy', 'createdByName'])
+        && isDate(d.date)
+        && d.category in ['medicines', 'supplies', 'salary', 'rent', 'utilities', 'lab', 'maintenance', 'other']
+        && d.amount is int && d.amount > 0 && d.amount <= 100000000
+        && d.mode in ['cash', 'upi', 'card', 'other']
+        && d.paidTo is string && d.paidTo.size() <= 80
+        && d.note is string && d.note.size() <= 200
+        && (d.category != 'other' || d.note.size() > 0)
+        && d.status in ['active', 'cancelled'];
+    }
+
+    // Owners decide whether staff may record expenses (default: yes).
+    function canAddExpense(clinicId) {
+      return isOwner(clinicId)
+        || (isMember(clinicId) && get(clinicPath(clinicId)).data.get('staffCanAddExpenses', true) == true);
+    }
+
+    function auditPath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/audit/$(id);
+    }
+    // Money is only cancelled together with its activity-log entry (fixed id, so it cannot be skipped).
+    function loggedCancel(clinicId, kind, id) {
+      let entry = auditPath(clinicId, kind + '-' + id);
+      return existsAfter(entry)
+        && getAfter(entry).data.action == kind + '.cancel'
+        && getAfter(entry).data.refId == id;
+    }
+
+    function paidBefore(clinicId, billId) {
+      return exists(billPath(clinicId, billId)) ? get(billPath(clinicId, billId)).data.paid : 0;
+    }
+
+    // New bill created together with its first payment.
+    function firstPaymentMatches(clinicId, billId, bill) {
+      let pay = getAfter(paymentPath(clinicId, bill.lastPaymentId));
+      return bill.lastPaymentId is string
+        && !exists(paymentPath(clinicId, bill.lastPaymentId))
+        && existsAfter(paymentPath(clinicId, bill.lastPaymentId))
+        && pay.data.billId == billId
+        && pay.data.status == 'active'
+        && pay.data.amount == bill.paid;
+    }
+
+    // A payment added to, or cancelled from, an existing bill.
+    function paymentChange(clinicId, billId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let pid = after.lastPaymentId;
+      return after.diff(before).affectedKeys().hasOnly(['paid', 'open', 'lastPaymentId', 'updatedAt'])
+        && before.status == 'active'
+        && pid is string
+        && (
+          // a new payment
+          (!exists(paymentPath(clinicId, pid))
+            && existsAfter(paymentPath(clinicId, pid))
+            && getAfter(paymentPath(clinicId, pid)).data.billId == billId
+            && getAfter(paymentPath(clinicId, pid)).data.status == 'active'
+            && after.paid == before.paid + getAfter(paymentPath(clinicId, pid)).data.amount)
+          ||
+          // a payment being cancelled
+          (exists(paymentPath(clinicId, pid))
+            && get(paymentPath(clinicId, pid)).data.billId == billId
+            && get(paymentPath(clinicId, pid)).data.status == 'active'
+            && getAfter(paymentPath(clinicId, pid)).data.status == 'cancelled'
+            && after.paid == before.paid - get(paymentPath(clinicId, pid)).data.amount)
+        );
+    }
+
+    // Cancelling a whole bill: only once nothing is paid on it.
+    function billCancel(clinicId, billId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      return after.diff(before).affectedKeys().hasOnly(['status', 'open', 'cancelReason', 'cancelledBy', 'cancelledAt', 'updatedAt'])
+        && before.status == 'active'
+        && after.status == 'cancelled'
+        && before.paid == 0
+        && isShortText(after.cancelReason, 200)
+        && after.cancelledBy == request.auth.uid
+        && after.cancelledAt == request.time
+        && canCancel(clinicId, before.createdAt)
+        && loggedCancel(clinicId, 'bill', billId);
+    }
+
+    // ---------- userClinics ----------
+    match /userClinics/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Written once, in the same batch that makes the user a member of the clinic.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['clinicId', 'role'])
+        && existsAfter(memberPath(request.resource.data.clinicId))
+        && getAfter(memberPath(request.resource.data.clinicId)).data.role == request.resource.data.role;
+      allow update, delete: if false;
+    }
+
+    // ---------- clinics ----------
+    match /clinics/{clinicId} {
+      allow read: if isMember(clinicId) || isAdmin();
+
+      // Onboarding: a new user creates exactly one clinic, as its owner, on a trial plan.
+      allow create: if signedIn()
+        && !exists(userClinicPath())
+        && request.resource.data.ownerUid == request.auth.uid
+        && validClinicProfile(request.resource.data)
+        && request.resource.data.plan.keys().hasOnly(['status', 'trialEndsAt'])
+        && request.resource.data.plan.status == 'trial'
+        && request.resource.data.plan.trialEndsAt is timestamp
+        && request.resource.data.plan.trialEndsAt <= request.time + duration.value(31, 'd')
+        && request.resource.data.createdAt == request.time
+        && isOwnerAfter(clinicId)
+        && existsAfter(userClinicPath());
+
+      // Owners edit the profile; they cannot change ownership, plan or creation time.
+      // The platform admin changes the plan and nothing else.
+      allow update: if (isOwner(clinicId)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+               .hasAny(['ownerUid', 'plan', 'createdAt'])
+          && validClinicProfile(request.resource.data))
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan'])
+          && validPlan(request.resource.data.plan));
+
+      allow delete: if false;
+
+      // ---------- members ----------
+      match /members/{uid} {
+        allow read: if isMember(clinicId) || isAdmin();
+
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name', 'phone', 'role', 'active', 'joinedAt'])
+          && isShortText(request.resource.data.name, 80)
+          && request.resource.data.active == true
+          && request.resource.data.joinedAt == request.time
+          && !exists(userClinicPath())
+          && (
+            // 1) the founder of a brand-new clinic
+            (request.resource.data.role == 'owner'
+              && !exists(clinicPath(clinicId))
+              && getAfter(clinicPath(clinicId)).data.ownerUid == request.auth.uid)
+            ||
+            // 2) a staff member accepting an invite sent to their verified phone number
+            (exists(invitePath(clinicId, myPhone()))
+              && request.resource.data.phone == myPhone()
+              && request.resource.data.role == get(invitePath(clinicId, myPhone())).data.role
+              && !existsAfter(invitePath(clinicId, myPhone())))
+          );
+
+        // Owners can rename staff, change roles or deactivate them, but not themselves
+        // (so a clinic can never lose its last owner by accident).
+        allow update: if isOwner(clinicId)
+          && uid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'active'])
+          && request.resource.data.role in ['owner', 'staff']
+          && request.resource.data.active is bool
+          && isShortText(request.resource.data.name, 80);
+
+        allow delete: if false;
+      }
+
+      // ---------- services (fee master) ----------
+      match /services/{serviceId} {
+        allow read: if isMember(clinicId);
+        allow create, update: if isOwnerAfter(clinicId) && validService(request.resource.data);
+        allow delete: if false; // deactivate instead, so old bills keep their meaning
+      }
+
+      // ---------- patients ----------
+      match /patients/{patientId} {
+        allow read: if isMember(clinicId);
+        allow create: if isMember(clinicId)
+          && validPatient(request.resource.data)
+          && request.resource.data.code is string
+          && request.resource.data.code.matches('^P-[0-9]{4,}$')
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isMember(clinicId)
+          && validPatient(request.resource.data)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['code', 'createdAt', 'createdBy'])
+          && request.resource.data.updatedAt == request.time;
+        // Patients are never deleted: their visits and bills refer to them.
+        allow delete: if false;
+      }
+
+      // ---------- OP visits (token queue) ----------
+      match /visits/{visitId} {
+        allow read: if isMember(clinicId);
+        allow create: if isMember(clinicId)
+          && validVisit(request.resource.data)
+          && request.resource.data.status == 'waiting'
+          && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        // Only the status and the reason for visit change after a token is given.
+        allow update: if isMember(clinicId)
+          && validVisit(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time;
+        // Visits are cancelled, never deleted.
+        allow delete: if false;
+      }
+
+      // ---------- bills ----------
+      // `paid` always equals the sum of the bill's active payments: every change
+      // to it must come in the same batch as the payment it refers to.
+      match /bills/{billId} {
+        allow read: if isMember(clinicId);
+
+        allow create: if isMember(clinicId)
+          && validBill(request.resource.data)
+          && request.resource.data.status == 'active'
+          && (
+            // a registered patient
+            (request.resource.data.patientId != ''
+              && exists(patientPath(clinicId, request.resource.data.patientId)))
+            ||
+            // a walk-in pharmacy customer: no record to chase, so no credit
+            (request.resource.data.patientId == ''
+              && request.resource.data.kind == 'pharmacy'
+              && request.resource.data.patientCode == ''
+              && request.resource.data.paid == request.resource.data.total)
+          )
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && (
+            (request.resource.data.paid == 0 && request.resource.data.lastPaymentId == null)
+            || firstPaymentMatches(clinicId, billId, request.resource.data)
+          );
+
+        allow update: if isMember(clinicId)
+          && validBill(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && (paymentChange(clinicId, billId) || billCancel(clinicId, billId));
+
+        allow delete: if false;
+      }
+
+      // ---------- payments ----------
+      match /payments/{paymentId} {
+        allow read: if isMember(clinicId);
+
+        allow create: if isMember(clinicId)
+          && validPayment(request.resource.data)
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.lastPaymentId == paymentId
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.status == 'active'
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.paid ==
+               paidBefore(clinicId, request.resource.data.billId) + request.resource.data.amount;
+
+        // Only cancelling, with a reason, and taking the amount off the bill.
+        allow update: if isMember(clinicId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt'])
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled'
+          && isShortText(request.resource.data.cancelReason, 200)
+          && request.resource.data.cancelledBy == request.auth.uid
+          && request.resource.data.cancelledAt == request.time
+          && canCancel(clinicId, resource.data.createdAt)
+          && getAfter(billPath(clinicId, resource.data.billId)).data.lastPaymentId == paymentId
+          && getAfter(billPath(clinicId, resource.data.billId)).data.paid ==
+               get(billPath(clinicId, resource.data.billId)).data.paid - resource.data.amount
+          && loggedCancel(clinicId, 'payment', paymentId);
+
+        allow delete: if false;
+      }
+
+      // ---------- expenses ----------
+      // Staff see only what they entered, so salaries and rent stay with the owner.
+      match /expenses/{expenseId} {
+        allow read: if isOwner(clinicId)
+          || (isMember(clinicId) && resource.data.createdBy == request.auth.uid);
+
+        allow create: if canAddExpense(clinicId)
+          && validExpense(request.resource.data)
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.createdAt == request.time;
+
+        // Only cancelling, with a reason: staff their own entries within 12 hours, owners any.
+        allow update: if isMember(clinicId)
+          && (isOwner(clinicId) || resource.data.createdBy == request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt'])
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled'
+          && isShortText(request.resource.data.cancelReason, 200)
+          && request.resource.data.cancelledBy == request.auth.uid
+          && request.resource.data.cancelledAt == request.time
+          && canCancel(clinicId, resource.data.createdAt)
+          && loggedCancel(clinicId, 'expense', expenseId);
+
+        allow delete: if false;
+      }
+
+      // ---------- activity log ----------
+      // Append-only: written in the same batch as the change it describes; owners read it.
+      match /audit/{entryId} {
+        allow read: if isOwner(clinicId);
+        allow create: if isMember(clinicId)
+          && request.resource.data.keys().hasOnly(['action', 'summary', 'refId', 'amount', 'reason', 'by', 'byName', 'at'])
+          && request.resource.data.action in ['payment.cancel', 'bill.cancel', 'expense.cancel', 'patient.edit',
+               'token.cancel', 'token.restore', 'staff.invite', 'staff.inviteCancel', 'staff.access',
+               'settings.clinic', 'settings.service', 'settings.staffExpenses']
+          // Staff and settings changes are the owner's alone.
+          && (!(request.resource.data.action in ['staff.invite', 'staff.inviteCancel', 'staff.access',
+               'settings.clinic', 'settings.service', 'settings.staffExpenses']) || isOwner(clinicId))
+          && isShortText(request.resource.data.summary, 300)
+          && request.resource.data.refId is string
+          && (!('amount' in request.resource.data) || isPaise(request.resource.data.amount))
+          && isOptionalText(request.resource.data, 'reason', 200)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.byName == get(memberPath(clinicId)).data.name
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+
+      // Running numbers (patient codes, OP tokens). Only ever goes up by one.
+      match /counters/{counterId} {
+        allow read: if isMember(clinicId) || isAdmin();
+        allow create: if isMember(clinicId)
+          && request.resource.data.keys().hasOnly(['value'])
+          && request.resource.data.value == 1;
+        allow update: if isMember(clinicId)
+          && request.resource.data.keys().hasOnly(['value'])
+          && request.resource.data.value == resource.data.value + 1;
+        allow delete: if false;
+      }
+
+      // ---------- staff invites ----------
+      match /invites/{phone} {
+        allow read: if isOwner(clinicId) || (signedIn() && myPhone() == phone);
+        allow create: if isOwner(clinicId)
+          && isIndianMobile(phone)
+          && request.resource.data.keys().hasOnly(['name', 'phone', 'role', 'invitedBy', 'invitedAt', 'clinicId', 'clinicName'])
+          && request.resource.data.phone == phone
+          && request.resource.data.clinicId == clinicId
+          && isShortText(request.resource.data.name, 80)
+          && request.resource.data.role == 'staff'
+          && request.resource.data.invitedBy == request.auth.uid
+          && request.resource.data.invitedAt == request.time;
+        allow update: if false;
+        // Owner cancels; invitee deletes it when accepting.
+        allow delete: if isOwner(clinicId) || (signedIn() && myPhone() == phone);
+      }
+    }
+
+    // Staff find their invite with a collection-group query: where('phone', '==', <their phone>).
+    // ---------- pilot feedback and problem reports (platform admin reads) ----------
+    match /feedback/{id} {
+      allow read: if isAdmin();
+      allow create: if isMember(request.resource.data.clinicId)
+        && request.resource.data.keys().hasOnly(['clinicId', 'clinicName', 'uid', 'name', 'role', 'message', 'version', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == get(memberPath(request.resource.data.clinicId)).data.name
+        && request.resource.data.role == get(memberPath(request.resource.data.clinicId)).data.role
+        && isShortText(request.resource.data.clinicName, 80)
+        && isShortText(request.resource.data.message, 1000)
+        && isShortText(request.resource.data.version, 40)
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    match /problems/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['message', 'stack', 'path', 'version', 'clinicId', 'uid', 'userAgent', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.clinicId is string && request.resource.data.clinicId.size() <= 40
+        && isShortText(request.resource.data.message, 500)
+        && request.resource.data.stack is string && request.resource.data.stack.size() <= 2000
+        && request.resource.data.path is string && request.resource.data.path.size() <= 200
+        && isShortText(request.resource.data.version, 40)
+        && request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 300
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    match /{path=**}/invites/{inviteId} {
+      allow read: if signedIn() && resource.data.phone == myPhone();
+    }
+  }
+}

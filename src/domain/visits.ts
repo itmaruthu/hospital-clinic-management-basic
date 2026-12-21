@@ -1,0 +1,83 @@
+import type { Timestamp } from 'firebase/firestore'
+import type { OpSession } from '../lib/session'
+import type { Gender } from './patients'
+
+export type VisitStatus = 'waiting' | 'with_doctor' | 'done' | 'cancelled'
+
+export const VISIT_STATUSES: VisitStatus[] = ['waiting', 'with_doctor', 'done', 'cancelled']
+
+export const STATUS_LABEL: Record<VisitStatus, string> = {
+  waiting: 'Waiting',
+  with_doctor: 'With doctor',
+  done: 'Done',
+  cancelled: 'Cancelled',
+}
+
+/** One OP visit: a token given to a patient in a session. */
+export interface Visit {
+  id: string
+  patientId: string
+  /** Copied from the patient so the queue shows without extra lookups. */
+  patientName: string
+  patientCode: string
+  patientPhone: string
+  patientDob: string | null
+  patientGender: Gender | null
+  date: string
+  session: OpSession
+  token: number
+  status: VisitStatus
+  /** Reason for visit, e.g. "fever 3 days". */
+  complaint: string
+  createdAt: Timestamp
+  createdBy: string
+  updatedAt: Timestamp
+}
+
+export interface QueueGroups {
+  withDoctor: Visit[]
+  waiting: Visit[]
+  done: Visit[]
+  cancelled: Visit[]
+}
+
+/** Splits a session's visits into queue sections, each in token order. */
+export function groupQueue(visits: Visit[]): QueueGroups {
+  const sorted = [...visits].sort((a, b) => a.token - b.token)
+  return {
+    withDoctor: sorted.filter((v) => v.status === 'with_doctor'),
+    waiting: sorted.filter((v) => v.status === 'waiting'),
+    done: sorted.filter((v) => v.status === 'done'),
+    cancelled: sorted.filter((v) => v.status === 'cancelled'),
+  }
+}
+
+export interface QueueStats {
+  /** Tokens given, not counting cancelled ones. */
+  patients: number
+  /** Still to be seen: waiting, or with the doctor now. */
+  waiting: number
+  done: number
+}
+
+export function queueStats(visits: Visit[]): QueueStats {
+  return {
+    patients: visits.filter((v) => v.status !== 'cancelled').length,
+    waiting: visits.filter((v) => v.status === 'waiting' || v.status === 'with_doctor').length,
+    done: visits.filter((v) => v.status === 'done').length,
+  }
+}
+
+/** The patient's open token in this session (not done or cancelled), if any. */
+export function openVisitFor(visits: Visit[], patientId: string): Visit | undefined {
+  return visits.find((v) => v.patientId === patientId && (v.status === 'waiting' || v.status === 'with_doctor'))
+}
+
+/** Next waiting token to call in (lowest number). */
+export function nextToCall(visits: Visit[]): Visit | undefined {
+  return groupQueue(visits).waiting[0]
+}
+
+export function tokenCounterId(date: string, session: OpSession): string {
+  return `tokens-${date}-${session}`
+}
