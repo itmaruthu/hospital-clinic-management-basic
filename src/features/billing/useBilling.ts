@@ -8,6 +8,7 @@ import {
   watchBillPayments,
   watchDayBills,
   watchDayPayments,
+  watchOpenBills,
   watchPatientBills,
   watchServicesForBilling,
   type BillFor,
@@ -45,6 +46,12 @@ export function useBillPayments(billId: string | undefined) {
 export function usePatientBills(patientId: string) {
   const { clinic } = useClinic()
   return useLive<Bill[]>(db ? `${clinic.id}/patient-bills/${patientId}` : null, (set) => watchPatientBills(db!, clinic.id, patientId, set))
+}
+
+/** Every bill still owing money (the dues list). */
+export function useOpenBills() {
+  const { clinic } = useClinic()
+  return useLive<Bill[]>(db ? `${clinic.id}/open-bills` : null, (set) => watchOpenBills(db!, clinic.id, set))
 }
 
 export function useActiveServices() {

@@ -3,6 +3,9 @@ import { AppShell } from './components/AppShell'
 import { RequireOwner } from './features/auth/AuthGate'
 import { BillPage } from './features/billing/BillPage'
 import { NewBillPage } from './features/billing/NewBillPage'
+import { DuesPage } from './features/dues/DuesPage'
+import { NewSalePage } from './features/pharmacy/NewSalePage'
+import { PharmacyPage } from './features/pharmacy/PharmacyPage'
 import { EditPatientPage } from './features/patients/EditPatientPage'
 import { NewPatientPage } from './features/patients/NewPatientPage'
 import { PatientPage } from './features/patients/PatientPage'
@@ -12,7 +15,6 @@ import { ServicesPage } from './features/settings/ServicesPage'
 import { StaffPage } from './features/settings/StaffPage'
 import { MorePage } from './pages/MorePage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { PharmacyPage } from './pages/PharmacyPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { TodayPage } from './features/queue/TodayPage'
 
@@ -28,6 +30,8 @@ export function AppRoutes() {
         <Route path="bill/new" element={<NewBillPage />} />
         <Route path="bills/:id" element={<BillPage />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
+        <Route path="pharmacy/new" element={<NewSalePage />} />
+        <Route path="dues" element={<DuesPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="more" element={<MorePage />} />
         <Route path="settings/clinic" element={<RequireOwner><ClinicSettingsPage /></RequireOwner>} />

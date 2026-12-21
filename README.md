@@ -97,6 +97,24 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|---|---|
 | <img src="docs/screenshots/bill-new.png" width="220"> | <img src="docs/screenshots/bill-page.png" width="220"> | <img src="docs/screenshots/queue-billing.png" width="220"> |
 
+## Pharmacy sales
+
+- The **Pharmacy** tab shows today's medicine sales, kept apart from OP money: number of sales, sales value, **collected** (by mode) and **on credit**.
+- **New sale** asks who is buying: tap one of **today's OP patients**, search any patient, or choose **Walk-in**. From a patient's profile, **+ Pharmacy sale** starts with that patient chosen.
+- Most sales are one line, *Medicines* and the amount from the pharmacy's own bill; add more items if wanted. Discount, part payment and pay later work as on OP bills.
+- A **walk-in has no patient record, so must pay in full**; to give credit, choose (or register) the patient. The security rules enforce this too.
+- Pharmacy sales have their own running numbers (**PH-0001**, …). The Today screen's tile is now **OP collected**, so the two cash books never mix.
+
+## Dues
+
+- **More → Dues** lists everyone who owes money, OP bills and pharmacy sales together, biggest first, with the **total due**, the number of bills and how long it has been owing (30 days or more is shown in red).
+- Tap a patient to see each bill and tap **Receive** to collect it; the list updates on every device as soon as it is paid.
+- Each bill carries an `open` flag that the security rules keep in step with what is paid, so the list is one quick query however many old bills there are.
+
+| Pharmacy today | New sale | Dues |
+|---|---|---|
+| <img src="docs/screenshots/pharmacy.png" width="220"> | <img src="docs/screenshots/pharmacy-sale.png" width="220"> | <img src="docs/screenshots/dues.png" width="220"> |
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
@@ -115,6 +133,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `node tests/e2e/patients.e2e.cjs` | End-to-end browser run of the patient register, search, edit and offline use |
 | `node tests/e2e/queue.e2e.cjs` | End-to-end run of the token queue on two devices, sessions and offline tokens |
 | `node tests/e2e/billing.e2e.cjs` | End-to-end run of billing: full, part and later payment, cancelling, offline bill |
+| `node tests/e2e/pharmacy.e2e.cjs` | End-to-end run of pharmacy sales (patient, walk-in, credit, offline) and the dues list |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -125,11 +144,11 @@ src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
   data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, counters)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing, pharmacy, dues
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices
-  pages/       Today (OP queue), Patients, Pharmacy, Reports, More
+  pages/       Reports, More, Not found
 firestore.rules  multi-clinic security rules
 tests/rules/     security-rules tests (emulator)
 tests/e2e/       end-to-end browser scripts

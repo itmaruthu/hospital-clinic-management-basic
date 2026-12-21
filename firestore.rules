@@ -140,11 +140,12 @@ service cloud.firestore {
 
     function validBill(d) {
       return d.keys().hasOnly(['billNo', 'kind', 'visitId', 'patientId', 'patientName', 'patientCode',
-                               'date', 'session', 'items', 'subtotal', 'discount', 'total', 'paid',
+                               'date', 'session', 'items', 'subtotal', 'discount', 'total', 'paid', 'open',
                                'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
                                'createdAt', 'createdBy', 'updatedAt'])
-        && d.billNo is string && d.billNo.matches('^B-[0-9]{4,}$')
         && d.kind in ['op', 'pharmacy']
+        && d.billNo is string
+        && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : '^PH-[0-9]{4,}$')
         && (d.visitId == null || d.visitId is string)
         && d.patientId is string
         && isShortText(d.patientName, 80)
@@ -156,6 +157,8 @@ service cloud.firestore {
         && d.discount <= d.subtotal
         && d.total == d.subtotal - d.discount
         && d.paid <= d.total
+        // `open` drives the dues list, so it must match the amounts.
+        && d.open == (d.status == 'active' && d.paid < d.total)
         && (d.lastPaymentId == null || d.lastPaymentId is string)
         && d.status in ['active', 'cancelled'];
     }
@@ -195,7 +198,7 @@ service cloud.firestore {
       let before = resource.data;
       let after = request.resource.data;
       let pid = after.lastPaymentId;
-      return after.diff(before).affectedKeys().hasOnly(['paid', 'lastPaymentId', 'updatedAt'])
+      return after.diff(before).affectedKeys().hasOnly(['paid', 'open', 'lastPaymentId', 'updatedAt'])
         && before.status == 'active'
         && pid is string
         && (
@@ -219,7 +222,7 @@ service cloud.firestore {
     function billCancel(clinicId) {
       let before = resource.data;
       let after = request.resource.data;
-      return after.diff(before).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt', 'updatedAt'])
+      return after.diff(before).affectedKeys().hasOnly(['status', 'open', 'cancelReason', 'cancelledBy', 'cancelledAt', 'updatedAt'])
         && before.status == 'active'
         && after.status == 'cancelled'
         && before.paid == 0
@@ -356,7 +359,17 @@ service cloud.firestore {
         allow create: if isMember(clinicId)
           && validBill(request.resource.data)
           && request.resource.data.status == 'active'
-          && (request.resource.data.kind != 'op' || exists(patientPath(clinicId, request.resource.data.patientId)))
+          && (
+            // a registered patient
+            (request.resource.data.patientId != ''
+              && exists(patientPath(clinicId, request.resource.data.patientId)))
+            ||
+            // a walk-in pharmacy customer: no record to chase, so no credit
+            (request.resource.data.patientId == ''
+              && request.resource.data.kind == 'pharmacy'
+              && request.resource.data.patientCode == ''
+              && request.resource.data.paid == request.resource.data.total)
+          )
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time

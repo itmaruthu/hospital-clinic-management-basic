@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { deleteDoc, doc, getDoc, increment, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, increment, query, where, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { addPayment, cancelBill, cancelPayment, createBill, type BillFor } from '../../src/data/billingRepo'
+import { addPayment, cancelBill, cancelPayment, createBill, watchOpenBills, type BillFor } from '../../src/data/billingRepo'
 import { acceptInvite, createClinic, findInvitesForPhone, inviteStaff } from '../../src/data/clinicRepo'
 import { createPatient } from '../../src/data/patientRepo'
 import { computeBill, type Bill, type Payment } from '../../src/domain/billing'
@@ -151,7 +151,7 @@ describe('bills and payments', () => {
       const old = new Date(Date.now() - 2 * 86_400_000)
       await setDoc(doc(db, 'clinics', clinicId, 'bills', 'old'), {
         billNo: 'B-0099', kind: 'op', visitId: null, ...target, date: '2026-12-19', session: 'morning',
-        items: totals.items, subtotal: 40000, discount: 0, total: 40000, paid: 0, lastPaymentId: null,
+        items: totals.items, subtotal: 40000, discount: 0, total: 40000, paid: 0, open: true, lastPaymentId: null,
         status: 'active', createdAt: old, createdBy: STAFF.uid, updatedAt: old,
       })
     })
@@ -167,5 +167,52 @@ describe('bills and payments', () => {
     await createClinic(other, { ...OTHER, profile })
     await assertFails(getDoc(doc(other, 'clinics', clinicId, 'bills', saved.id)))
     await assertFails(createBill(other, clinicId, OTHER.uid, target, totals, null, KEY, true).then((s) => s.committed))
+  })
+
+  it('keeps the open (owing) flag in step with payments', async () => {
+    const { staffDb, clinicId, target } = await setup()
+    const saved = await createBill(staffDb, clinicId, STAFF.uid, target, totals, { amount: 10000, mode: 'cash' }, KEY, true)
+    await assertSucceeds(saved.committed)
+    let bill = await readBill(staffDb, clinicId, saved.id)
+    expect(bill.open).toBe(true)
+    await assertSucceeds(addPayment(staffDb, clinicId, STAFF.uid, bill, { amount: 30000, mode: 'upi' }, KEY))
+    bill = await readBill(staffDb, clinicId, saved.id)
+    expect(bill.open).toBe(false)
+
+    // Cannot hide a due by flipping the flag alone, or with a payment that does not clear it.
+    const unpaid = await createBill(staffDb, clinicId, STAFF.uid, target, totals, null, KEY, true)
+    await unpaid.committed
+    await assertFails(updateDoc(doc(staffDb, 'clinics', clinicId, 'bills', unpaid.id), { open: false, updatedAt: serverTimestamp() }))
+    const half = await readBill(staffDb, clinicId, unpaid.id)
+    await assertFails(addPayment(staffDb, clinicId, STAFF.uid, { ...half, total: 10000 }, { amount: 10000, mode: 'cash' }, KEY))
+
+    // The dues list query is allowed for staff and sees only owing bills.
+    const open = await getDocs(query(collection(staffDb, 'clinics', clinicId, 'bills'), where('open', '==', true)))
+    expect(open.docs.map((d) => d.id)).toEqual([unpaid.id])
+    await new Promise<void>((resolve, reject) => {
+      const stop = watchOpenBills(staffDb, clinicId, (b) => {
+        stop()
+        if (b.length === 1) resolve()
+        else reject(new Error(`expected 1 open bill, got ${b.length}`))
+      }, reject)
+    })
+  })
+
+  it('numbers pharmacy sales separately and allows paid-up walk-ins only', async () => {
+    const { staffDb, clinicId, target } = await setup()
+    const sale = await createBill(staffDb, clinicId, STAFF.uid, { ...target, kind: 'pharmacy' }, totals, null, KEY, true)
+    await assertSucceeds(sale.committed)
+    expect(sale.billNo).toBe('PH-0001')
+    const op = await createBill(staffDb, clinicId, STAFF.uid, target, totals, null, KEY, true)
+    expect(op.billNo).toBe('B-0001')
+    await op.committed
+
+    const walkIn: BillFor = { kind: 'pharmacy', visitId: null, patientId: '', patientName: 'Walk-in', patientCode: '' }
+    await assertSucceeds(createBill(staffDb, clinicId, STAFF.uid, walkIn, totals, { amount: 40000, mode: 'cash' }, KEY, true).then((s) => s.committed))
+    // No credit without a patient record.
+    await assertFails(createBill(staffDb, clinicId, STAFF.uid, walkIn, totals, { amount: 10000, mode: 'cash' }, KEY, true).then((s) => s.committed))
+    // An OP bill always needs a patient, and a pharmacy sale cannot name a patient who does not exist.
+    await assertFails(createBill(staffDb, clinicId, STAFF.uid, { ...walkIn, kind: 'op' }, totals, { amount: 40000, mode: 'cash' }, KEY, true).then((s) => s.committed))
+    await assertFails(createBill(staffDb, clinicId, STAFF.uid, { ...walkIn, patientId: 'nobody' }, totals, null, KEY, true).then((s) => s.committed))
   })
 })

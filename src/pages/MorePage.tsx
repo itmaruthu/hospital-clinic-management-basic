@@ -48,9 +48,22 @@ export function MorePage() {
         </Card>
       )}
 
-      <div className="mb-4">
-        <ComingSoon step={6}>Expenses and dues will appear here.</ComingSoon>
-      </div>
+      <Card title="Money" className="mb-4">
+        <ul className="-mx-2">
+          <li>
+            <Link to="/dues" className="flex items-center justify-between rounded-lg px-2 py-3 hover:bg-slate-50">
+              <span>
+                <span className="block font-medium">Dues</span>
+                <span className="block text-xs text-slate-500">Patients who still owe money, OP and pharmacy</span>
+              </span>
+              <span aria-hidden className="text-slate-400">›</span>
+            </Link>
+          </li>
+        </ul>
+        <div className="mt-2">
+          <ComingSoon step={7}>Clinic expenses (rent, salary, supplies) will be recorded here.</ComingSoon>
+        </div>
+      </Card>
 
       <Card title="Your account">
         <p className="text-sm">

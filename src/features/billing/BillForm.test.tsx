@@ -80,4 +80,24 @@ describe('BillForm', () => {
     await user.click(screen.getByRole('button', { name: /Save bill/ }))
     expect(onSave.mock.calls[0][0].items[0]).toMatchObject({ name: 'Injection', amount: 5000 })
   })
+
+  it('makes a walk-in pay the whole amount', async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <BillForm services={[]} initialItems={[{ key: 'm', serviceId: null, name: 'Medicines', qty: 1, price: '' }]} title="Items" noun="sale" fullPaymentOnly onSave={onSave} />,
+    )
+    expect(screen.queryByRole('button', { name: 'Pay later' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Price of Medicines'), '480')
+    const received = screen.getByLabelText('Amount received')
+    await user.clear(received)
+    await user.type(received, '400')
+    await user.click(screen.getByRole('button', { name: /Save sale/ }))
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByText(/walk-in customer pays in full/)).toBeInTheDocument()
+    await user.clear(received)
+    await user.type(received, '480')
+    await user.click(screen.getByRole('button', { name: 'Save sale · received ₹480' }))
+    expect(onSave.mock.calls[0][1]).toEqual({ amount: 48000, mode: 'cash' })
+  })
 })

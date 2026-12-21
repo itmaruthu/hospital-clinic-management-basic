@@ -67,8 +67,8 @@ export function TodayPage() {
   const dayBills = useDayBills(current.date)
   const dayPayments = useDayPayments(current.date)
   const billByVisit = new Map<string, Bill>()
-  for (const b of dayBills ?? []) if (b.visitId && b.status === 'active') billByVisit.set(b.visitId, b)
-  const collected = collectionByMode((dayPayments ?? []).filter((p) => p.session === session))
+  for (const b of dayBills ?? []) if (b.kind === 'op' && b.visitId && b.status === 'active') billByVisit.set(b.visitId, b)
+  const collected = collectionByMode((dayPayments ?? []).filter((p) => p.session === session), 'op')
 
   const giveToken = useGiveToken()
   const [busyPatient, setBusyPatient] = useState<string | null>(null)
@@ -145,12 +145,12 @@ export function TodayPage() {
           ['Tokens', String(stats.patients)],
           ['Waiting', String(stats.waiting)],
           ['Done', String(stats.done)],
-          ['Collected', formatPaise(collected.total)],
+          ['OP collected', formatPaise(collected.total)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat={label}>
             <p className="text-xs text-slate-500">{label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-            {label === 'Collected' && collected.total > 0 && (
+            {label === 'OP collected' && collected.total > 0 && (
               <p className="mt-0.5 truncate text-xs text-slate-500">
                 {(['cash', 'upi', 'card', 'other'] as const)
                   .filter((m) => collected[m] > 0)

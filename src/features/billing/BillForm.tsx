@@ -11,6 +11,12 @@ interface Props {
   services: Service[]
   initialItems: DraftItem[]
   busy?: boolean
+  /** Card title for the lines ("Services" for OP, "Medicines" for pharmacy). */
+  title?: string
+  /** Walk-in sales: no credit, so the whole total must be received now. */
+  fullPaymentOnly?: boolean
+  /** Word on the save button: "bill" or "sale". */
+  noun?: string
   onSave: (totals: BillTotals, receive: { amount: number; mode: PaymentMode }) => void
 }
 
@@ -18,7 +24,7 @@ interface Props {
  * Bill builder: tap services to add them, adjust quantity/price, discount,
  * then record what was paid now (full, part, or nothing).
  */
-export function BillForm({ services, initialItems, busy, onSave }: Props) {
+export function BillForm({ services, initialItems, busy, title = 'Services', fullPaymentOnly, noun = 'bill', onSave }: Props) {
   const [items, setItems] = useState<DraftItem[]>(initialItems)
   const [discount, setDiscount] = useState('')
   const [received, setReceived] = useState<string | null>(null) // null = follow the total
@@ -28,7 +34,11 @@ export function BillForm({ services, initialItems, busy, onSave }: Props) {
   const { totals, errors } = computeBill(items, discount)
   const total = totals?.total ?? 0
   const receivedText = received ?? rupeesText(total)
-  const receive = validateReceive(receivedText, total)
+  const checked = validateReceive(receivedText, total)
+  const receive =
+    fullPaymentOnly && checked.amount !== null && checked.amount < total
+      ? { amount: null, error: 'A walk-in customer pays in full. Choose a patient to give credit.' }
+      : checked
   const dueAfter = receive.amount !== null ? total - receive.amount : null
 
   function addService(s: Service) {
@@ -54,7 +64,7 @@ export function BillForm({ services, initialItems, busy, onSave }: Props) {
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      <Card title="Services">
+      <Card title={title}>
         {services.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2" aria-label="Add a service">
             {services.map((s) => (
@@ -72,7 +82,7 @@ export function BillForm({ services, initialItems, busy, onSave }: Props) {
 
         {items.length === 0 ? (
           <p className={`text-sm ${showErr && errors.items ? 'text-red-700' : 'text-slate-500'}`}>
-            {showErr && errors.items ? errors.items : 'Tap a service above to add it.'}
+            {showErr && errors.items ? errors.items : services.length > 0 ? 'Tap a service above to add it.' : 'Add an item below.'}
           </p>
         ) : (
           <ul className="divide-y divide-slate-100">
@@ -130,7 +140,7 @@ export function BillForm({ services, initialItems, busy, onSave }: Props) {
           </ul>
         )}
         <Button variant="ghost" className="mt-1 -ml-2" onClick={() => setItems((l) => [...l, blankLine()])}>
-          + Other charge
+          {services.length > 0 ? '+ Other charge' : '+ Add item'}
         </Button>
       </Card>
 
@@ -158,9 +168,11 @@ export function BillForm({ services, initialItems, busy, onSave }: Props) {
           <ModePicker value={mode} onChange={setMode} />
           <div className="flex items-end gap-2">
             <AmountInput label="Amount received" className="flex-1" value={receivedText} onValue={setReceived} error={receive.error} />
-            <Button variant="secondary" onClick={() => setReceived('0')}>
-              Pay later
-            </Button>
+            {!fullPaymentOnly && (
+              <Button variant="secondary" onClick={() => setReceived('0')}>
+                Pay later
+              </Button>
+            )}
           </div>
           {dueAfter !== null && dueAfter > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" role="status">
@@ -171,7 +183,7 @@ export function BillForm({ services, initialItems, busy, onSave }: Props) {
       </Card>
 
       <Button type="submit" full busy={busy}>
-        {receive.amount ? `Save bill · received ${formatPaise(receive.amount)}` : 'Save bill (unpaid)'}
+        {receive.amount ? `Save ${noun} · received ${formatPaise(receive.amount)}` : `Save ${noun} (unpaid)`}
       </Button>
     </form>
   )

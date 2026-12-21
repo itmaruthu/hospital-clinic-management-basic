@@ -18,7 +18,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { formatBillNo, type Bill, type BillKind, type BillTotals, type Paise, type Payment, type PaymentMode } from '../domain/billing'
+import { billCounterId, formatBillNo, type Bill, type BillKind, type BillTotals, type Paise, type Payment, type PaymentMode } from '../domain/billing'
 import type { Service } from '../domain/types'
 import type { SessionKey } from '../lib/session'
 import { bumpCounter, nextCounterValue } from './counters'
@@ -56,7 +56,8 @@ export async function createBill(
   key: SessionKey,
   online: boolean,
 ): Promise<SavedBill> {
-  const billNo = formatBillNo(await nextCounterValue(db, clinicId, 'bills', online))
+  const counter = billCounterId(target.kind)
+  const billNo = formatBillNo(await nextCounterValue(db, clinicId, counter, online), target.kind)
   const billRef = doc(billsCol(db, clinicId))
   const payRef = receive && receive.amount > 0 ? doc(paymentsCol(db, clinicId)) : null
   const batch = writeBatch(db)
@@ -71,6 +72,7 @@ export async function createBill(
     discount: totals.discount,
     total: totals.total,
     paid: payRef ? receive!.amount : 0,
+    open: (payRef ? receive!.amount : 0) < totals.total,
     lastPaymentId: payRef ? payRef.id : null,
     status: 'active',
     createdAt: serverTimestamp(),
@@ -80,7 +82,7 @@ export async function createBill(
   if (payRef && receive) {
     batch.set(payRef, paymentDoc(billRef.id, billNo, target, receive, key, uid))
   }
-  bumpCounter(batch, db, clinicId, 'bills')
+  bumpCounter(batch, db, clinicId, counter)
   return { id: billRef.id, billNo, committed: batch.commit() }
 }
 
@@ -115,13 +117,14 @@ export function addPayment(db: Firestore, clinicId: string, uid: string, bill: B
   batch.set(payRef, paymentDoc(bill.id, bill.billNo, bill, receive, key, uid))
   batch.update(doc(billsCol(db, clinicId), bill.id), {
     paid: increment(receive.amount),
+    open: bill.paid + receive.amount < bill.total,
     lastPaymentId: payRef.id,
     updatedAt: serverTimestamp(),
   })
   return batch.commit()
 }
 
-/** Cancels a payment (wrong amount, refund) and takes it off the bill. */
+/** Cancels a payment (wrong amount, refund) and takes it off the bill, which then owes that amount again. */
 export function cancelPayment(db: Firestore, clinicId: string, uid: string, payment: Payment, reason: string): Promise<void> {
   const batch = writeBatch(db)
   batch.update(doc(paymentsCol(db, clinicId), payment.id), {
@@ -132,6 +135,7 @@ export function cancelPayment(db: Firestore, clinicId: string, uid: string, paym
   })
   batch.update(doc(billsCol(db, clinicId), payment.billId), {
     paid: increment(-payment.amount),
+    open: true,
     lastPaymentId: payment.id,
     updatedAt: serverTimestamp(),
   })
@@ -143,6 +147,7 @@ export function cancelBill(db: Firestore, clinicId: string, uid: string, billId:
   const batch = writeBatch(db)
   batch.update(doc(billsCol(db, clinicId), billId), {
     status: 'cancelled',
+    open: false,
     cancelReason: reason.trim(),
     cancelledBy: uid,
     cancelledAt: serverTimestamp(),
@@ -185,6 +190,11 @@ export function watchPatientBills(db: Firestore, clinicId: string, patientId: st
     (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))),
     onError,
   )
+}
+
+/** Every bill still owing money (OP and pharmacy), for the dues list. */
+export function watchOpenBills(db: Firestore, clinicId: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(query(billsCol(db, clinicId), where('open', '==', true), limit(1000)), (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))), onError)
 }
 
 /** Active services in fee-list order, for the billing screen's quick-add buttons. */

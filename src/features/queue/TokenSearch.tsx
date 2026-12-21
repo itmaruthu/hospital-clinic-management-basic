@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { searchPatients } from '../../data/patientRepo'
-import { parseSearch, patientSummary } from '../../domain/patients'
+import { patientSummary } from '../../domain/patients'
 import type { Patient } from '../../domain/types'
 import { openVisitFor, type Visit } from '../../domain/visits'
-import { db } from '../../lib/firebase'
 import { formatLocalPhone } from '../../lib/format'
-import { useDebounced } from '../../lib/useDebounced'
 import { useOnlineStatus } from '../../lib/useOnlineStatus'
 import { Button } from '../../ui/Button'
-import { useClinic } from '../auth/AuthContext'
+import { usePatientSearch } from '../patients/usePatientSearch'
 
 interface Props {
   /** Visits already in the selected session, to spot patients who already have a token. */
@@ -20,29 +17,9 @@ interface Props {
 
 /** "Find patient → Give token" in one place, at the top of the queue. */
 export function TokenSearch({ sessionVisits, busyPatientId, onGive }: Props) {
-  const { clinic } = useClinic()
   const online = useOnlineStatus()
   const [text, setText] = useState('')
-  const debounced = useDebounced(text.trim(), 250)
-  const parsed = useMemo(() => parseSearch(debounced), [debounced])
-  const [results, setResults] = useState<{ q: string; patients: Patient[] } | null>(null)
-
-  useEffect(() => {
-    if (!db || parsed.kind === 'none') return
-    let stale = false
-    searchPatients(db, clinic.id, parsed)
-      .then((patients) => !stale && setResults({ q: debounced, patients }))
-      .catch(() => !stale && setResults({ q: debounced, patients: [] }))
-    return () => {
-      stale = true
-    }
-  }, [clinic.id, debounced, parsed])
-
-  // Only show results for exactly what is typed now. While typing (before the
-  // debounce settles) older results must never show, or a quick tap could give
-  // the token to the wrong patient.
-  const settled = debounced === text.trim()
-  const list = settled && parsed.kind !== 'none' && results?.q === debounced ? results.patients : null
+  const { list, searching } = usePatientSearch(text)
   const newHref = `/patients/new?token=1${text.trim() ? `&q=${encodeURIComponent(text.trim())}` : ''}`
 
   return (
@@ -69,7 +46,7 @@ export function TokenSearch({ sessionVisits, busyPatientId, onGive }: Props) {
         </Link>
       </div>
 
-      {text.trim() && list === null && parsed.kind !== 'none' && (
+      {searching && (
         <p className="mt-2 text-sm text-slate-500" role="status">
           Searching…
         </p>

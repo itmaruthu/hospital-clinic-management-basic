@@ -61,6 +61,8 @@ export interface Bill {
   total: Paise
   /** Sum of active payments; kept in step with them by the security rules. */
   paid: Paise
+  /** Active and not fully paid: the dues list queries on this. */
+  open: boolean
   lastPaymentId: string | null
   status: 'active' | 'cancelled'
   cancelReason?: string
@@ -138,7 +140,7 @@ export function computeBill(draft: DraftItem[], discountText: string): { totals:
     else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > 99) errors.lines[d.key] = 'Quantity must be 1–99'
     else items.push({ serviceId: d.serviceId, name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })
   }
-  if (draft.length === 0) errors.items = 'Add at least one service'
+  if (draft.length === 0) errors.items = 'Add at least one item'
   if (draft.length > 30) errors.items = 'A bill can have at most 30 lines'
 
   const subtotal = items.reduce((s, i) => s + i.amount, 0)
@@ -159,15 +161,66 @@ export function validateReceive(text: string, maxDue: Paise): { amount: Paise | 
   return { amount }
 }
 
-export function formatBillNo(n: number): string {
-  return `B-${String(n).padStart(4, '0')}`
+const BILL_PREFIX: Record<BillKind, string> = { op: 'B', pharmacy: 'PH' }
+
+/** OP bills B-0001…, pharmacy sales PH-0001… (separate running numbers). */
+export function formatBillNo(n: number, kind: BillKind = 'op'): string {
+  return `${BILL_PREFIX[kind]}-${String(n).padStart(4, '0')}`
 }
 
-/** Collected money split by mode, from active payments. */
-export function collectionByMode(payments: Payment[]): Record<PaymentMode, Paise> & { total: Paise } {
+export function billCounterId(kind: BillKind): string {
+  return kind === 'op' ? 'bills' : 'pharmacyBills'
+}
+
+/** The `open` flag a bill must carry for these amounts. */
+export function isOpen(bill: Pick<Bill, 'total' | 'paid' | 'status'>): boolean {
+  return bill.status === 'active' && bill.paid < bill.total
+}
+
+/** A walk-in pharmacy customer: no patient record, so no credit. */
+export const WALK_IN = 'Walk-in'
+
+export interface PatientDues {
+  patientId: string
+  patientName: string
+  patientCode: string
+  due: Paise
+  bills: Bill[]
+  /** Date (YYYY-MM-DD) of the oldest bill still owing. */
+  since: string
+}
+
+/** Groups open bills by patient, biggest amount first. */
+export function groupDues(bills: Bill[]): { patients: PatientDues[]; total: Paise } {
+  const byPatient = new Map<string, PatientDues>()
+  let total = 0
+  for (const b of bills) {
+    const owed = due(b)
+    if (owed <= 0) continue
+    total += owed
+    const key = b.patientId || `walk-in:${b.id}`
+    const entry = byPatient.get(key) ?? { patientId: b.patientId, patientName: b.patientName, patientCode: b.patientCode, due: 0, bills: [], since: b.date }
+    entry.due += owed
+    entry.bills.push(b)
+    if (b.date < entry.since) entry.since = b.date
+    byPatient.set(key, entry)
+  }
+  const patients = [...byPatient.values()]
+  for (const p of patients) p.bills.sort((a, b) => a.date.localeCompare(b.date) || a.billNo.localeCompare(b.billNo))
+  patients.sort((a, b) => b.due - a.due || a.since.localeCompare(b.since))
+  return { patients, total }
+}
+
+/** Whole days between two YYYY-MM-DD dates. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+}
+
+/** Collected money split by mode, from active payments (optionally of one kind). */
+export function collectionByMode(payments: Payment[], kind?: BillKind): Record<PaymentMode, Paise> & { total: Paise } {
   const out = { cash: 0, upi: 0, card: 0, other: 0, total: 0 }
   for (const p of payments) {
-    if (p.status !== 'active') continue
+    if (p.status !== 'active' || (kind && p.billKind !== kind)) continue
     out[p.mode] += p.amount
     out.total += p.amount
   }

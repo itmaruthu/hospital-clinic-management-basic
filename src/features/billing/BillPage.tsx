@@ -60,18 +60,26 @@ export function BillPage() {
 
   return (
     <div className="max-w-xl">
-      <Link to="/" className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700">
-        ‹ Queue
+      <Link to={bill.kind === 'pharmacy' ? '/pharmacy' : '/'} className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700">
+        ‹ {bill.kind === 'pharmacy' ? 'Pharmacy' : 'Queue'}
       </Link>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold md:text-2xl">Bill {bill.billNo}</h1>
+          <h1 className="text-xl font-semibold md:text-2xl">
+            {bill.kind === 'pharmacy' ? 'Pharmacy sale' : 'Bill'} {bill.billNo}
+          </h1>
           <p className="mt-0.5 text-sm text-slate-500">
             {formatDate(bill.date)} · {SESSION_LABEL[bill.session]} ·{' '}
-            <Link to={`/patients/${bill.patientId}`} className="text-brand-700 underline">
-              {bill.patientName}
-            </Link>{' '}
-            ({bill.patientCode})
+            {bill.patientId ? (
+              <>
+                <Link to={`/patients/${bill.patientId}`} className="text-brand-700 underline">
+                  {bill.patientName}
+                </Link>{' '}
+                ({bill.patientCode})
+              </>
+            ) : (
+              bill.patientName
+            )}
           </p>
         </div>
         <BillStateBadge bill={bill} />

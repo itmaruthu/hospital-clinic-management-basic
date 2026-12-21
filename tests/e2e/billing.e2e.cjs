@@ -9,9 +9,9 @@ const { resetEmulators, signUpClinic, trackErrors, openNav, registerPatient, che
 const SHOTS = path.join(__dirname, '../../docs/screenshots/')
 
 async function collected(page, notEqual) {
-  const tile = page.locator('main [data-stat="Collected"] p:nth-child(2)')
+  const tile = page.locator('main [data-stat="OP collected"] p:nth-child(2)')
   if (notEqual !== undefined) {
-    await page.waitForFunction((v) => document.querySelector('main [data-stat="Collected"] p:nth-child(2)')?.textContent !== v, notEqual, { timeout: 10000 })
+    await page.waitForFunction((v) => document.querySelector('main [data-stat="OP collected"] p:nth-child(2)')?.textContent !== v, notEqual, { timeout: 10000 })
   }
   return tile.innerText()
 }
@@ -81,7 +81,7 @@ async function saved(page) {
   check(/B-0002/.test(b2) && /due/.test(b2), `part payment saved with a due (${b2.replace(/\s+/g, ' ')})`)
   await card(page, 'Ravi Kumar').getByText(/^Due ₹/).waitFor({ timeout: 10000 })
   check(true, 'queue card shows Due badge')
-  await page.locator('main [data-stat="Collected"]').getByText(/UPI ₹200/).waitFor({ timeout: 10000 })
+  await page.locator('main [data-stat="OP collected"]').getByText(/UPI ₹200/).waitFor({ timeout: 10000 })
   check(true, 'Collected tile splits UPI')
 
   // 3. Receive the balance on the bill page.

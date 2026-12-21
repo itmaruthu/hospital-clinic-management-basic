@@ -3,13 +3,17 @@ import {
   billState,
   collectionByMode,
   computeBill,
+  daysBetween,
   due,
   formatBillNo,
   formatPaise,
+  groupDues,
+  isOpen,
   parseRupees,
   rupeesText,
   toPaise,
   validateReceive,
+  type Bill,
   type DraftItem,
   type Payment,
 } from './billing'
@@ -82,7 +86,47 @@ describe('receive and dues', () => {
     })
   })
 
-  it('numbers bills', () => {
+  it('numbers OP bills and pharmacy sales separately', () => {
     expect(formatBillNo(12)).toBe('B-0012')
+    expect(formatBillNo(3, 'pharmacy')).toBe('PH-0003')
+  })
+
+  it('can total one income head', () => {
+    const p = (amount: number, billKind: Payment['billKind']) => ({ amount, mode: 'cash', status: 'active', billKind }) as Payment
+    expect(collectionByMode([p(30000, 'op'), p(12000, 'pharmacy')], 'pharmacy').total).toBe(12000)
+  })
+
+  it('marks a bill open while money is owed', () => {
+    expect(isOpen({ total: 30000, paid: 10000, status: 'active' })).toBe(true)
+    expect(isOpen({ total: 30000, paid: 30000, status: 'active' })).toBe(false)
+    expect(isOpen({ total: 30000, paid: 0, status: 'cancelled' })).toBe(false)
+  })
+})
+
+describe('dues list', () => {
+  const bill = (id: string, patientId: string, date: string, total: number, paid: number, status: Bill['status'] = 'active') =>
+    ({ id, billNo: id, patientId, patientName: patientId || 'Walk-in', patientCode: '', date, total, paid, status }) as Bill
+
+  it('groups by patient with the biggest due first', () => {
+    const { patients, total } = groupDues([
+      bill('B-1', 'ravi', '2026-12-01', 50000, 20000),
+      bill('B-2', 'meena', '2026-12-10', 10000, 0),
+      bill('B-3', 'ravi', '2026-11-20', 20000, 0),
+      bill('B-4', 'meena', '2026-12-11', 10000, 10000),
+      bill('B-5', 'selvam', '2026-12-11', 10000, 0, 'cancelled'),
+    ])
+    expect(total).toBe(60000)
+    expect(patients.map((p) => [p.patientId, p.due, p.since, p.bills.map((b) => b.id)])).toEqual([
+      ['ravi', 50000, '2026-11-20', ['B-3', 'B-1']],
+      ['meena', 10000, '2026-12-10', ['B-2']],
+    ])
+  })
+
+  it('keeps walk-in bills apart', () => {
+    expect(groupDues([bill('PH-1', '', '2026-12-01', 5000, 0), bill('PH-2', '', '2026-12-01', 5000, 0)]).patients).toHaveLength(2)
+  })
+
+  it('counts days owed', () => {
+    expect(daysBetween('2026-11-20', '2026-12-21')).toBe(31)
   })
 })

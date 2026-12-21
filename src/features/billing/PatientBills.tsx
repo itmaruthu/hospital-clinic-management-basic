@@ -13,7 +13,12 @@ export function PatientBills({ patientId }: { patientId: string }) {
     <Card className="mb-4">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="font-semibold">Bills</h2>
-        {owed > 0 && <span className="text-sm font-semibold text-amber-800">Total due {formatPaise(owed)}</span>}
+        <div className="flex items-center gap-3">
+          {owed > 0 && <span className="text-sm font-semibold text-amber-800">Total due {formatPaise(owed)}</span>}
+          <Link to={`/pharmacy/new?patient=${patientId}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">
+            + Pharmacy sale
+          </Link>
+        </div>
       </div>
       {bills === undefined ? (
         <p className="py-2 text-sm text-slate-500">Loading…</p>
