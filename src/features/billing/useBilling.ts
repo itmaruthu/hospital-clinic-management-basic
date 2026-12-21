@@ -61,7 +61,7 @@ export function useActiveServices() {
 
 /** All money actions, each working offline ("queued") as well as online. */
 export function useBillingActions() {
-  const { clinic, user } = useClinic()
+  const { clinic, user, actor } = useClinic()
   const online = useOnlineStatus()
   const key = () => sessionKeyFor(new Date(), clinic.sessionSplitHour)
 
@@ -83,13 +83,13 @@ export function useBillingActions() {
   )
 
   const voidPayment = useCallback(
-    (p: Payment, reason: string): Promise<WriteResult> => runWrite(cancelPayment(db!, clinic.id, user.uid, p, reason), online),
-    [clinic.id, user.uid, online],
+    (p: Payment, reason: string): Promise<WriteResult> => runWrite(cancelPayment(db!, clinic.id, actor, p, reason), online),
+    [clinic.id, actor, online],
   )
 
   const voidBill = useCallback(
-    (billId: string, reason: string): Promise<WriteResult> => runWrite(cancelBill(db!, clinic.id, user.uid, billId, reason), online),
-    [clinic.id, user.uid, online],
+    (bill: Bill, reason: string): Promise<WriteResult> => runWrite(cancelBill(db!, clinic.id, actor, bill, reason), online),
+    [clinic.id, actor, online],
   )
 
   return { create, receive, voidPayment, voidBill }

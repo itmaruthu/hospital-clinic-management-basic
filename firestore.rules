@@ -198,6 +198,17 @@ service cloud.firestore {
         || (isMember(clinicId) && get(clinicPath(clinicId)).data.get('staffCanAddExpenses', true) == true);
     }
 
+    function auditPath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/audit/$(id);
+    }
+    // Money is only cancelled together with its activity-log entry (fixed id, so it cannot be skipped).
+    function loggedCancel(clinicId, kind, id) {
+      let entry = auditPath(clinicId, kind + '-' + id);
+      return existsAfter(entry)
+        && getAfter(entry).data.action == kind + '.cancel'
+        && getAfter(entry).data.refId == id;
+    }
+
     function paidBefore(clinicId, billId) {
       return exists(billPath(clinicId, billId)) ? get(billPath(clinicId, billId)).data.paid : 0;
     }
@@ -239,7 +250,7 @@ service cloud.firestore {
     }
 
     // Cancelling a whole bill: only once nothing is paid on it.
-    function billCancel(clinicId) {
+    function billCancel(clinicId, billId) {
       let before = resource.data;
       let after = request.resource.data;
       return after.diff(before).affectedKeys().hasOnly(['status', 'open', 'cancelReason', 'cancelledBy', 'cancelledAt', 'updatedAt'])
@@ -249,7 +260,8 @@ service cloud.firestore {
         && isShortText(after.cancelReason, 200)
         && after.cancelledBy == request.auth.uid
         && after.cancelledAt == request.time
-        && canCancel(clinicId, before.createdAt);
+        && canCancel(clinicId, before.createdAt)
+        && loggedCancel(clinicId, 'bill', billId);
     }
 
     // ---------- userClinics ----------
@@ -401,7 +413,7 @@ service cloud.firestore {
         allow update: if isMember(clinicId)
           && validBill(request.resource.data)
           && request.resource.data.updatedAt == request.time
-          && (paymentChange(clinicId, billId) || billCancel(clinicId));
+          && (paymentChange(clinicId, billId) || billCancel(clinicId, billId));
 
         allow delete: if false;
       }
@@ -432,7 +444,8 @@ service cloud.firestore {
           && canCancel(clinicId, resource.data.createdAt)
           && getAfter(billPath(clinicId, resource.data.billId)).data.lastPaymentId == paymentId
           && getAfter(billPath(clinicId, resource.data.billId)).data.paid ==
-               get(billPath(clinicId, resource.data.billId)).data.paid - resource.data.amount;
+               get(billPath(clinicId, resource.data.billId)).data.paid - resource.data.amount
+          && loggedCancel(clinicId, 'payment', paymentId);
 
         allow delete: if false;
       }
@@ -460,9 +473,32 @@ service cloud.firestore {
           && isShortText(request.resource.data.cancelReason, 200)
           && request.resource.data.cancelledBy == request.auth.uid
           && request.resource.data.cancelledAt == request.time
-          && canCancel(clinicId, resource.data.createdAt);
+          && canCancel(clinicId, resource.data.createdAt)
+          && loggedCancel(clinicId, 'expense', expenseId);
 
         allow delete: if false;
+      }
+
+      // ---------- activity log ----------
+      // Append-only: written in the same batch as the change it describes; owners read it.
+      match /audit/{entryId} {
+        allow read: if isOwner(clinicId);
+        allow create: if isMember(clinicId)
+          && request.resource.data.keys().hasOnly(['action', 'summary', 'refId', 'amount', 'reason', 'by', 'byName', 'at'])
+          && request.resource.data.action in ['payment.cancel', 'bill.cancel', 'expense.cancel', 'patient.edit',
+               'token.cancel', 'token.restore', 'staff.invite', 'staff.inviteCancel', 'staff.access',
+               'settings.clinic', 'settings.service', 'settings.staffExpenses']
+          // Staff and settings changes are the owner's alone.
+          && (!(request.resource.data.action in ['staff.invite', 'staff.inviteCancel', 'staff.access',
+               'settings.clinic', 'settings.service', 'settings.staffExpenses']) || isOwner(clinicId))
+          && isShortText(request.resource.data.summary, 300)
+          && request.resource.data.refId is string
+          && (!('amount' in request.resource.data) || isPaise(request.resource.data.amount))
+          && isOptionalText(request.resource.data, 'reason', 200)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.byName == get(memberPath(clinicId)).data.name
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
       }
 
       // Running numbers (patient codes, OP tokens). Only ever goes up by one.

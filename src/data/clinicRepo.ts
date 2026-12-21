@@ -14,16 +14,16 @@ import {
   orderBy,
   query,
   serverTimestamp,
-  updateDoc,
   where,
   writeBatch,
-  setDoc,
-  deleteDoc,
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore'
+import { formatPaise, toPaise } from '../domain/billing'
 import { getSpecialty } from '../domain/specialties'
 import type { Clinic, ClinicProfile, Invite, Member, Role, Service, UserClinic } from '../domain/types'
+import { formatLocalPhone } from '../lib/format'
+import { logInBatch, type Actor } from './audit'
 
 export const TRIAL_DAYS = 30
 
@@ -99,8 +99,25 @@ export async function acceptInvite(db: Firestore, uid: string, invite: Invite): 
 
 // ---------- clinic profile ----------
 
-export async function updateClinicProfile(db: Firestore, clinicId: string, profile: ClinicProfile): Promise<void> {
-  await updateDoc(clinicRef(db, clinicId), { ...profile })
+const PROFILE_LABEL: Record<keyof ClinicProfile, string> = {
+  name: 'clinic name',
+  doctorName: "doctor's name",
+  specialty: 'specialty',
+  address: 'address',
+  phone: 'clinic phone',
+  upiId: 'UPI ID',
+  sessionSplitHour: 'evening session time',
+}
+
+export async function updateClinicProfile(db: Firestore, clinicId: string, by: Actor, before: ClinicProfile, profile: ClinicProfile): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(clinicRef(db, clinicId), { ...profile })
+  const changed = (Object.keys(PROFILE_LABEL) as (keyof ClinicProfile)[]).filter((k) => before[k] !== profile[k])
+  if (changed.length) {
+    const detail = changed.map((k) => (k === 'upiId' || k === 'name' || k === 'phone' ? `${PROFILE_LABEL[k]} → ${profile[k] || '(none)'}` : PROFILE_LABEL[k]))
+    logInBatch(batch, db, clinicId, by, { action: 'settings.clinic', refId: clinicId, summary: `Changed ${detail.join(', ')}` })
+  }
+  await batch.commit()
 }
 
 // ---------- staff ----------
@@ -108,50 +125,76 @@ export async function updateClinicProfile(db: Firestore, clinicId: string, profi
 export async function inviteStaff(
   db: Firestore,
   clinic: Pick<Clinic, 'id' | 'name'>,
-  invitedBy: string,
+  by: Actor,
   { name, phone }: { name: string; phone: string },
 ): Promise<void> {
-  await setDoc(inviteRef(db, clinic.id, phone), {
+  const batch = writeBatch(db)
+  batch.set(inviteRef(db, clinic.id, phone), {
     name,
     phone,
     role: 'staff' satisfies Role,
     clinicId: clinic.id,
     clinicName: clinic.name,
-    invitedBy,
+    invitedBy: by.uid,
     invitedAt: serverTimestamp(),
   })
+  logInBatch(batch, db, clinic.id, by, { action: 'staff.invite', refId: phone, summary: `${name} · ${formatLocalPhone(phone)}` })
+  await batch.commit()
 }
 
-export async function cancelInvite(db: Firestore, clinicId: string, phone: string): Promise<void> {
-  await deleteDoc(inviteRef(db, clinicId, phone))
+export async function cancelInvite(db: Firestore, clinicId: string, by: Actor, invite: Pick<Invite, 'name' | 'phone'>): Promise<void> {
+  const batch = writeBatch(db)
+  batch.delete(inviteRef(db, clinicId, invite.phone))
+  logInBatch(batch, db, clinicId, by, { action: 'staff.inviteCancel', refId: invite.phone, summary: `${invite.name} · ${formatLocalPhone(invite.phone)}` })
+  await batch.commit()
 }
 
 export async function updateMember(
   db: Firestore,
   clinicId: string,
-  uid: string,
+  by: Actor,
+  member: Pick<Member, 'uid' | 'name'>,
   changes: Partial<Pick<Member, 'name' | 'role' | 'active'>>,
 ): Promise<void> {
-  await updateDoc(memberRef(db, clinicId, uid), changes)
+  const batch = writeBatch(db)
+  batch.update(memberRef(db, clinicId, member.uid), changes)
+  const what = [
+    changes.active === false && 'access turned off',
+    changes.active === true && 'access turned on',
+    changes.role && `role → ${changes.role}`,
+    changes.name && changes.name !== member.name && `renamed to ${changes.name}`,
+  ].filter(Boolean)
+  if (what.length) logInBatch(batch, db, clinicId, by, { action: 'staff.access', refId: member.uid, summary: `${member.name}: ${what.join(', ')}` })
+  await batch.commit()
 }
 
 // ---------- services (fee master) ----------
 
-export async function addService(
-  db: Firestore,
-  clinicId: string,
-  service: Omit<Service, 'id'>,
-): Promise<void> {
-  await setDoc(doc(servicesCol(db, clinicId)), service)
+export async function addService(db: Firestore, clinicId: string, by: Actor, service: Omit<Service, 'id'>): Promise<void> {
+  const batch = writeBatch(db)
+  const ref = doc(servicesCol(db, clinicId))
+  batch.set(ref, service)
+  logInBatch(batch, db, clinicId, by, { action: 'settings.service', refId: ref.id, summary: `Added ${service.name} · ${formatPaise(toPaise(service.price))}` })
+  await batch.commit()
 }
 
 export async function updateService(
   db: Firestore,
   clinicId: string,
-  serviceId: string,
+  by: Actor,
+  service: Service,
   changes: Partial<Omit<Service, 'id'>>,
 ): Promise<void> {
-  await updateDoc(doc(servicesCol(db, clinicId), serviceId), changes)
+  const batch = writeBatch(db)
+  batch.update(doc(servicesCol(db, clinicId), service.id), changes)
+  const what = [
+    changes.name !== undefined && changes.name !== service.name && `renamed to ${changes.name}`,
+    changes.price !== undefined && changes.price !== service.price && `price ${formatPaise(toPaise(service.price))} → ${formatPaise(toPaise(changes.price))}`,
+    changes.active === false && service.active && 'hidden from billing',
+    changes.active === true && !service.active && 'shown again',
+  ].filter(Boolean)
+  if (what.length) logInBatch(batch, db, clinicId, by, { action: 'settings.service', refId: service.id, summary: `${service.name}: ${what.join(', ')}` })
+  await batch.commit()
 }
 
 // ---------- live subscriptions ----------

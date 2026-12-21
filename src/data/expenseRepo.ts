@@ -11,13 +11,15 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
+  writeBatch,
   type Firestore,
   type QueryConstraint,
   type Unsubscribe,
 } from 'firebase/firestore'
-import type { Expense, ExpenseInput } from '../domain/expenses'
+import { cancelAuditId, moneySummary } from '../domain/audit'
+import { CATEGORY_LABEL, type Expense, type ExpenseInput } from '../domain/expenses'
+import { logInBatch, type Actor } from './audit'
 
 const col = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'expenses')
 
@@ -37,13 +39,23 @@ export function addExpense(db: Firestore, clinicId: string, by: { uid: string; n
   })
 }
 
-export function cancelExpense(db: Firestore, clinicId: string, uid: string, id: string, reason: string): Promise<void> {
-  return updateDoc(doc(col(db, clinicId), id), {
+export function cancelExpense(db: Firestore, clinicId: string, by: Actor, expense: Expense, reason: string): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(doc(col(db, clinicId), expense.id), {
     status: 'cancelled',
     cancelReason: reason.trim(),
-    cancelledBy: uid,
+    cancelledBy: by.uid,
     cancelledAt: serverTimestamp(),
   })
+  logInBatch(
+    batch, db, clinicId, by,
+    {
+      action: 'expense.cancel', refId: expense.id, amount: expense.amount, reason: reason.trim(),
+      summary: moneySummary(`${CATEGORY_LABEL[expense.category]} on ${expense.date}`, expense.amount, expense.paidTo || expense.createdByName),
+    },
+    cancelAuditId('expense', expense.id),
+  )
+  return batch.commit()
 }
 
 const toExpense = (id: string, d: Record<string, unknown>) => ({ id, ...d }) as Expense
@@ -73,6 +85,12 @@ export function watchExpensesBetween(
 }
 
 /** Owner setting: may staff record expenses? (Defaults to yes.) */
-export function setStaffCanAddExpenses(db: Firestore, clinicId: string, allowed: boolean): Promise<void> {
-  return updateDoc(doc(db, 'clinics', clinicId), { staffCanAddExpenses: allowed })
+export function setStaffCanAddExpenses(db: Firestore, clinicId: string, by: Actor, allowed: boolean): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'clinics', clinicId), { staffCanAddExpenses: allowed })
+  logInBatch(batch, db, clinicId, by, {
+    action: 'settings.staffExpenses', refId: clinicId,
+    summary: allowed ? 'Staff can record expenses' : 'Staff can no longer record expenses',
+  })
+  return batch.commit()
 }

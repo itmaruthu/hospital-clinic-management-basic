@@ -29,7 +29,7 @@ import {
   updateMember,
   updateService,
 } from '../../src/data/clinicRepo'
-import type { ClinicProfile } from '../../src/domain/types'
+import type { ClinicProfile, Service } from '../../src/domain/types'
 
 let env: RulesTestEnvironment
 
@@ -37,6 +37,8 @@ const OWNER = { uid: 'owner-1', phone: '+919800000001' }
 const OTHER_OWNER = { uid: 'owner-2', phone: '+919800000002' }
 const STAFF = { uid: 'staff-1', phone: '+919800000003' }
 const STRANGER = { uid: 'stranger', phone: '+919800000009' }
+const OWNER_A = { uid: OWNER.uid, name: 'Dr. Priya' }
+const STAFF_A = { uid: STAFF.uid, name: 'Ravi' }
 
 const profile: ClinicProfile = {
   name: 'Sri Lakshmi Clinic',
@@ -129,7 +131,7 @@ describe('clinic isolation', () => {
     await assertFails(getDoc(doc(other, 'clinics', clinicId)))
     await assertFails(getDocs(collection(other, 'clinics', clinicId, 'members')))
     await assertFails(getDocs(collection(other, 'clinics', clinicId, 'services')))
-    await assertFails(updateClinicProfile(other, clinicId, { ...profile, name: 'Hacked' }))
+    await assertFails(updateClinicProfile(other, clinicId, { uid: 'owner-2', name: 'Dr. Priya' }, profile, { ...profile, name: 'Hacked' }))
   })
 
   it('does not let a stranger add themselves as a member', async () => {
@@ -152,7 +154,7 @@ describe('owner settings', () => {
   it('lets the owner edit the profile but not the plan or ownership', async () => {
     const db = dbFor(OWNER)
     const clinicId = await createClinic(db, { ...OWNER, profile })
-    await assertSucceeds(updateClinicProfile(db, clinicId, { ...profile, sessionSplitHour: 15 }))
+    await assertSucceeds(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, sessionSplitHour: 15 }))
     await assertFails(updateDoc(doc(db, 'clinics', clinicId), { 'plan.status': 'active' }))
     await assertFails(updateDoc(doc(db, 'clinics', clinicId), { ownerUid: STRANGER.uid }))
   })
@@ -160,17 +162,18 @@ describe('owner settings', () => {
   it('rejects invalid profile values', async () => {
     const db = dbFor(OWNER)
     const clinicId = await createClinic(db, { ...OWNER, profile })
-    await assertFails(updateClinicProfile(db, clinicId, { ...profile, name: '' }))
-    await assertFails(updateClinicProfile(db, clinicId, { ...profile, sessionSplitHour: 23 }))
+    await assertFails(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, name: '' }))
+    await assertFails(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, sessionSplitHour: 23 }))
   })
 
   it('lets the owner add and edit services, with valid prices only', async () => {
     const db = dbFor(OWNER)
     const clinicId = await createClinic(db, { ...OWNER, profile })
-    await assertSucceeds(addService(db, clinicId, { name: 'ECG', price: 250, active: true, sortOrder: 99 }))
-    const [first] = (await getDocs(collection(db, 'clinics', clinicId, 'services'))).docs
-    await assertSucceeds(updateService(db, clinicId, first.id, { price: 350, active: false }))
-    await assertFails(updateService(db, clinicId, first.id, { price: -10 }))
+    await assertSucceeds(addService(db, clinicId, OWNER_A, { name: 'ECG', price: 250, active: true, sortOrder: 99 }))
+    const [snap] = (await getDocs(collection(db, 'clinics', clinicId, 'services'))).docs
+    const first = { id: snap.id, ...snap.data() } as Service
+    await assertSucceeds(updateService(db, clinicId, OWNER_A, first, { price: 350, active: false }))
+    await assertFails(updateService(db, clinicId, OWNER_A, first, { price: -10 }))
   })
 })
 
@@ -178,7 +181,7 @@ describe('staff invites', () => {
   async function setupInvite() {
     const ownerDb = dbFor(OWNER)
     const clinicId = await createClinic(ownerDb, { ...OWNER, profile })
-    await inviteStaff(ownerDb, { id: clinicId, name: profile.name }, OWNER.uid, { name: 'Ravi', phone: STAFF.phone })
+    await inviteStaff(ownerDb, { id: clinicId, name: profile.name }, OWNER_A, { name: 'Ravi', phone: STAFF.phone })
     return { ownerDb, clinicId }
   }
 
@@ -222,10 +225,10 @@ describe('staff invites', () => {
     const [invite] = await findInvitesForPhone(staffDb, STAFF.phone)
     await acceptInvite(staffDb, STAFF.uid, invite)
 
-    await assertFails(updateClinicProfile(staffDb, clinicId, { ...profile, name: 'Changed' }))
-    await assertFails(addService(staffDb, clinicId, { name: 'X', price: 1, active: true, sortOrder: 0 }))
-    await assertFails(updateMember(staffDb, clinicId, OWNER.uid, { active: false }))
-    await assertFails(inviteStaff(staffDb, { id: clinicId, name: 'x' }, STAFF.uid, { name: 'Y', phone: STRANGER.phone }))
+    await assertFails(updateClinicProfile(staffDb, clinicId, STAFF_A, profile, { ...profile, name: 'Changed' }))
+    await assertFails(addService(staffDb, clinicId, STAFF_A, { name: 'X', price: 1, active: true, sortOrder: 0 }))
+    await assertFails(updateMember(staffDb, clinicId, STAFF_A, OWNER_A, { active: false }))
+    await assertFails(inviteStaff(staffDb, { id: clinicId, name: 'x' }, STAFF_A, { name: 'Y', phone: STRANGER.phone }))
   })
 
   it('lets the owner deactivate staff, which removes their access', async () => {
@@ -234,25 +237,25 @@ describe('staff invites', () => {
     const [invite] = await findInvitesForPhone(staffDb, STAFF.phone)
     await acceptInvite(staffDb, STAFF.uid, invite)
 
-    await assertSucceeds(updateMember(ownerDb, clinicId, STAFF.uid, { active: false }))
+    await assertSucceeds(updateMember(ownerDb, clinicId, OWNER_A, STAFF_A, { active: false }))
     await assertFails(getDoc(doc(staffDb, 'clinics', clinicId)))
   })
 
   it('does not let the owner deactivate themselves', async () => {
     const { ownerDb, clinicId } = await setupInvite()
-    await assertFails(updateMember(ownerDb, clinicId, OWNER.uid, { active: false }))
+    await assertFails(updateMember(ownerDb, clinicId, OWNER_A, OWNER_A, { active: false }))
   })
 
   it('lets the owner cancel an invite', async () => {
     const { ownerDb, clinicId } = await setupInvite()
-    await assertSucceeds(cancelInvite(ownerDb, clinicId, STAFF.phone))
+    await assertSucceeds(cancelInvite(ownerDb, clinicId, OWNER_A, { name: 'Ravi', phone: STAFF.phone }))
     expect(await findInvitesForPhone(dbFor(STAFF), STAFF.phone)).toHaveLength(0)
   })
 
   it('rejects invites to non-Indian or malformed numbers', async () => {
     const ownerDb = dbFor(OWNER)
     const clinicId = await createClinic(ownerDb, { ...OWNER, profile })
-    await assertFails(inviteStaff(ownerDb, { id: clinicId, name: 'x' }, OWNER.uid, { name: 'A', phone: '+1555123456' }))
-    await assertFails(inviteStaff(ownerDb, { id: clinicId, name: 'x' }, OWNER.uid, { name: 'A', phone: '9800000003' }))
+    await assertFails(inviteStaff(ownerDb, { id: clinicId, name: 'x' }, OWNER_A, { name: 'A', phone: '+1555123456' }))
+    await assertFails(inviteStaff(ownerDb, { id: clinicId, name: 'x' }, OWNER_A, { name: 'A', phone: '9800000003' }))
   })
 })

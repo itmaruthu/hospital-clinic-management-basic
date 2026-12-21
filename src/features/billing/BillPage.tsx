@@ -208,7 +208,7 @@ export function BillPage() {
               confirmLabel="Cancel bill"
               busy={busy}
               onCancel={() => setCancelling(null)}
-              onConfirm={(reason) => void run(() => voidBill(bill.id, reason), `Bill ${bill.billNo} cancelled.`).then(() => setCancelling(null))}
+              onConfirm={(reason) => void run(() => voidBill(bill, reason), `Bill ${bill.billNo} cancelled.`).then(() => setCancelling(null))}
             />
           ) : activePayments.length > 0 ? (
             <p className="text-sm text-slate-500">To cancel this bill, cancel its payments first.</p>

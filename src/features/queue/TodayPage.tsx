@@ -48,7 +48,7 @@ function Section({ title, count, children, collapsible }: { title: string; count
 }
 
 export function TodayPage() {
-  const { clinic } = useClinic()
+  const { clinic, actor } = useClinic()
   const now = useNow()
   const online = useOnlineStatus()
   const navigate = useNavigate()
@@ -104,7 +104,7 @@ export function TodayPage() {
     }
   }
 
-  const status = (v: Visit, s: VisitStatus) => db && void write(setVisitStatus(db, clinic.id, v.id, s))
+  const status = (v: Visit, s: VisitStatus) => db && void write(setVisitStatus(db, clinic.id, actor, v, s))
   const complaint = (v: Visit, c: string) => db && void write(setVisitComplaint(db, clinic.id, v.id, c))
   const card = (v: Visit) => (
     <QueueCard key={v.id} visit={v} bill={billByVisit.get(v.id)} onStatus={(s) => status(v, s)} onComplaint={(c) => complaint(v, c)} />

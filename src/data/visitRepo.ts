@@ -2,6 +2,7 @@
  * OP visits and the token queue. One visit = one token in one session.
  * Works offline: tokens are given from this device's copy and sync later.
  */
+import { logInBatch, type Actor } from './audit'
 import {
   collection,
   doc,
@@ -63,8 +64,18 @@ export async function giveToken(
   return { id: ref.id, token, committed: batch.commit() }
 }
 
-export function setVisitStatus(db: Firestore, clinicId: string, visitId: string, status: VisitStatus): Promise<void> {
-  return updateDoc(doc(visitsCol(db, clinicId), visitId), { status, updatedAt: serverTimestamp() })
+export function setVisitStatus(db: Firestore, clinicId: string, by: Actor, visit: Pick<Visit, 'id' | 'status' | 'token' | 'patientName' | 'patientCode' | 'date' | 'session'>, status: VisitStatus): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(doc(visitsCol(db, clinicId), visit.id), { status, updatedAt: serverTimestamp() })
+  // Cancelling a token, or bringing one back, goes in the activity log.
+  if (status === 'cancelled' || visit.status === 'cancelled') {
+    logInBatch(batch, db, clinicId, by, {
+      action: status === 'cancelled' ? 'token.cancel' : 'token.restore',
+      refId: visit.id,
+      summary: `Token ${visit.token} (${visit.session}, ${visit.date}) · ${visit.patientName} (${visit.patientCode})`,
+    })
+  }
+  return batch.commit()
 }
 
 export function setVisitComplaint(db: Firestore, clinicId: string, visitId: string, complaint: string): Promise<void> {

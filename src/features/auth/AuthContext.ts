@@ -32,5 +32,6 @@ export function useAuth(): AuthContextValue {
 export function useClinic() {
   const { state, signOut } = useAuth()
   if (state.status !== 'ready') throw new Error('useClinic needs a signed-in clinic member')
-  return { ...state, isOwner: state.member.role === 'owner', signOut }
+  // `actor` is who the activity log names for changes made from this device.
+  return { ...state, isOwner: state.member.role === 'owner', actor: { uid: state.user.uid, name: state.member.name }, signOut }
 }

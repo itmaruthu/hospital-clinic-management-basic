@@ -21,7 +21,7 @@ const expensesOf = (db: Firestore, clinicId: string) => collection(db, 'clinics'
 async function setup() {
   const ownerDb = dbFor(OWNER)
   const clinicId = await createClinic(ownerDb, { ...OWNER, profile })
-  await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, OWNER.uid, { name: 'Ravi', phone: STAFF.phone })
+  await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, { uid: OWNER.uid, name: 'Dr. A' }, { name: 'Ravi', phone: STAFF.phone })
   const staffDb = dbFor(STAFF)
   await acceptInvite(staffDb, STAFF.uid, (await findInvitesForPhone(staffDb, STAFF.phone))[0])
   return { ownerDb, staffDb, clinicId }
@@ -66,10 +66,10 @@ describe('expenses', () => {
   it('lets the owner stop staff recording expenses', async () => {
     const { ownerDb, staffDb, clinicId } = await setup()
     await assertFails(updateDoc(doc(staffDb, 'clinics', clinicId), { staffCanAddExpenses: false }))
-    await assertSucceeds(setStaffCanAddExpenses(ownerDb, clinicId, false))
+    await assertSucceeds(setStaffCanAddExpenses(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, false))
     await assertFails(addExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, supplies))
     await assertSucceeds(addExpense(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, supplies))
-    await assertSucceeds(setStaffCanAddExpenses(ownerDb, clinicId, true))
+    await assertSucceeds(setStaffCanAddExpenses(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, true))
     await assertSucceeds(addExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, supplies))
   })
 
@@ -77,14 +77,14 @@ describe('expenses', () => {
     const { ownerDb, staffDb, clinicId } = await setup()
     await addExpense(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, rent)
     await addExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, supplies)
-    const [rentId] = (await dayExpenses(ownerDb, clinicId, { uid: OWNER.uid, isOwner: true }, '2026-12-21')).filter((e) => e.category === 'rent').map((e) => e.id)
-    const [mineId] = (await dayExpenses(staffDb, clinicId, { uid: STAFF.uid, isOwner: false }, '2026-12-21')).map((e) => e.id)
+    const [rentE] = (await dayExpenses(ownerDb, clinicId, { uid: OWNER.uid, isOwner: true }, '2026-12-21')).filter((e) => e.category === 'rent')
+    const [mineE] = await dayExpenses(staffDb, clinicId, { uid: STAFF.uid, isOwner: false }, '2026-12-21')
 
-    await assertFails(cancelExpense(staffDb, clinicId, STAFF.uid, rentId, 'Wrong'))
-    await assertFails(cancelExpense(staffDb, clinicId, STAFF.uid, mineId, ' '))
-    await assertFails(updateDoc(doc(staffDb, 'clinics', clinicId, 'expenses', mineId), { amount: 100 }))
-    await assertSucceeds(cancelExpense(staffDb, clinicId, STAFF.uid, mineId, 'Entered twice'))
-    await assertSucceeds(cancelExpense(ownerDb, clinicId, OWNER.uid, rentId, 'Paid next month'))
+    await assertFails(cancelExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, rentE, 'Wrong'))
+    await assertFails(cancelExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, mineE, ' '))
+    await assertFails(updateDoc(doc(staffDb, 'clinics', clinicId, 'expenses', mineE.id), { amount: 100 }))
+    await assertSucceeds(cancelExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, mineE, 'Entered twice'))
+    await assertSucceeds(cancelExpense(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, rentE, 'Paid next month'))
   })
 
   it("keeps one clinic's expenses from another", async () => {

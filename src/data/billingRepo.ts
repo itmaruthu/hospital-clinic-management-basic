@@ -21,6 +21,8 @@ import {
 import { billCounterId, formatBillNo, type Bill, type BillKind, type BillTotals, type Paise, type Payment, type PaymentMode } from '../domain/billing'
 import type { Service } from '../domain/types'
 import type { SessionKey } from '../lib/session'
+import { cancelAuditId, moneySummary } from '../domain/audit'
+import { logInBatch, type Actor } from './audit'
 import { bumpCounter, nextCounterValue } from './counters'
 
 const billsCol = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'bills')
@@ -125,12 +127,12 @@ export function addPayment(db: Firestore, clinicId: string, uid: string, bill: B
 }
 
 /** Cancels a payment (wrong amount, refund) and takes it off the bill, which then owes that amount again. */
-export function cancelPayment(db: Firestore, clinicId: string, uid: string, payment: Payment, reason: string): Promise<void> {
+export function cancelPayment(db: Firestore, clinicId: string, by: Actor, payment: Payment, reason: string): Promise<void> {
   const batch = writeBatch(db)
   batch.update(doc(paymentsCol(db, clinicId), payment.id), {
     status: 'cancelled',
     cancelReason: reason.trim(),
-    cancelledBy: uid,
+    cancelledBy: by.uid,
     cancelledAt: serverTimestamp(),
   })
   batch.update(doc(billsCol(db, clinicId), payment.billId), {
@@ -139,20 +141,30 @@ export function cancelPayment(db: Firestore, clinicId: string, uid: string, paym
     lastPaymentId: payment.id,
     updatedAt: serverTimestamp(),
   })
+  logInBatch(
+    batch, db, clinicId, by,
+    { action: 'payment.cancel', refId: payment.id, amount: payment.amount, reason: reason.trim(), summary: moneySummary(`${payment.billNo} payment`, payment.amount, payment.patientName) },
+    cancelAuditId('payment', payment.id),
+  )
   return batch.commit()
 }
 
 /** Cancels a bill. Its payments must be cancelled first (the rules require paid = 0). */
-export function cancelBill(db: Firestore, clinicId: string, uid: string, billId: string, reason: string): Promise<void> {
+export function cancelBill(db: Firestore, clinicId: string, by: Actor, bill: Pick<Bill, 'id' | 'billNo' | 'total' | 'patientName'>, reason: string): Promise<void> {
   const batch = writeBatch(db)
-  batch.update(doc(billsCol(db, clinicId), billId), {
+  batch.update(doc(billsCol(db, clinicId), bill.id), {
     status: 'cancelled',
     open: false,
     cancelReason: reason.trim(),
-    cancelledBy: uid,
+    cancelledBy: by.uid,
     cancelledAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   })
+  logInBatch(
+    batch, db, clinicId, by,
+    { action: 'bill.cancel', refId: bill.id, amount: bill.total, reason: reason.trim(), summary: moneySummary(`${bill.billNo}`, bill.total, bill.patientName) },
+    cancelAuditId('bill', bill.id),
+  )
   return batch.commit()
 }
 

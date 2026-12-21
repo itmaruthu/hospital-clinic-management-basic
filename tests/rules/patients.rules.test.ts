@@ -30,7 +30,7 @@ async function register(db: Firestore, clinicId: string, uid: string, input: Pat
 async function clinicWithStaff() {
   const ownerDb = dbFor(OWNER)
   const clinicId = await createClinic(ownerDb, { ...OWNER, profile })
-  await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, OWNER.uid, { name: 'Ravi', phone: STAFF.phone })
+  await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, { uid: OWNER.uid, name: 'Dr. A' }, { name: 'Ravi', phone: STAFF.phone })
   const staffDb = dbFor(STAFF)
   const [invite] = await findInvitesForPhone(staffDb, STAFF.phone)
   await acceptInvite(staffDb, STAFF.uid, invite)
@@ -74,7 +74,7 @@ describe('patient register', () => {
     const { id } = await register(staffDb, clinicId, STAFF.uid, lakshmi)
     const patient = { id, ...(await getDoc(doc(staffDb, 'clinics', clinicId, 'patients', id))).data() } as Patient
 
-    await assertSucceeds(updatePatient(staffDb, clinicId, patient, { ...lakshmi, address: 'KK Nagar' }, false))
+    await assertSucceeds(updatePatient(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, patient, { ...lakshmi, address: 'KK Nagar' }, false))
     const ref = doc(staffDb, 'clinics', clinicId, 'patients', id)
     await assertFails(updateDoc(ref, { code: 'P-9999', updatedAt: serverTimestamp() }))
     await assertFails(updateDoc(ref, { createdBy: OWNER.uid, updatedAt: serverTimestamp() }))
@@ -119,7 +119,7 @@ describe('patient privacy', () => {
     await assertFails(searchPatients(otherDb, clinicId, parseSearch('lakshmi')))
     await assertFails(createPatient(otherDb, clinicId, OTHER.uid, lakshmi, true).then((c) => c.committed))
 
-    await updateMember(ownerDb, clinicId, STAFF.uid, { active: false })
+    await updateMember(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, { uid: STAFF.uid, name: 'Ravi' }, { active: false })
     await assertFails(getDoc(doc(staffDb, 'clinics', clinicId, 'patients', id)))
     await assertFails(createPatient(staffDb, clinicId, STAFF.uid, lakshmi, true).then((c) => c.committed))
   })

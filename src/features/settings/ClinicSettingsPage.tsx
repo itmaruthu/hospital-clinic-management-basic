@@ -11,7 +11,7 @@ import { useClinic } from '../auth/AuthContext'
 import { ClinicProfileForm } from './ClinicProfileForm'
 
 export function ClinicSettingsPage() {
-  const { clinic } = useClinic()
+  const { clinic, actor } = useClinic()
   const online = useOnlineStatus()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
@@ -31,7 +31,7 @@ export function ClinicSettingsPage() {
     setBusy(true)
     setMessage(null)
     try {
-      const result = await runWrite(updateClinicProfile(db, clinic.id, profile), online)
+      const result = await runWrite(updateClinicProfile(db, clinic.id, actor, clinic, profile), online)
       setMessage({ tone: 'success', text: result === 'synced' ? 'Clinic details saved.' : 'Saved on this device. Will sync when online.' })
     } catch (err) {
       setMessage({ tone: 'error', text: friendlyError(err) })

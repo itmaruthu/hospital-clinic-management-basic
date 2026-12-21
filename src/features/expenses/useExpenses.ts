@@ -35,15 +35,15 @@ export function useCanAddExpense() {
 }
 
 export function useExpenseActions() {
-  const { clinic, user, member } = useClinic()
+  const { clinic, user, member, actor } = useClinic()
   const online = useOnlineStatus()
   const add = useCallback(
     (input: ExpenseInput): Promise<WriteResult> => runWrite(addExpense(db!, clinic.id, { uid: user.uid, name: member.name }, input), online),
     [clinic.id, user.uid, member.name, online],
   )
   const cancel = useCallback(
-    (id: string, reason: string): Promise<WriteResult> => runWrite(cancelExpense(db!, clinic.id, user.uid, id, reason), online),
-    [clinic.id, user.uid, online],
+    (expense: Expense, reason: string): Promise<WriteResult> => runWrite(cancelExpense(db!, clinic.id, actor, expense, reason), online),
+    [clinic.id, actor, online],
   )
   return { add, cancel }
 }

@@ -61,7 +61,7 @@ export function ExpensesPage() {
   async function doCancel(e: Expense, reason: string) {
     setBusy(true)
     try {
-      const r = await cancel(e.id, reason)
+      const r = await cancel(e, reason)
       setFlash({ tone: 'success', text: `Expense of ${formatPaise(e.amount)} cancelled.${r === 'queued' ? ' Will sync when online.' : ''}` })
       setCancelling(null)
     } catch (err) {

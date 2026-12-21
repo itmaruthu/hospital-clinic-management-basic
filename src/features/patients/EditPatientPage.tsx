@@ -29,7 +29,7 @@ function toInput(p: Patient): PatientInput {
 
 export function EditPatientPage() {
   const { id } = useParams()
-  const { clinic } = useClinic()
+  const { clinic, actor } = useClinic()
   const patient = usePatient(clinic.id, id)
   const online = useOnlineStatus()
   const navigate = useNavigate()
@@ -50,7 +50,7 @@ export function EditPatientPage() {
     setBusy(true)
     setError('')
     try {
-      await runWrite(updatePatient(db, clinic.id, patient, input, ageChanged), online)
+      await runWrite(updatePatient(db, clinic.id, actor, patient, input, ageChanged), online)
       navigate(`/patients/${patient.id}`, { replace: true, state: { saved: true } })
     } catch (err) {
       setError(friendlyError(err))

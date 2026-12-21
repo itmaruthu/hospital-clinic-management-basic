@@ -2,6 +2,8 @@
  * Patient register: create, edit, find. Works offline: new patients are saved
  * to the on-device cache immediately and sync when the connection returns.
  */
+import { describePatientChange } from '../domain/audit'
+import { logInBatch, type Actor } from './audit'
 import {
   collection,
   doc,
@@ -81,18 +83,22 @@ export async function createPatient(
 export function updatePatient(
   db: Firestore,
   clinicId: string,
+  by: Actor,
   patient: Patient,
   input: PatientInput,
   ageChanged: boolean,
 ): Promise<void> {
   const fields = cleanFields(input)
+  const dob = ageChanged ? dobFromAge(input.ageYears, input.ageMonths) : patient.dob
   const batch = writeBatch(db)
   batch.update(doc(patientsCol(db, clinicId), patient.id), {
     ...fields,
-    dob: ageChanged ? dobFromAge(input.ageYears, input.ageMonths) : patient.dob,
+    dob,
     keywords: patientKeywords(fields.name, fields.phone, patient.code),
     updatedAt: serverTimestamp(),
   })
+  const change = describePatientChange(patient, { ...fields, dob })
+  if (change) logInBatch(batch, db, clinicId, by, { action: 'patient.edit', refId: patient.id, summary: change })
   return batch.commit()
 }
 

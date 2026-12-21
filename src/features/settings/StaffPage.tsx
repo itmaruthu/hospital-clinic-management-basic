@@ -15,7 +15,7 @@ import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 
 export function StaffPage() {
-  const { clinic, user } = useClinic()
+  const { clinic, user, actor } = useClinic()
   const online = useOnlineStatus()
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
@@ -60,7 +60,7 @@ export function StaffPage() {
     if (errs.name || errs.phone || !e164) return
     setBusy(true)
     await write(
-      inviteStaff(db, clinic, user.uid, { name: name.trim(), phone: e164 }),
+      inviteStaff(db, clinic, actor, { name: name.trim(), phone: e164 }),
       `Invite sent. ${name.trim()} can now sign in with ${formatPhone(e164)}.`,
     )
     setBusy(false)
@@ -98,7 +98,7 @@ export function StaffPage() {
                   <Button
                     variant={m.active ? 'danger' : 'secondary'}
                     onClick={() =>
-                      db && void write(updateMember(db, clinic.id, m.uid, { active: !m.active }), m.active ? `${m.name} can no longer use the app.` : `${m.name} can use the app again.`)
+                      db && void write(updateMember(db, clinic.id, actor, m, { active: !m.active }), m.active ? `${m.name} can no longer use the app.` : `${m.name} can use the app again.`)
                     }
                   >
                     {m.active ? 'Turn off access' : 'Turn on access'}
@@ -113,7 +113,7 @@ export function StaffPage() {
                 <p className="font-medium">{inv.name}</p>
                 <p className="text-xs text-slate-500">{formatPhone(inv.phone)} · Invited, not joined yet</p>
               </div>
-              <Button variant="secondary" onClick={() => db && void write(cancelInvite(db, clinic.id, inv.phone), 'Invite cancelled.')}>
+              <Button variant="secondary" onClick={() => db && void write(cancelInvite(db, clinic.id, actor, inv), 'Invite cancelled.')}>
                 Cancel invite
               </Button>
             </li>
@@ -153,7 +153,7 @@ export function StaffPage() {
             onChange={(e) => {
               if (!db) return
               setStaffExpenses(e.target.checked)
-              const saving = setStaffCanAddExpenses(db, clinic.id, e.target.checked).catch((err: unknown) => {
+              const saving = setStaffCanAddExpenses(db, clinic.id, actor, e.target.checked).catch((err: unknown) => {
                 setStaffExpenses(null) // show the real setting again
                 throw err
               })

@@ -18,7 +18,7 @@ function parsePrice(value: string): number | null {
 }
 
 export function ServicesPage() {
-  const { clinic } = useClinic()
+  const { clinic, actor } = useClinic()
   const online = useOnlineStatus()
   const [services, setServices] = useState<Service[] | null>(null)
   const [error, setError] = useState('')
@@ -53,7 +53,7 @@ export function ServicesPage() {
     if (errs.name || errs.price || price === null) return
     const sortOrder = Math.max(-1, ...(services ?? []).map((s) => s.sortOrder)) + 1
     setAdding(true)
-    await write(addService(db, clinic.id, { name: newName.trim(), price, active: true, sortOrder }))
+    await write(addService(db, clinic.id, actor, { name: newName.trim(), price, active: true, sortOrder }))
     setAdding(false)
     setNewName('')
     setNewPrice('')
@@ -76,7 +76,7 @@ export function ServicesPage() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {services.map((s) => (
-              <ServiceRow key={s.id} service={s} onChange={(changes) => db && void write(updateService(db, clinic.id, s.id, changes))} />
+              <ServiceRow key={s.id} service={s} onChange={(changes) => db && void write(updateService(db, clinic.id, actor, s, changes))} />
             ))}
           </ul>
         )}

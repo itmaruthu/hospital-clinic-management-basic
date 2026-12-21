@@ -13,6 +13,9 @@ let env: RulesTestEnvironment
 const OWNER = { uid: 'owner-1', phone: '+919800000001' }
 const STAFF = { uid: 'staff-1', phone: '+919800000003' }
 const OTHER = { uid: 'owner-2', phone: '+919800000002' }
+const OWNER_A = { uid: OWNER.uid, name: 'Dr. A' }
+const STAFF_A = { uid: STAFF.uid, name: 'Ravi' }
+const OLD = { id: 'old', billNo: 'B-0099', total: 40000, patientName: 'Lakshmi' }
 const KEY = { date: '2026-12-21', session: 'morning' as const }
 const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
 
@@ -28,7 +31,7 @@ const totals = computeBill(
 async function setup() {
   const ownerDb = dbFor(OWNER)
   const clinicId = await createClinic(ownerDb, { ...OWNER, profile })
-  await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, OWNER.uid, { name: 'Ravi', phone: STAFF.phone })
+  await inviteStaff(ownerDb, { id: clinicId, name: 'Clinic' }, { uid: OWNER.uid, name: 'Dr. A' }, { name: 'Ravi', phone: STAFF.phone })
   const staffDb = dbFor(STAFF)
   await acceptInvite(staffDb, STAFF.uid, (await findInvitesForPhone(staffDb, STAFF.phone))[0])
   const p = await createPatient(ownerDb, clinicId, OWNER.uid, { ...EMPTY_PATIENT, name: 'Lakshmi' }, true)
@@ -123,21 +126,21 @@ describe('bills and payments', () => {
     await saved.committed
     const bill = await readBill(staffDb, clinicId, saved.id)
     const payment = await readPayment(staffDb, clinicId, bill.lastPaymentId!)
-    await assertFails(cancelPayment(staffDb, clinicId, STAFF.uid, payment, ''))
-    await assertSucceeds(cancelPayment(staffDb, clinicId, STAFF.uid, payment, 'Wrong amount entered'))
+    await assertFails(cancelPayment(staffDb, clinicId, STAFF_A, payment, ''))
+    await assertSucceeds(cancelPayment(staffDb, clinicId, STAFF_A, payment, 'Wrong amount entered'))
     expect((await readBill(staffDb, clinicId, saved.id)).paid).toBe(0)
     // Cannot cancel twice.
-    await assertFails(cancelPayment(staffDb, clinicId, STAFF.uid, { ...payment }, 'again'))
+    await assertFails(cancelPayment(staffDb, clinicId, STAFF_A, { ...payment }, 'again'))
   })
 
   it('only cancels a bill once nothing is paid on it, and never deletes', async () => {
     const { staffDb, clinicId, target } = await setup()
     const saved = await createBill(staffDb, clinicId, STAFF.uid, target, totals, { amount: 10000, mode: 'cash' }, KEY, true)
     await saved.committed
-    await assertFails(cancelBill(staffDb, clinicId, STAFF.uid, saved.id, 'Duplicate'))
+    await assertFails(cancelBill(staffDb, clinicId, STAFF_A, { id: saved.id, billNo: saved.billNo, total: 40000, patientName: 'Lakshmi' }, 'Duplicate'))
     const bill = await readBill(staffDb, clinicId, saved.id)
-    await cancelPayment(staffDb, clinicId, STAFF.uid, await readPayment(staffDb, clinicId, bill.lastPaymentId!), 'Duplicate')
-    await assertSucceeds(cancelBill(staffDb, clinicId, STAFF.uid, saved.id, 'Duplicate'))
+    await cancelPayment(staffDb, clinicId, STAFF_A, await readPayment(staffDb, clinicId, bill.lastPaymentId!), 'Duplicate')
+    await assertSucceeds(cancelBill(staffDb, clinicId, STAFF_A, { id: saved.id, billNo: saved.billNo, total: 40000, patientName: 'Lakshmi' }, 'Duplicate'))
     await assertFails(addPayment(staffDb, clinicId, STAFF.uid, { ...bill, paid: 0 }, { amount: 100, mode: 'cash' }, KEY))
     await assertFails(deleteDoc(doc(staffDb, 'clinics', clinicId, 'bills', saved.id)))
     await assertFails(deleteDoc(doc(staffDb, 'clinics', clinicId, 'payments', bill.lastPaymentId!)))
@@ -155,8 +158,8 @@ describe('bills and payments', () => {
         status: 'active', createdAt: old, createdBy: STAFF.uid, updatedAt: old,
       })
     })
-    await assertFails(cancelBill(staffDb, clinicId, STAFF.uid, 'old', 'Mistake'))
-    await assertSucceeds(cancelBill(ownerDb, clinicId, OWNER.uid, 'old', 'Mistake'))
+    await assertFails(cancelBill(staffDb, clinicId, STAFF_A, OLD, 'Mistake'))
+    await assertSucceeds(cancelBill(ownerDb, clinicId, OWNER_A, OLD, 'Mistake'))
   })
 
   it("keeps a clinic's bills and payments private", async () => {
