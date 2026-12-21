@@ -14,8 +14,8 @@ export function AppShell() {
   const { clinic } = useClinic()
 
   return (
-    <div className="flex h-full">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
+    <div className="flex h-full print:block print:h-auto">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
         <div className="flex h-16 items-center gap-2 px-5">
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
           <span className="text-lg font-semibold text-brand-800">{APP_NAME}</span>
@@ -40,7 +40,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:h-16 md:px-6">
+        <header className="sticky top-0 z-10 flex print:hidden h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:h-16 md:px-6">
           <span className="truncate text-base font-semibold text-brand-800 md:text-lg md:text-slate-800">{clinic.name}</span>
           <span
             role="status"
@@ -53,13 +53,13 @@ export function AppShell() {
           </span>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 pt-4 pb-24 md:px-8 md:pt-6 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 pt-4 pb-24 md:px-8 md:pt-6 md:pb-8 print:overflow-visible print:p-0">
           <Outlet />
         </main>
 
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
         >
           {NAV_ITEMS.map(({ to, label, Icon }) => (
             <NavLink

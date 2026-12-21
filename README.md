@@ -128,6 +128,20 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|
 | <img src="docs/screenshots/expenses.png" width="220"> |
 
+## Reports (owner only)
+
+- **Reports** shows the **day close** for today, or a summary for yesterday, this week, this month, last month or any dates you choose (up to 92 days at a time).
+- Top line: **total collected** (by cash / UPI / card), **expenses**, **net**, and **cash in hand** (cash received − cash spent), the figure to match against the cash drawer.
+- **OP**: patients (morning · evening for a single day), billed, collected by mode. **Pharmacy**: sales value, collected by mode. Plus **old dues collected** (money received today for earlier bills, already inside the totals) and what is **still due** on the period's bills.
+- For more than one day, a **day-by-day table** with a total row.
+- **Share on WhatsApp** opens WhatsApp with a ready summary; **Copy summary text** for any other app.
+- **Download day-wise (Excel)** and **Download all entries (Excel)** save CSV files that open in Excel or Google Sheets (every payment and expense, cancelled ones included with their reason). **Print / save as PDF** prints a clean page without the app's menus.
+- Staff see a note instead: reports include salaries and other private figures.
+
+| Day close | This month |
+|---|---|
+| <img src="docs/screenshots/report-day.png" width="220"> | <img src="docs/screenshots/report-month.png" width="220"> |
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
@@ -148,6 +162,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `node tests/e2e/billing.e2e.cjs` | End-to-end run of billing: full, part and later payment, cancelling, offline bill |
 | `node tests/e2e/pharmacy.e2e.cjs` | End-to-end run of pharmacy sales (patient, walk-in, credit, offline) and the dues list |
 | `node tests/e2e/expenses.e2e.cjs` | End-to-end run of the expense book with an owner and a staff phone |
+| `node tests/e2e/reports.e2e.cjs` | End-to-end run of the day close, WhatsApp text, Excel downloads and print layout |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -158,11 +173,11 @@ src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
   data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, expenseRepo, counters)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing, pharmacy, dues, expenses
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing, pharmacy, dues, expenses, reports
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices
-  pages/       Reports, More, Not found
+  pages/       More, Not found
 firestore.rules  multi-clinic security rules
 tests/rules/     security-rules tests (emulator)
 tests/e2e/       end-to-end browser scripts

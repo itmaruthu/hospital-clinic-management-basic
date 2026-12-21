@@ -20,10 +20,10 @@ export function useDayExpenses(date: string) {
   )
 }
 
-export function useExpensesBetween(from: string, to: string) {
+export function useExpensesBetween(from: string, to: string, enabled = true) {
   const { clinic } = useClinic()
   const reader = useReader()
-  return useLive<Expense[]>(db ? `${clinic.id}/exp/${reader.uid}/${reader.isOwner}/${from}/${to}` : null, (set) =>
+  return useLive<Expense[]>(db && enabled ? `${clinic.id}/exp/${reader.uid}/${reader.isOwner}/${from}/${to}` : null, (set) =>
     watchExpensesBetween(db!, clinic.id, reader, from, to, set),
   )
 }

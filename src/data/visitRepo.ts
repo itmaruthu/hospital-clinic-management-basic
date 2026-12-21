@@ -84,6 +84,11 @@ export function watchDayVisits(db: Firestore, clinicId: string, date: string, cb
   )
 }
 
+/** Visits between two dates, inclusive (reports). */
+export function watchVisitsBetween(db: Firestore, clinicId: string, from: string, to: string, cb: (v: Visit[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(query(visitsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)), (s) => cb(s.docs.map((d) => toVisit(d.id, d.data()))), onError)
+}
+
 /** A patient's visits, newest first (needs the patientId + createdAt index). */
 export function watchPatientVisits(db: Firestore, clinicId: string, patientId: string, cb: (v: Visit[]) => void, onError?: (e: Error) => void): Unsubscribe {
   return onSnapshot(

@@ -183,6 +183,16 @@ export function watchDayPayments(db: Firestore, clinicId: string, date: string, 
   return onSnapshot(query(paymentsCol(db, clinicId), where('date', '==', date)), (s) => cb(s.docs.map((d) => toPayment(d.id, d.data()))), onError)
 }
 
+/** Bills made between two dates, inclusive (reports). */
+export function watchBillsBetween(db: Firestore, clinicId: string, from: string, to: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(query(billsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)), (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))), onError)
+}
+
+/** Payments received between two dates, inclusive (reports). */
+export function watchPaymentsBetween(db: Firestore, clinicId: string, from: string, to: string, cb: (p: Payment[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(query(paymentsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)), (s) => cb(s.docs.map((d) => toPayment(d.id, d.data()))), onError)
+}
+
 /** A patient's bills, newest first (needs the patientId + createdAt index). */
 export function watchPatientBills(db: Firestore, clinicId: string, patientId: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
   return onSnapshot(
