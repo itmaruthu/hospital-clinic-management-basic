@@ -4,6 +4,8 @@ import { RequireOwner } from './features/auth/AuthGate'
 import { BillPage } from './features/billing/BillPage'
 import { NewBillPage } from './features/billing/NewBillPage'
 import { DuesPage } from './features/dues/DuesPage'
+import { ExpensesPage } from './features/expenses/ExpensesPage'
+import { NewExpensePage } from './features/expenses/NewExpensePage'
 import { NewSalePage } from './features/pharmacy/NewSalePage'
 import { PharmacyPage } from './features/pharmacy/PharmacyPage'
 import { EditPatientPage } from './features/patients/EditPatientPage'
@@ -32,6 +34,8 @@ export function AppRoutes() {
         <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="pharmacy/new" element={<NewSalePage />} />
         <Route path="dues" element={<DuesPage />} />
+        <Route path="expenses" element={<ExpensesPage />} />
+        <Route path="expenses/new" element={<NewExpensePage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="more" element={<MorePage />} />
         <Route path="settings/clinic" element={<RequireOwner><ClinicSettingsPage /></RequireOwner>} />

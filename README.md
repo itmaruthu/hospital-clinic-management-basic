@@ -115,6 +115,19 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|---|---|
 | <img src="docs/screenshots/pharmacy.png" width="220"> | <img src="docs/screenshots/pharmacy-sale.png" width="220"> | <img src="docs/screenshots/dues.png" width="220"> |
 
+## Expenses
+
+- **More → Expenses** is the clinic's expense book: medicine purchase, supplies, salary, rent, electricity / water, lab / outside tests, repairs, or other (with a note).
+- Each entry has an amount, how it was paid (cash / UPI / card / other), the date (today or earlier, never in the future), and optionally who was paid and a note.
+- The page shows one day at a time (‹ › to move between days) with the day's total split by payment mode, the **month so far**, and a **by-category** breakdown for the month.
+- **Privacy:** the owner sees every expense and who entered it. Staff see only the expenses they entered themselves, so salaries and rent stay with the owner; the security rules enforce this.
+- The owner can switch off expense entry for staff (Settings → Staff → *Staff can record expenses*).
+- Expenses are never deleted, only cancelled with a reason (staff: their own, within 12 hours; owner: any time). Works offline.
+
+| Expense book |
+|---|
+| <img src="docs/screenshots/expenses.png" width="220"> |
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
@@ -134,6 +147,7 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `node tests/e2e/queue.e2e.cjs` | End-to-end run of the token queue on two devices, sessions and offline tokens |
 | `node tests/e2e/billing.e2e.cjs` | End-to-end run of billing: full, part and later payment, cancelling, offline bill |
 | `node tests/e2e/pharmacy.e2e.cjs` | End-to-end run of pharmacy sales (patient, walk-in, credit, offline) and the dues list |
+| `node tests/e2e/expenses.e2e.cjs` | End-to-end run of the expense book with an owner and a staff phone |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -143,8 +157,8 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
-  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, counters)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing, pharmacy, dues
+  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, expenseRepo, counters)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing, pharmacy, dues, expenses
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices

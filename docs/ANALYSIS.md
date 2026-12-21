@@ -221,7 +221,7 @@ Key rules:
 | **4** | ✅ Session-wise OP register (Morning/Evening tokens), queue status |
 | **5** | ✅ Fee master + billing + payments (cash/UPI/card, partial) |
 | **6** | ✅ Pharmacy sales entry + Dues |
-| **7** | Expenses |
+| **7** | ✅ Expenses |
 | **8** | Reports: day close, date range, export Excel/PDF, WhatsApp share |
 | **9** | Offline testing, audit log, super-admin panel, backups |
 | **10** | Pilot in a real clinic → fix feedback → v1.0 |

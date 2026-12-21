@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { cancelInvite, inviteStaff, updateMember, watchInvites, watchMembers } from '../../data/clinicRepo'
+import { setStaffCanAddExpenses } from '../../data/expenseRepo'
 import type { Invite, Member } from '../../domain/types'
 import { toE164India } from '../../domain/validation'
 import { db } from '../../lib/firebase'
@@ -23,6 +24,8 @@ export function StaffPage() {
   const [formErrors, setFormErrors] = useState<{ name?: string; phone?: string }>({})
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  // Shown at once; the clinic record catches up when the server confirms.
+  const [staffExpenses, setStaffExpenses] = useState<boolean | null>(null)
 
   useEffect(() => {
     if (!db) return
@@ -139,6 +142,29 @@ export function StaffPage() {
             Send invite
           </Button>
         </form>
+      </Card>
+
+      <Card title="What staff can do" className="mt-4">
+        <label className="flex min-h-11 cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 accent-brand-700"
+            checked={staffExpenses ?? clinic.staffCanAddExpenses !== false}
+            onChange={(e) => {
+              if (!db) return
+              setStaffExpenses(e.target.checked)
+              const saving = setStaffCanAddExpenses(db, clinic.id, e.target.checked).catch((err: unknown) => {
+                setStaffExpenses(null) // show the real setting again
+                throw err
+              })
+              void write(saving, 'Saved.')
+            }}
+          />
+          <span>
+            <span className="block font-medium">Staff can record expenses</span>
+            <span className="block text-sm text-slate-500">They see only the expenses they entered; salaries and rent stay private to you.</span>
+          </span>
+        </label>
       </Card>
     </div>
   )

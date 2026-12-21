@@ -22,6 +22,8 @@ export interface Clinic extends ClinicProfile {
   ownerUid: string
   plan: { status: PlanStatus; trialEndsAt: Timestamp }
   createdAt: Timestamp
+  /** May staff record expenses? Missing means yes. */
+  staffCanAddExpenses?: boolean
 }
 
 export interface Member {

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ComingSoon, PageHeader } from '../components/PageHeader'
+import { PageHeader } from '../components/PageHeader'
 import { useClinic } from '../features/auth/AuthContext'
 import { formatPhone } from '../lib/format'
 import { Button } from '../ui/Button'
@@ -59,10 +59,16 @@ export function MorePage() {
               <span aria-hidden className="text-slate-400">›</span>
             </Link>
           </li>
+          <li>
+            <Link to="/expenses" className="flex items-center justify-between rounded-lg px-2 py-3 hover:bg-slate-50">
+              <span>
+                <span className="block font-medium">Expenses</span>
+                <span className="block text-xs text-slate-500">Rent, salary, medicine purchase, supplies</span>
+              </span>
+              <span aria-hidden className="text-slate-400">›</span>
+            </Link>
+          </li>
         </ul>
-        <div className="mt-2">
-          <ComingSoon step={7}>Clinic expenses (rent, salary, supplies) will be recorded here.</ComingSoon>
-        </div>
       </Card>
 
       <Card title="Your account">

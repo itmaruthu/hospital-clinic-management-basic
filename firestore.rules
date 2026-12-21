@@ -78,7 +78,8 @@ service cloud.firestore {
         && isOptionalText(d, 'address', 200)
         && isOptionalText(d, 'phone', 20)
         && isOptionalText(d, 'upiId', 60)
-        && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18;
+        && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
+        && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool);
     }
 
     function validService(d) {
@@ -176,6 +177,25 @@ service cloud.firestore {
         && d.mode in ['cash', 'upi', 'card', 'other']
         && isDate(d.date)
         && d.session in ['morning', 'evening'];
+    }
+
+    function validExpense(d) {
+      return d.keys().hasOnly(['date', 'category', 'amount', 'mode', 'paidTo', 'note', 'status',
+                               'cancelReason', 'cancelledBy', 'cancelledAt', 'createdAt', 'createdBy', 'createdByName'])
+        && isDate(d.date)
+        && d.category in ['medicines', 'supplies', 'salary', 'rent', 'utilities', 'lab', 'maintenance', 'other']
+        && d.amount is int && d.amount > 0 && d.amount <= 100000000
+        && d.mode in ['cash', 'upi', 'card', 'other']
+        && d.paidTo is string && d.paidTo.size() <= 80
+        && d.note is string && d.note.size() <= 200
+        && (d.category != 'other' || d.note.size() > 0)
+        && d.status in ['active', 'cancelled'];
+    }
+
+    // Owners decide whether staff may record expenses (default: yes).
+    function canAddExpense(clinicId) {
+      return isOwner(clinicId)
+        || (isMember(clinicId) && get(clinicPath(clinicId)).data.get('staffCanAddExpenses', true) == true);
     }
 
     function paidBefore(clinicId, billId) {
@@ -413,6 +433,34 @@ service cloud.firestore {
           && getAfter(billPath(clinicId, resource.data.billId)).data.lastPaymentId == paymentId
           && getAfter(billPath(clinicId, resource.data.billId)).data.paid ==
                get(billPath(clinicId, resource.data.billId)).data.paid - resource.data.amount;
+
+        allow delete: if false;
+      }
+
+      // ---------- expenses ----------
+      // Staff see only what they entered, so salaries and rent stay with the owner.
+      match /expenses/{expenseId} {
+        allow read: if isOwner(clinicId)
+          || (isMember(clinicId) && resource.data.createdBy == request.auth.uid);
+
+        allow create: if canAddExpense(clinicId)
+          && validExpense(request.resource.data)
+          && request.resource.data.status == 'active'
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.createdAt == request.time;
+
+        // Only cancelling, with a reason: staff their own entries within 12 hours, owners any.
+        allow update: if isMember(clinicId)
+          && (isOwner(clinicId) || resource.data.createdBy == request.auth.uid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt'])
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'cancelled'
+          && isShortText(request.resource.data.cancelReason, 200)
+          && request.resource.data.cancelledBy == request.auth.uid
+          && request.resource.data.cancelledAt == request.time
+          && canCancel(clinicId, resource.data.createdAt);
 
         allow delete: if false;
       }
