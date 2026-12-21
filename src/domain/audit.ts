@@ -4,7 +4,7 @@
  */
 import type { Timestamp } from 'firebase/firestore'
 import { formatLocalPhone } from '../lib/format'
-import { formatPaise, type Paise } from './billing'
+import type { Paise } from './billing'
 import { formatAge, GENDER_LABEL } from './patients'
 import type { Patient } from './types'
 
@@ -94,6 +94,14 @@ export function describePatientChange(before: Pick<Patient, 'name' | 'phone' | '
   return clip(`${after.name} (${before.code}): ${parts.join('; ')}`)
 }
 
-export function moneySummary(what: string, amount: Paise, who: string) {
-  return clip(`${what} · ${formatPaise(amount)} · ${who}`)
+/** "B-0012 · Lakshmi". The amount is stored on the entry and shown beside it. */
+export function moneySummary(what: string, who: string) {
+  return clip(who ? `${what} · ${who}` : what)
+}
+
+/** "2026-12-21" → "21 Dec 2026". */
+export function shortDate(date: string) {
+  const [y, m, d] = date.split('-').map(Number)
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${d} ${MONTHS[m - 1]} ${y}`
 }

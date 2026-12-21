@@ -66,7 +66,7 @@ export function BackupPage() {
 
       <Card className="mb-4">
         <p className="text-sm text-slate-700">
-          Your records are already stored safely online and backed up every day. This gives you your own copy as a file — useful for your accountant,
+          Your records are already stored safely online. This gives you your own copy as a file — useful for your accountant,
           or if you ever move to another system.
         </p>
         {!online && (

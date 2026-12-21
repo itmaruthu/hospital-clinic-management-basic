@@ -143,7 +143,7 @@ export function cancelPayment(db: Firestore, clinicId: string, by: Actor, paymen
   })
   logInBatch(
     batch, db, clinicId, by,
-    { action: 'payment.cancel', refId: payment.id, amount: payment.amount, reason: reason.trim(), summary: moneySummary(`${payment.billNo} payment`, payment.amount, payment.patientName) },
+    { action: 'payment.cancel', refId: payment.id, amount: payment.amount, reason: reason.trim(), summary: moneySummary(`${payment.billNo} payment`, payment.patientName) },
     cancelAuditId('payment', payment.id),
   )
   return batch.commit()
@@ -162,7 +162,7 @@ export function cancelBill(db: Firestore, clinicId: string, by: Actor, bill: Pic
   })
   logInBatch(
     batch, db, clinicId, by,
-    { action: 'bill.cancel', refId: bill.id, amount: bill.total, reason: reason.trim(), summary: moneySummary(`${bill.billNo}`, bill.total, bill.patientName) },
+    { action: 'bill.cancel', refId: bill.id, amount: bill.total, reason: reason.trim(), summary: moneySummary(bill.billNo, bill.patientName) },
     cancelAuditId('bill', bill.id),
   )
   return batch.commit()

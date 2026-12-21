@@ -17,7 +17,7 @@ import {
   type QueryConstraint,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { cancelAuditId, moneySummary } from '../domain/audit'
+import { cancelAuditId, moneySummary, shortDate } from '../domain/audit'
 import { CATEGORY_LABEL, type Expense, type ExpenseInput } from '../domain/expenses'
 import { logInBatch, type Actor } from './audit'
 
@@ -51,7 +51,7 @@ export function cancelExpense(db: Firestore, clinicId: string, by: Actor, expens
     batch, db, clinicId, by,
     {
       action: 'expense.cancel', refId: expense.id, amount: expense.amount, reason: reason.trim(),
-      summary: moneySummary(`${CATEGORY_LABEL[expense.category]} on ${expense.date}`, expense.amount, expense.paidTo || expense.createdByName),
+      summary: moneySummary(`${CATEGORY_LABEL[expense.category]} of ${shortDate(expense.date)}`, expense.paidTo),
     },
     cancelAuditId('expense', expense.id),
   )

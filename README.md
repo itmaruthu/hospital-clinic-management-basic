@@ -142,9 +142,62 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|---|
 | <img src="docs/screenshots/report-day.png" width="220"> | <img src="docs/screenshots/report-month.png" width="220"> |
 
+## Activity log (owner only)
+
+- **More → Activity log** lists every **cancelled payment, bill and expense** (with the amount and reason), **patient detail changes** (what changed, e.g. phone or name), **cancelled or restored tokens**, and **staff and settings changes** — who did it and when. Filter by Money, Patients & tokens, or Staff & settings.
+- Entries are written in the same save as the change itself and **can never be edited or deleted**, not even by the owner. For money cancellations the security rules refuse the cancellation unless its log entry is saved with it.
+
+## Backup
+
+- Your data is stored in Google Cloud (Firestore) and, once you switch on the backups below, copied every day.
+- **More → Backup** (owner) downloads **everything** — patients, OP tokens, bills, payments, expenses, fee list, staff and the activity log — as one JSON file, plus a **patient list** that opens in Excel. Works even when the plan has lapsed, so a clinic is never locked out of its own records.
+
+**Server-side backups (you, the seller — set up once per Firebase project):**
+
+```bash
+# Daily backups, kept for 14 weeks (Firestore scheduled backups)
+gcloud firestore backups schedules create --database='(default)' --recurrence=daily --retention=14w
+
+# Point-in-time recovery: undo mistakes from the last 7 days to the minute
+gcloud firestore databases update --database='(default)' --enable-pitr
+```
+
+To restore a backup into a new database: `gcloud firestore databases restore --source-backup=BACKUP_NAME --destination-database=restored`.
+
+## Plans and the admin panel (for you, the seller)
+
+- Every new clinic gets a **30-day free trial**. In the **last 7 days** of a trial or paid period, everyone sees a reminder strip. A paid clinic gets **7 days of grace** after its end date; then the app **locks** with a "Renew" screen. A suspended clinic locks at once. Locking never deletes data, and the owner can still download a backup.
+- Set `VITE_SUPPORT_PHONE` (your WhatsApp number) so the lock screen and reminder strip show a **Renew on WhatsApp** button with the clinic's name and ID filled in.
+- **`/admin`** lists every clinic: name, doctor, specialty, owner phone, join date, patient and bill counts, and plan status, with totals of clinics on trial, paying and locked. Open a clinic to **mark paid until** a date (with a note such as the UPI reference), **extend the trial by 14 days**, **suspend** or **turn back on**. Changes reach the clinic's phones within seconds.
+- The admin can see each clinic's profile, staff list and counts, but the security rules **do not let the admin read patients, bills, payments, expenses or the activity log**, and the admin can change only the plan.
+- Make yourself admin (sign in to the app once with your phone first):
+
+```bash
+gcloud auth login
+```
+
+```bash
+npm run set-admin -- --project YOUR_PROJECT_ID 9812345678
+```
+
+Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. For the local emulator use `--emulator` instead of `--project`.
+
+| Activity log | Admin panel | Plan locked |
+|---|---|---|
+| <img src="docs/screenshots/activity.png" width="200"> | <img src="docs/screenshots/admin.png" width="320"> | <img src="docs/screenshots/plan-locked.png" width="200"> |
+
+## Working offline
+
+- The installed app opens with no internet (the app itself is cached by a service worker) and everything can be entered as usual: patients, tokens, bills, payments, sales, expenses. Entries are kept on the device even if the app is closed or the phone restarts.
+- The header shows **Offline – saving on this device**, then **Syncing…** while entries are being sent after reconnecting, then **Online**.
+- `tests/e2e/offline.e2e.cjs` checks this on the real production build: open offline, register a patient and give a token, close and reopen while offline, reconnect, and confirm both reached the server.
+- Signing in for the first time needs internet (the OTP SMS). Reports, dues and backup download show what is on the device; the backup button asks for internet so the file is complete.
+
 ## Security
 
 - Each clinic's data is isolated by Firestore security rules (`firestore.rules`), covered by tests in `tests/rules/`.
+- Staff and owner roles, cancellation windows, the activity log and the admin's limits are all enforced by the rules, not only by the screens.
+- Plan locking is checked in the app; data stays readable by the clinic so they can always take a backup.
 
 ## Scripts
 
@@ -163,6 +216,9 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 | `node tests/e2e/pharmacy.e2e.cjs` | End-to-end run of pharmacy sales (patient, walk-in, credit, offline) and the dues list |
 | `node tests/e2e/expenses.e2e.cjs` | End-to-end run of the expense book with an owner and a staff phone |
 | `node tests/e2e/reports.e2e.cjs` | End-to-end run of the day close, WhatsApp text, Excel downloads and print layout |
+| `node tests/e2e/admin.e2e.cjs` | End-to-end run of the activity log, backup download, admin panel and plan lock |
+| `E2E_BASE_URL=http://localhost:4173 node tests/e2e/offline.e2e.cjs` | Offline use of the installed app (run `npx vite build --mode emulator && npx vite preview --port 4173` first) |
+| `npm run set-admin -- --project ID PHONE` | Make a login the platform admin (`--emulator` for local, `--remove` to undo) |
 | `npm run lint` | Lint |
 | `node scripts/generate-icons.cjs` | Re-render PWA icons from `public/favicon.svg` (needs Playwright) |
 
@@ -172,8 +228,8 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 src/
   config/      product constants (name, currency, locale)
   domain/      types, specialty templates, validation
-  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, expenseRepo, counters)
-  features/    auth (login, onboarding, gate), settings (clinic, services, staff), patients, queue, billing, pharmacy, dues, expenses, reports
+  data/        Firestore reads/writes (clinicRepo, patientRepo, visitRepo, billingRepo, expenseRepo, audit, backupRepo, adminRepo, counters)
+  features/    auth (login, onboarding, gate), settings (clinic, services, staff, backup), patients, queue, billing, pharmacy, dues, expenses, reports, activity, plan, admin
   lib/         firebase setup, formatting (₹, phone), OP session helpers, hooks
   components/  app shell (bottom tabs on phone, sidebar on desktop)
   ui/          buttons, fields, cards, notices
@@ -181,5 +237,6 @@ src/
 firestore.rules  multi-clinic security rules
 tests/rules/     security-rules tests (emulator)
 tests/e2e/       end-to-end browser scripts
+scripts/         icon generator, set-admin
 docs/            analysis, decisions, screenshots
 ```
