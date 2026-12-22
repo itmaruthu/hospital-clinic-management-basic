@@ -86,7 +86,7 @@ export function HelpPage() {
     try {
       const r = await runWrite(sendFeedback(db, clinic, { ...actor, role: member.role }, text), online)
       setText('')
-      setMessage({ tone: 'success', text: r === 'synced' ? 'Thank you! We read every message.' : 'Thank you! It will be sent when you are online.' })
+      setMessage({ tone: 'success', text: r === 'synced' ? 'Sent. Thank you.' : 'Saved. It will be sent when you are online.' })
     } catch (err) {
       setMessage({ tone: 'error', text: friendlyError(err) })
     } finally {
@@ -99,16 +99,16 @@ export function HelpPage() {
       <PageHeader title="Help & feedback" subtitle="How to do common things, and a way to tell us what to improve" />
 
       <Card title="Quick guide" className="mb-4">
-        <div className="-mx-2 divide-y divide-slate-100">
+        <div className="-mx-2 divide-y divide-stone-100">
           {GUIDE.filter((g) => isOwner || !g.owner).map((g) => (
             <details key={g.q} className="group px-2 py-1">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium">
                 {g.q}
-                <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-90">
+                <span aria-hidden className="text-stone-400 transition-transform group-open:rotate-90">
                   ›
                 </span>
               </summary>
-              <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-stone-700">
                 {g.a.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -120,7 +120,7 @@ export function HelpPage() {
 
       <Card title="Tell us what to improve" className="mb-4">
         <form onSubmit={(e) => void submit(e)} noValidate>
-          <label htmlFor="feedback" className="mb-1 block text-sm font-medium text-slate-700">
+          <label htmlFor="feedback" className="mb-1 block text-sm font-medium text-stone-700">
             What is slow, confusing, wrong or missing?
           </label>
           <textarea
@@ -133,7 +133,7 @@ export function HelpPage() {
               if (message?.tone === 'error') setMessage(null)
             }}
             placeholder="e.g. I want to print a receipt for the patient"
-            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+            className="block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
           />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button type="submit" busy={busy}>
@@ -158,7 +158,7 @@ export function HelpPage() {
         </form>
       </Card>
 
-      <p className="text-xs text-slate-500" data-version>
+      <p className="text-xs text-stone-600" data-version>
         {APP_NAME} {APP_VERSION} · Clinic ID {clinic.id}
       </p>
     </div>

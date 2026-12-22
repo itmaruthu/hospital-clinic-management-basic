@@ -10,7 +10,7 @@ const { resetEmulators, signUpClinic, trackErrors, openNav, registerPatient, che
 const SHOTS = path.join(__dirname, '../../docs/screenshots/')
 
 async function tile(page, label) {
-  return (await page.locator(`main [data-stat="${label}"] p:nth-child(2)`).innerText()).trim()
+  return (await page.locator(`main [data-stat="${label}"] dd:nth-child(2)`).innerText()).trim()
 }
 
 let page

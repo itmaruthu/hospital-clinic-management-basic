@@ -24,35 +24,33 @@ export function TokenSearch({ sessionVisits, busyPatientId, onGive }: Props) {
 
   return (
     <div>
-      <div className="flex gap-2">
-        <label htmlFor="token-search" className="sr-only">
+      {/* A visible label (not just a placeholder) so the field still says what it is once typing starts. */}
+      <div className="mb-1 flex items-end justify-between gap-3">
+        <label htmlFor="token-search" className="text-sm font-medium text-stone-700">
           Find patient to give a token
         </label>
-        <input
-          id="token-search"
-          type="search"
-          autoComplete="off"
-          enterKeyHint="search"
-          placeholder="Name, mobile or P-no."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="block min-h-12 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-        />
-        <Link
-          to={newHref}
-          className="inline-flex min-h-12 shrink-0 items-center rounded-xl bg-white px-4 text-sm font-semibold text-brand-700 ring-1 ring-slate-300 hover:bg-slate-50"
-        >
+        <Link to={newHref} className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-brand-700 hover:underline">
           New patient
         </Link>
       </div>
+      <input
+        id="token-search"
+        type="search"
+        autoComplete="off"
+        enterKeyHint="search"
+        placeholder="Name, mobile number or P-no."
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="block min-h-12 w-full rounded-lg border border-stone-300 bg-white px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+      />
 
       {searching && (
-        <p className="mt-2 text-sm text-slate-500" role="status">
+        <p className="mt-2 text-sm text-stone-600" role="status">
           Searching…
         </p>
       )}
       {list && list.length === 0 && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-stone-600">
           No patient found.{' '}
           {!online && 'You are offline, so only patients already opened on this device can be found. '}
           <Link to={newHref} className="font-medium text-brand-700 underline">
@@ -61,7 +59,7 @@ export function TokenSearch({ sessionVisits, busyPatientId, onGive }: Props) {
         </p>
       )}
       {list && list.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-100 rounded-xl bg-white ring-1 ring-slate-200">
+        <ul className="mt-2 divide-y divide-stone-100 rounded-lg bg-white border border-stone-200">
           {list.map((p) => {
             const open = openVisitFor(sessionVisits, p.id)
             const summary = patientSummary(p)
@@ -73,18 +71,18 @@ export function TokenSearch({ sessionVisits, busyPatientId, onGive }: Props) {
                     {summary && (
                       <>
                         {' '}
-                        <span className="ml-1 text-sm font-normal text-slate-500">{summary}</span>
+                        <span className="ml-1 text-sm font-normal text-stone-600">{summary}</span>
                       </>
                     )}
                   </p>
-                  <p className="truncate text-sm text-slate-500">
+                  <p className="truncate text-sm text-stone-600">
                     {p.code}
                     {p.phone && ` · ${formatLocalPhone(p.phone)}`}
                     {p.address && ` · ${p.address}`}
                   </p>
                 </div>
                 {open ? (
-                  <span className="shrink-0 text-sm font-medium text-slate-600">Has token {open.token}</span>
+                  <span className="shrink-0 text-sm font-medium text-stone-600">Has token {open.token}</span>
                 ) : (
                   <Button
                     busy={busyPatientId === p.id}

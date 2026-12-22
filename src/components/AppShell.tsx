@@ -5,6 +5,7 @@ import { PlanBanner } from '../features/plan/PlanGate'
 import { usePendingWrites } from '../lib/syncStatus'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
 import { NAV_ITEMS } from './navItems'
+import { usePageTitle } from './usePageTitle'
 
 /**
  * Responsive layout:
@@ -16,10 +17,11 @@ export function AppShell() {
   const unsynced = usePendingWrites()
   const syncing = online && unsynced
   const { clinic } = useClinic()
+  usePageTitle()
 
   return (
     <div className="flex h-full print:block print:h-auto">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-stone-200 bg-white md:flex print:hidden">
         <div className="flex h-16 items-center gap-2 px-5">
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
           <span className="text-lg font-semibold text-brand-800">{APP_NAME}</span>
@@ -32,7 +34,7 @@ export function AppShell() {
               end={to === '/'}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
-                  isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100'
+                  isActive ? 'bg-brand-50 text-brand-700' : 'text-stone-600 hover:bg-stone-100'
                 }`
               }
             >
@@ -44,16 +46,17 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex print:hidden h-14 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:h-16 md:px-6">
-          <span className="truncate text-base font-semibold text-brand-800 md:text-lg md:text-slate-800">{clinic.name}</span>
+        <header className="sticky top-0 z-10 flex print:hidden h-14 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 md:h-16 md:px-6">
+          <span className="truncate text-base font-semibold text-brand-800 md:text-lg md:text-stone-800">{clinic.name}</span>
           <span
             role="status"
             data-sync={!online ? 'offline' : syncing ? 'syncing' : 'online'}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-              online && !syncing ? 'bg-emerald-50 text-emerald-700' : online ? 'bg-sky-50 text-sky-800' : 'bg-amber-50 text-amber-800'
+              !online ? 'bg-amber-100 text-amber-900' : syncing ? 'bg-sky-50 text-sky-900' : 'text-stone-600'
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${online && !syncing ? 'bg-emerald-500' : online ? 'animate-pulse bg-sky-500' : 'bg-amber-500'}`} />
+            {/* Quiet while all is well; coloured only when the clinic needs to notice. */}
+            <span className={`h-2 w-2 rounded-full ${!online ? 'bg-amber-600' : syncing ? 'animate-pulse bg-sky-600' : 'bg-emerald-600'}`} aria-hidden />
             {!online ? 'Offline – saving on this device' : syncing ? 'Syncing…' : 'Online'}
           </span>
         </header>
@@ -65,7 +68,7 @@ export function AppShell() {
 
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
         >
           {NAV_ITEMS.map(({ to, label, Icon }) => (
             <NavLink
@@ -73,8 +76,8 @@ export function AppShell() {
               to={to}
               end={to === '/'}
               className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-                  isActive ? 'text-brand-700' : 'text-slate-500'
+                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+                  isActive ? 'text-brand-700' : 'text-stone-600'
                 }`
               }
             >

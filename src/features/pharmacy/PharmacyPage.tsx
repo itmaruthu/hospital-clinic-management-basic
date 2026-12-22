@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../components/PageHeader'
-import { collectionByMode, due, formatPaise, MODE_LABEL, PAYMENT_MODES } from '../../domain/billing'
+import { collectionByMode, due, formatPaise, modeBreakdown } from '../../domain/billing'
 import { sessionKeyFor, SESSION_LABEL } from '../../lib/session'
 import { useNow } from '../../lib/useNow'
 import { Card } from '../../ui/Card'
+import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
 import { BillStateBadge } from '../billing/BillStateBadge'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
@@ -31,19 +32,6 @@ export function PharmacyPage() {
   const collected = collectionByMode(payments ?? [], 'pharmacy')
   const credit = active.reduce((sum, b) => sum + due(b), 0)
 
-  const tiles: [string, string, string?][] = [
-    ['Sales', String(active.length)],
-    ['Sales value', formatPaise(active.reduce((s, b) => s + b.total, 0))],
-    [
-      'Collected',
-      formatPaise(collected.total),
-      PAYMENT_MODES.filter((m) => collected[m] > 0)
-        .map((m) => `${MODE_LABEL[m]} ${formatPaise(collected[m])}`)
-        .join(' · '),
-    ],
-    ['On credit', formatPaise(credit)],
-  ]
-
   return (
     <div className="max-w-3xl">
       <PageHeader
@@ -57,7 +45,7 @@ export function PharmacyPage() {
       />
 
       {saved && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200" role="status">
+        <div className="mb-4 flex items-center gap-3 rounded-lg bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200" role="status">
           <div className="min-w-0 flex-1">
             <p className="font-semibold">
               Sale {saved.billNo} saved · {saved.patientName}
@@ -77,30 +65,29 @@ export function PharmacyPage() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {tiles.map(([label, value, hint]) => (
-          <div key={label} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat={label}>
-            <p className="text-xs text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-            {hint && <p className="mt-0.5 truncate text-xs text-slate-500">{hint}</p>}
-          </div>
-        ))}
-      </div>
+      <Stats count={4} className="mb-4">
+        <Stat label="Sales" value={active.length} />
+        <Stat label="Sales value" value={formatPaise(active.reduce((sum, b) => sum + b.total, 0))} />
+        <Stat label="Collected" value={formatPaise(collected.total)}>
+          {modeBreakdown(collected)}
+        </Stat>
+        <Stat label="On credit" value={formatPaise(credit)} tone={credit > 0 ? 'warn' : undefined} />
+      </Stats>
 
       <Card title="Today's sales">
         {bills === undefined ? (
-          <p className="py-2 text-sm text-slate-500">Loading…</p>
+          <p className="py-2 text-sm text-stone-600">Loading…</p>
         ) : sales.length === 0 ? (
-          <p className="py-2 text-sm text-slate-500">No sales yet today. Tap New sale to record one.</p>
+          <p className="py-2 text-sm text-stone-600">No sales yet today. Tap New sale to record one.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {sales.map((b) => (
               <li key={b.id}>
-                <Link to={`/bills/${b.id}`} className="flex min-h-12 items-center gap-3 py-2 text-sm hover:bg-slate-50">
+                <Link to={`/bills/${b.id}`} className="flex min-h-12 items-center gap-3 py-2 text-sm hover:bg-stone-50">
                   <span className="w-16 shrink-0 font-medium">{b.billNo}</span>
                   <span className="min-w-0 flex-1 truncate">
                     {b.patientName}
-                    <span className="hidden text-slate-500 sm:inline"> · {SESSION_LABEL[b.session]}</span>
+                    <span className="hidden text-stone-600 sm:inline"> · {SESSION_LABEL[b.session]}</span>
                   </span>
                   <span className="tabular-nums">{formatPaise(b.total)}</span>
                   <BillStateBadge bill={b} />
@@ -111,7 +98,7 @@ export function PharmacyPage() {
         )}
       </Card>
 
-      <p className="mt-4 text-sm text-slate-500">
+      <p className="mt-4 text-sm text-stone-600">
         Patients who owe money (OP and pharmacy) are listed under{' '}
         <Link to="/dues" className="font-medium text-brand-700 underline">
           Dues

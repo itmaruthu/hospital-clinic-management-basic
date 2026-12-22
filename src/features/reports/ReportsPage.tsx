@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { PageHeader } from '../../components/PageHeader'
-import { formatPaise, MODE_LABEL, PAYMENT_MODES } from '../../domain/billing'
+import { formatPaise, MODE_LABEL, modeBreakdown, PAYMENT_MODES } from '../../domain/billing'
 import {
   dayRowsCsv,
   datesBetween,
@@ -12,7 +12,6 @@ import {
   presetRange,
   shareText,
   toCsv,
-  type ByMode,
   type Preset,
 } from '../../domain/reports'
 import { downloadText } from '../../lib/download'
@@ -23,32 +22,16 @@ import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { TextField } from '../../ui/Field'
 import { Notice } from '../../ui/Notice'
+import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
 import { useReport } from './useReport'
 
 const PRESETS: Preset[] = ['today', 'yesterday', 'week', 'month', 'lastMonth']
 
-function Modes({ m }: { m: ByMode }) {
-  const used = PAYMENT_MODES.filter((k) => m[k] > 0)
-  if (used.length === 0) return null
-  return <p className="mt-0.5 text-xs text-slate-500">{used.map((k) => `${MODE_LABEL[k]} ${formatPaise(m[k])}`).join(' · ')}</p>
-}
-
-function Tile({ label, value, tone, children }: { label: string; value: string; tone?: 'good' | 'bad'; children?: ReactNode }) {
-  const color = tone === 'good' ? 'text-emerald-800' : tone === 'bad' ? 'text-red-700' : ''
-  return (
-    <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 print:shadow-none" data-stat={label}>
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{value}</p>
-      {children}
-    </div>
-  )
-}
-
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className={`flex justify-between gap-3 py-1.5 ${strong ? 'font-semibold' : ''}`}>
-      <dt className={strong ? '' : 'text-slate-600'}>{label}</dt>
+      <dt className={strong ? '' : 'text-stone-600'}>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>
   )
@@ -113,7 +96,7 @@ export function ReportsPage() {
               aria-checked={preset === p}
               onClick={() => setPreset(p)}
               className={`min-h-11 rounded-full px-4 text-sm font-medium ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-                preset === p ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                preset === p ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'
               }`}
             >
               {p === 'custom' ? 'Choose dates' : PRESET_LABEL[p]}
@@ -136,30 +119,30 @@ export function ReportsPage() {
             <h2 className="text-lg font-semibold">
               {title}: {periodLabel(from, to)}
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-stone-600">
               {clinic.name}
               {!online && ' · Offline: showing what this device has; numbers may be incomplete until it reconnects.'}
             </p>
           </div>
 
           {!data ? (
-            <p className="py-6 text-center text-sm text-slate-500" role="status">
+            <p className="py-6 text-center text-sm text-stone-600" role="status">
               Working out the report…
             </p>
           ) : (
             <>
-              <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Tile label="Total collected" value={formatPaise(data.report.totals.collected.total)}>
-                  <Modes m={data.report.totals.collected} />
-                </Tile>
-                <Tile label="Expenses" value={formatPaise(data.report.totals.expenses.total)}>
-                  <Modes m={data.report.totals.expenses} />
-                </Tile>
-                <Tile label="Net" value={formatPaise(data.report.totals.net)} tone={data.report.totals.net < 0 ? 'bad' : 'good'} />
-                <Tile label="Cash in hand" value={formatPaise(data.report.totals.cashInHand)}>
-                  <p className="mt-0.5 text-xs text-slate-500">Cash in − cash spent</p>
-                </Tile>
-              </div>
+              <Stats count={4} className="mb-4">
+                <Stat label="Total collected" value={formatPaise(data.report.totals.collected.total)}>
+                  {modeBreakdown(data.report.totals.collected)}
+                </Stat>
+                <Stat label="Expenses" value={formatPaise(data.report.totals.expenses.total)}>
+                  {modeBreakdown(data.report.totals.expenses)}
+                </Stat>
+                <Stat label="Net" value={formatPaise(data.report.totals.net)} tone={data.report.totals.net < 0 ? 'bad' : 'good'} />
+                <Stat label="Cash in hand" value={formatPaise(data.report.totals.cashInHand)}>
+                  Cash in − cash spent
+                </Stat>
+              </Stats>
 
               <div className="mb-4 grid gap-4 md:grid-cols-2">
                 <Card title="OP (consultation)">
@@ -201,7 +184,7 @@ export function ReportsPage() {
                   <div className="-mx-4 overflow-x-auto px-4 md:-mx-5 md:px-5">
                     <table className="w-full min-w-[34rem] text-sm tabular-nums">
                       <thead>
-                        <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+                        <tr className="border-b border-stone-200 text-left text-xs text-stone-600">
                           <th className="py-2 pr-2 font-medium">Date</th>
                           <th className="py-2 pr-2 text-right font-medium">Patients</th>
                           <th className="py-2 pr-2 text-right font-medium">OP</th>
@@ -210,9 +193,9 @@ export function ReportsPage() {
                           <th className="py-2 text-right font-medium">Net</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-stone-100">
                         {data.report.days.map((d) => (
-                          <tr key={d.date} className={d.patients === 0 && d.collected.total === 0 && d.expenses.total === 0 ? 'text-slate-400' : ''}>
+                          <tr key={d.date} className={d.patients === 0 && d.collected.total === 0 && d.expenses.total === 0 ? 'text-stone-600' : ''}>
                             <td className="py-2 pr-2 whitespace-nowrap">{shortDate(d.date)}</td>
                             <td className="py-2 pr-2 text-right">{d.patients}</td>
                             <td className="py-2 pr-2 text-right">{formatPaise(d.op.total)}</td>
@@ -223,7 +206,7 @@ export function ReportsPage() {
                         ))}
                       </tbody>
                       <tfoot>
-                        <tr className="border-t border-slate-300 font-semibold">
+                        <tr className="border-t border-stone-300 font-semibold">
                           <td className="py-2 pr-2">Total</td>
                           <td className="py-2 pr-2 text-right">{data.report.totals.patients}</td>
                           <td className="py-2 pr-2 text-right">{formatPaise(data.report.totals.op.total)}</td>
@@ -260,7 +243,7 @@ export function ReportsPage() {
                     Print / save as PDF
                   </Button>
                 </div>
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-stone-600">
                   Files open in Excel or Google Sheets. “All entries” lists every payment and expense, including cancelled ones with their reason.
                 </p>
               </Card>

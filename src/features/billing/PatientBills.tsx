@@ -21,16 +21,16 @@ export function PatientBills({ patientId }: { patientId: string }) {
         </div>
       </div>
       {bills === undefined ? (
-        <p className="py-2 text-sm text-slate-500">Loading…</p>
+        <p className="py-2 text-sm text-stone-600">Loading…</p>
       ) : bills.length === 0 ? (
-        <p className="py-2 text-sm text-slate-500">No bills yet. Bill a visit from the Today screen.</p>
+        <p className="py-2 text-sm text-stone-600">No bills yet. Bill a visit from the Today screen.</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-stone-100">
           {bills.map((b) => (
             <li key={b.id}>
-              <Link to={`/bills/${b.id}`} className="flex min-h-12 items-center gap-3 py-2 text-sm hover:bg-slate-50">
+              <Link to={`/bills/${b.id}`} className="flex min-h-12 items-center gap-3 py-2 text-sm hover:bg-stone-50">
                 <span className="font-medium">{b.billNo}</span>
-                <span className="text-slate-500">{b.date}</span>
+                <span className="text-stone-600">{b.date}</span>
                 <span className="ml-auto tabular-nums">{formatPaise(b.total)}</span>
                 <BillStateBadge bill={b} />
               </Link>

@@ -73,7 +73,7 @@ export function NewBillPage() {
       </Link>
       <div className="mb-4">
         <h1 className="text-xl font-semibold md:text-2xl">New bill</h1>
-        <p className="mt-0.5 text-sm text-slate-500">
+        <p className="mt-0.5 text-sm text-stone-600">
           Token {visit.token} · {SESSION_LABEL[visit.session]} · {visit.patientName} ({visit.patientCode})
         </p>
       </div>

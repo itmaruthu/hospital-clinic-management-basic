@@ -19,7 +19,7 @@ export function CustomerPicker({ todayVisits, onPick }: { todayVisits: Visit[]; 
     <Card title="Who is buying?">
       {recent.length > 0 && (
         <div className="mb-4">
-          <p className="mb-2 text-sm text-slate-500">Today's OP patients</p>
+          <p className="mb-2 text-sm text-stone-600">Today's OP patients</p>
           <div className="flex flex-wrap gap-2">
             {recent.map((c) => (
               <button
@@ -35,7 +35,7 @@ export function CustomerPicker({ todayVisits, onPick }: { todayVisits: Visit[]; 
         </div>
       )}
 
-      <label htmlFor="customer-search" className="mb-1 block text-sm font-medium text-slate-700">
+      <label htmlFor="customer-search" className="mb-1 block text-sm font-medium text-stone-700">
         Find patient
       </label>
       <input
@@ -46,27 +46,27 @@ export function CustomerPicker({ todayVisits, onPick }: { todayVisits: Visit[]; 
         placeholder="Name, mobile or P-no."
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+        className="block min-h-12 w-full rounded-lg border border-stone-300 bg-white px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
       />
       {searching && (
-        <p className="mt-2 text-sm text-slate-500" role="status">
+        <p className="mt-2 text-sm text-stone-600" role="status">
           Searching…
         </p>
       )}
       {list && list.length === 0 && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-stone-600">
           No patient found.{!online && ' You are offline, so only patients already opened on this device can be found.'}
         </p>
       )}
       {list && list.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+        <ul className="mt-2 divide-y divide-stone-100 rounded-lg border border-stone-200">
           {list.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
-                  {p.name} <span className="ml-1 text-sm font-normal text-slate-500">{patientSummary(p)}</span>
+                  {p.name} <span className="ml-1 text-sm font-normal text-stone-600">{patientSummary(p)}</span>
                 </p>
-                <p className="truncate text-sm text-slate-500">
+                <p className="truncate text-sm text-stone-600">
                   {p.code}
                   {p.phone && ` · ${formatLocalPhone(p.phone)}`}
                 </p>
@@ -79,7 +79,7 @@ export function CustomerPicker({ todayVisits, onPick }: { todayVisits: Visit[]; 
         </ul>
       )}
 
-      <div className="mt-4 border-t border-slate-100 pt-4">
+      <div className="mt-4 border-t border-stone-100 pt-4">
         <Button variant="secondary" full onClick={() => onPick(WALK_IN_CUSTOMER)}>
           Walk-in customer (pays in full)
         </Button>

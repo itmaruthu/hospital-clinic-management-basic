@@ -1,11 +1,19 @@
 @import 'tailwindcss';
 
+/*
+ * Brand: a deep "register ink" green on warm paper-grey neutrals (Tailwind stone).
+ * The app replaces the clinic's paper register, so it should feel calm and
+ * printed rather than glossy: flat surfaces, hairline borders, no shadows.
+ * brand-700 on white is 7:1, brand-600 is 5:1, so both pass WCAG AA for text.
+ */
 @theme {
-  --color-brand-50: #f0fdfa;
-  --color-brand-100: #ccfbf1;
-  --color-brand-600: #0d9488;
-  --color-brand-700: #0f766e;
-  --color-brand-800: #115e59;
+  --color-brand-50: #eef6f2;
+  --color-brand-100: #d4e9df;
+  --color-brand-200: #a8d2c0;
+  --color-brand-600: #1d735c;
+  --color-brand-700: #155c49;
+  --color-brand-800: #0f4638;
+  --color-brand-900: #0a3329;
 }
 
 html,
@@ -15,6 +23,16 @@ body,
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-stone-100 text-stone-900 antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

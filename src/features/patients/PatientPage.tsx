@@ -58,22 +58,22 @@ export function PatientPage() {
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold break-words md:text-2xl">{patient.name}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{patient.code}</p>
+          <p className="mt-0.5 text-sm text-stone-600">{patient.code}</p>
         </div>
         <Link
           to={`/patients/${patient.id}/edit`}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-white px-4 text-sm font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-white px-4 text-sm font-semibold text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50"
         >
           Edit
         </Link>
       </div>
 
       <Card className="mb-4">
-        <dl className="divide-y divide-slate-100">
+        <dl className="divide-y divide-stone-100">
           {rows.map(([label, value]) => (
             <div key={label} className="grid grid-cols-[7rem_1fr] gap-3 py-2.5 text-sm">
-              <dt className="text-slate-500">{label}</dt>
-              <dd className={value === 'Not given' ? 'text-slate-400' : ''}>{value}</dd>
+              <dt className="text-stone-600">{label}</dt>
+              <dd className={value === 'Not given' ? 'text-stone-600' : ''}>{value}</dd>
             </div>
           ))}
         </dl>

@@ -75,7 +75,7 @@ export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }
       />
 
       <fieldset>
-        <legend className="mb-1 block text-sm font-medium text-slate-700">Age (optional)</legend>
+        <legend className="mb-1 block text-sm font-medium text-stone-700">Age (optional)</legend>
         <div className="grid grid-cols-2 gap-3">
           <TextField
             label="Years"
@@ -100,7 +100,7 @@ export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }
       </fieldset>
 
       <fieldset>
-        <legend className="mb-1 block text-sm font-medium text-slate-700">Gender (optional)</legend>
+        <legend className="mb-1 block text-sm font-medium text-stone-700">Gender (optional)</legend>
         <div className="grid grid-cols-3 gap-2" role="radiogroup">
           {GENDERS.map((g) => {
             const selected = form.gender === g
@@ -112,7 +112,7 @@ export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }
                 aria-checked={selected}
                 onClick={() => set('gender', selected ? null : g)}
                 className={`min-h-11 rounded-lg text-sm font-medium ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-                  selected ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                  selected ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'
                 }`}
               >
                 {GENDER_LABEL[g]}

@@ -1,0 +1,10 @@
+# Only the public home page is for search engines; everything else is the signed-in app.
+# The page is built by JavaScript, so its scripts, styles and images must stay crawlable.
+User-agent: *
+Allow: /$
+Allow: /assets/
+Allow: /landing/
+Allow: /icons/
+Allow: /favicon.svg
+Allow: /manifest.webmanifest
+Disallow: /

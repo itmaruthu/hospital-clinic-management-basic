@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 const inputClass =
-  'block w-full min-h-11 rounded-lg border bg-white px-3 text-base outline-none transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-100'
+  'block w-full min-h-11 rounded-lg border bg-white px-3 text-base outline-none transition-colors focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-stone-100'
 
 interface FieldShellProps {
   id: string
@@ -14,14 +14,14 @@ interface FieldShellProps {
 function FieldShell({ id, label, hint, error, children }: FieldShellProps) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-stone-700">
         {label}
       </label>
       {children}
       {error ? (
         <p id={`${id}-msg`} className="mt-1 text-sm text-red-700">{error}</p>
       ) : hint ? (
-        <p id={`${id}-msg`} className="mt-1 text-xs text-slate-500">{hint}</p>
+        <p id={`${id}-msg`} className="mt-1 text-xs text-stone-600">{hint}</p>
       ) : null}
     </div>
   )
@@ -36,12 +36,12 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export function TextField({ label, hint, error, prefix, className = '', ...rest }: TextFieldProps) {
   const id = useId()
-  const border = error ? 'border-red-400' : 'border-slate-300'
+  const border = error ? 'border-red-400' : 'border-stone-300'
   return (
     <FieldShell id={id} label={label} hint={hint} error={error}>
       <div className="flex">
         {prefix && (
-          <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-slate-600">
+          <span className="inline-flex items-center rounded-l-lg border border-r-0 border-stone-300 bg-stone-50 px-3 text-stone-600">
             {prefix}
           </span>
         )}
@@ -71,7 +71,7 @@ export function SelectField({ label, hint, error, options, className = '', ...re
       <select
         id={id}
         aria-describedby={error || hint ? `${id}-msg` : undefined}
-        className={`${inputClass} ${error ? 'border-red-400' : 'border-slate-300'} ${className}`}
+        className={`${inputClass} ${error ? 'border-red-400' : 'border-stone-300'} ${className}`}
         {...rest}
       >
         {options.map((o) => (

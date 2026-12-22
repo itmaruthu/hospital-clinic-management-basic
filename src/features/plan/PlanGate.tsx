@@ -6,9 +6,9 @@ import { BackupPage } from '../settings/BackupPage'
 import { usePlanAccess } from './usePlanAccess'
 
 const LOCKED_TEXT = {
-  trialEnded: { title: 'Your free trial has ended', body: 'Thank you for trying the app. Choose a plan to keep using it — all your records are safe and will be here when you continue.' },
-  unpaid: { title: 'Payment due', body: 'Your plan has ended. Renew to continue — all your records are safe and will be here when you continue.' },
-  suspended: { title: 'Account paused', body: 'This clinic’s account has been paused. Contact us to turn it back on. Your records are safe.' },
+  trialEnded: { title: 'Your free trial has ended', body: 'Choose a plan to keep using the app. Your records are kept and will be here when you continue.' },
+  unpaid: { title: 'Payment due', body: 'Your plan has ended. Renew to continue. Your records are kept and will be here when you continue.' },
+  suspended: { title: 'Account paused', body: 'This clinic’s account has been paused. Contact us to turn it back on. Your records are kept.' },
 }
 
 /** Locks the app (not the data) when the trial ends or a plan lapses. */
@@ -19,12 +19,12 @@ export function PlanGate({ children }: { children: ReactNode }) {
 
   const text = LOCKED_TEXT[access.reason]
   return (
-    <div className="min-h-full bg-slate-50 px-4 py-8">
+    <div className="min-h-full bg-stone-50 px-4 py-8">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-6 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200" role="alert">
-          <p className="text-sm text-slate-500">{clinic.name}</p>
+        <div className="mb-6 rounded-lg bg-white p-5 border border-stone-200" role="alert">
+          <p className="text-sm text-stone-600">{clinic.name}</p>
           <h1 className="mt-1 text-xl font-semibold">{text.title}</h1>
-          <p className="mt-2 text-sm text-slate-600">{isOwner ? text.body : 'Please ask the clinic owner to renew the plan.'}</p>
+          <p className="mt-2 text-sm text-stone-600">{isOwner ? text.body : 'Please ask the clinic owner to renew the plan.'}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {isOwner && SUPPORT_PHONE && (
               <a
@@ -40,7 +40,7 @@ export function PlanGate({ children }: { children: ReactNode }) {
               Sign out
             </Button>
           </div>
-          {isOwner && <p className="mt-3 text-xs text-slate-500">Clinic ID: {clinic.id}</p>}
+          {isOwner && <p className="mt-3 text-xs text-stone-600">Clinic ID: {clinic.id}</p>}
         </div>
         {isOwner && <BackupPage />}
       </div>

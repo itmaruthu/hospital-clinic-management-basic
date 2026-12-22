@@ -77,10 +77,10 @@ export function NewSalePage() {
         <CustomerPicker todayVisits={visits ?? []} onPick={setPicked} />
       ) : (
         <>
-          <div className="mb-4 flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+          <div className="mb-4 flex items-center gap-3 rounded-lg bg-white p-3 border border-stone-200">
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{customer.patientName}</p>
-              <p className="text-sm text-slate-500">{isWalkIn(customer) ? 'No patient record, so the sale must be paid in full' : customer.patientCode}</p>
+              <p className="text-sm text-stone-600">{isWalkIn(customer) ? 'No patient record, so the sale must be paid in full' : customer.patientCode}</p>
             </div>
             {!busy && (
               <Button

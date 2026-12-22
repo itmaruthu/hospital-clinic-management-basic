@@ -3,7 +3,7 @@
  * numbers always agree with the screens they came from.
  */
 import type { OpSession } from '../lib/session'
-import { due, formatPaise, MODE_LABEL, PAYMENT_MODES, type Bill, type BillKind, type Paise, type Payment, type PaymentMode } from './billing'
+import { due, formatPaise, MODE_LABEL, modeBreakdown, PAYMENT_MODES, type Bill, type BillKind, type Paise, type Payment, type PaymentMode } from './billing'
 import { addDays, CATEGORY_LABEL, type Expense } from './expenses'
 import type { Visit } from './visits'
 
@@ -162,7 +162,7 @@ function modes(m: ByMode) {
   const used = PAYMENT_MODES.filter((k) => m[k] > 0)
   if (used.length === 0) return ''
   if (used.length === 1) return ` (${MODE_LABEL[used[0]]})`
-  return ` (${used.map((k) => `${MODE_LABEL[k]} ${formatPaise(m[k])}`).join(' · ')})`
+  return ` (${modeBreakdown(m)})`
 }
 
 /** Plain-text summary for WhatsApp (*bold* is WhatsApp's own markup). */

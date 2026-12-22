@@ -8,7 +8,13 @@ import { formatPhone } from '../lib/format'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 
-const ownerLinks = [
+interface NavLinkItem {
+  to: string
+  label: string
+  hint: string
+}
+
+const settingsLinks: NavLinkItem[] = [
   { to: '/settings/clinic', label: 'Clinic details', hint: 'Name, doctor, address, UPI ID, session time' },
   { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
   { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
@@ -16,82 +22,74 @@ const ownerLinks = [
   { to: '/settings/backup', label: 'Backup', hint: 'Download all clinic data as a file' },
 ]
 
+const moneyLinks: NavLinkItem[] = [
+  { to: '/dues', label: 'Dues', hint: 'Patients who still owe money, OP and pharmacy' },
+  { to: '/expenses', label: 'Expenses', hint: 'Rent, salary, medicine purchase, supplies' },
+]
+
+const helpLinks: NavLinkItem[] = [{ to: '/help', label: 'Help & feedback', hint: 'How-to guide, and tell us what to improve' }]
+
+function LinkList({ items }: { items: NavLinkItem[] }) {
+  return (
+    <ul className="-mx-2 divide-y divide-stone-100">
+      {items.map((l) => (
+        <li key={l.to}>
+          <Link to={l.to} className="flex min-h-14 items-center justify-between gap-3 rounded-md px-2 py-2.5 hover:bg-stone-50">
+            <span>
+              <span className="block font-medium">{l.label}</span>
+              <span className="block text-sm text-stone-600">{l.hint}</span>
+            </span>
+            <span aria-hidden className="text-stone-400">
+              ›
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function MorePage() {
   const { clinic, member, isOwner, signOut } = useClinic()
   const access = usePlanAccess()
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl space-y-4">
       <PageHeader title="More" subtitle={clinic.name} />
 
       {isOwner && (
-        <Card className="mb-4">
-          <p className="font-medium" data-plan>{planLabel(access)}</p>
-          <p className="mt-0.5 text-xs text-slate-500">Clinic ID: {clinic.id}</p>
+        <Card>
+          <p className="font-medium" data-plan>
+            {planLabel(access)}
+          </p>
+          <p className="mt-0.5 text-xs break-all text-stone-600">Clinic ID: {clinic.id}</p>
         </Card>
       )}
 
       {isOwner && (
-        <Card title="Settings" className="mb-4">
-          <ul className="-mx-2">
-            {ownerLinks.map((l) => (
-              <li key={l.to}>
-                <Link to={l.to} className="flex items-center justify-between rounded-lg px-2 py-3 hover:bg-slate-50">
-                  <span>
-                    <span className="block font-medium">{l.label}</span>
-                    <span className="block text-xs text-slate-500">{l.hint}</span>
-                  </span>
-                  <span aria-hidden className="text-slate-400">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <Card title="Settings">
+          <LinkList items={settingsLinks} />
         </Card>
       )}
 
-      <Card title="Money" className="mb-4">
-        <ul className="-mx-2">
-          <li>
-            <Link to="/dues" className="flex items-center justify-between rounded-lg px-2 py-3 hover:bg-slate-50">
-              <span>
-                <span className="block font-medium">Dues</span>
-                <span className="block text-xs text-slate-500">Patients who still owe money, OP and pharmacy</span>
-              </span>
-              <span aria-hidden className="text-slate-400">›</span>
-            </Link>
-          </li>
-          <li>
-            <Link to="/expenses" className="flex items-center justify-between rounded-lg px-2 py-3 hover:bg-slate-50">
-              <span>
-                <span className="block font-medium">Expenses</span>
-                <span className="block text-xs text-slate-500">Rent, salary, medicine purchase, supplies</span>
-              </span>
-              <span aria-hidden className="text-slate-400">›</span>
-            </Link>
-          </li>
-        </ul>
+      <Card title="Money">
+        <LinkList items={moneyLinks} />
       </Card>
 
-      <Card className="mb-4">
-        <Link to="/help" className="-mx-2 flex items-center justify-between rounded-lg px-2 py-1 hover:bg-slate-50">
-          <span>
-            <span className="block font-medium">Help & feedback</span>
-            <span className="block text-xs text-slate-500">How-to guide, and tell us what to improve</span>
-          </span>
-          <span aria-hidden className="text-slate-400">›</span>
-        </Link>
+      <Card>
+        <LinkList items={helpLinks} />
       </Card>
 
       <Card title="Your account">
         <p className="text-sm">
           {member.name} · {member.role === 'owner' ? 'Owner' : 'Staff'}
         </p>
-        <p className="mb-4 text-sm text-slate-500">{formatPhone(member.phone)}</p>
+        <p className="mb-4 text-sm text-stone-600">{formatPhone(member.phone)}</p>
         <Button variant="secondary" onClick={() => void signOut()}>
           Sign out
         </Button>
       </Card>
-      <p className="mt-4 text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-stone-600">
         {APP_NAME} {APP_VERSION}
       </p>
     </div>

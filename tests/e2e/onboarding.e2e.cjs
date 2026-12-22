@@ -18,7 +18,7 @@ async function otpFor(phone) {
 }
 
 async function login(page, local) {
-  await page.goto(BASE)
+  await page.goto(BASE + '/signin')
   await page.getByLabel('Mobile number').fill(local)
   await page.getByRole('button', { name: 'Send OTP' }).click()
   await page.getByLabel('OTP').waitFor()
@@ -36,8 +36,13 @@ async function login(page, local) {
   // ---- Owner signs up ----
   const ownerCtx = await browser.newContext({ ...devices['Pixel 7'] })
   const owner = await ownerCtx.newPage(); track(owner, 'owner')
+  // A newcomer lands on the public page and starts the trial from it.
   await owner.goto(BASE)
+  await owner.getByRole('heading', { level: 1, name: /OP register, cash book and pharmacy book/ }).waitFor()
+  await owner.screenshot({ path: SP + 'landing.png' })
+  await owner.getByRole('link', { name: 'Start the 30-day free trial' }).first().click()
   await owner.getByLabel('Mobile number').waitFor()
+  console.log('landing → sign in:', new URL(owner.url()).pathname)
   await owner.screenshot({ path: SP + 'login.png' })
   await login(owner, '9800000001')
   await owner.getByRole('heading', { name: 'Set up your clinic' }).waitFor()
@@ -47,6 +52,7 @@ async function login(page, local) {
   await owner.getByLabel('Clinic name').fill('Sri Lakshmi Child Clinic')
   await owner.getByLabel("Doctor's name").fill('Dr. Priya Raman')
   await owner.getByLabel('Specialty').selectOption('pediatrics')
+  await owner.getByText('Add address, UPI ID and session time').click()
   await owner.getByLabel('Address (optional)').fill('12, Main Road, Madurai')
   await owner.getByLabel('UPI ID (optional)').fill('srilakshmi@okaxis')
   await owner.getByLabel('Evening session starts at').selectOption('16')

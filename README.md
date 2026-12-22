@@ -9,7 +9,7 @@ used for the OP register, cash book, dues and pharmacy sales. It is sold as a mu
 - Keeps working **without internet** and syncs when back online
 - Morning / evening OP sessions, OP vs pharmacy income, cash vs UPI totals
 
-See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP scope and build plan, and [docs/PILOT.md](docs/PILOT.md) for going live and running the first clinic pilot ([staff guide](docs/STAFF-GUIDE.md) to print).
+See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP scope and build plan, [docs/PRODUCT-STRATEGY.md](docs/PRODUCT-STRATEGY.md) for positioning, competitors, KPIs, conversion and what still needs validating, and [docs/PILOT.md](docs/PILOT.md) for going live and running the first clinic pilot ([staff guide](docs/STAFF-GUIDE.md) to print).
 
 | Sign in | Clinic sign-up | Services & fees | Staff |
 |---|---|---|---|
@@ -20,6 +20,16 @@ See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP s
 | <img src="docs/screenshots/patient-new.png" width="220"> | <img src="docs/screenshots/patient-search.png" width="220"> | <img src="docs/screenshots/patient-profile.png" width="220"> |
 
 <img src="docs/screenshots/patients-desktop.png" width="640">
+
+## Public page
+
+Signed-out visitors to `/` see a short public page: what the app replaces, who it is for, answers to the
+questions clinics ask first, and what it does not do yet. Both buttons lead to `/signin`, which signs in an
+existing clinic or starts a new clinic's 30-day trial. Set `VITE_PRICE_NOTE` (for example `₹399 a month after
+the trial`) once the price is decided; until then the page says the price is told before the trial ends.
+`public/robots.txt` lets search engines index only this page.
+
+<img src="docs/screenshots/landing.png" width="220">
 
 ## Tech stack
 

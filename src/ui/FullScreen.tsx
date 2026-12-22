@@ -4,13 +4,16 @@ import { APP_NAME } from '../config/app'
 /** Centered single-column layout for sign-in, onboarding and status screens. */
 export function FullScreen({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
-    <div className="min-h-full bg-slate-50 px-4 py-8 md:py-14">
+    <div className="min-h-full bg-stone-100 px-4 py-8 md:py-14">
       <div className={`mx-auto ${wide ? 'max-w-xl' : 'max-w-sm'}`}>
-        <div className="mb-6 flex items-center gap-2">
-          <img src="/favicon.svg" alt="" className="h-9 w-9" />
-          <span className="text-xl font-semibold text-brand-800">{APP_NAME}</span>
-        </div>
-        {children}
+        <header className="mb-6">
+          {/* Back to the public page; a plain link so this layout also works outside the router. */}
+          <a href="/" className="inline-flex items-center gap-2">
+            <img src="/favicon.svg" alt="" width={36} height={36} className="h-9 w-9" />
+            <span className="text-xl font-semibold text-brand-800">{APP_NAME}</span>
+          </a>
+        </header>
+        <main>{children}</main>
       </div>
     </div>
   )

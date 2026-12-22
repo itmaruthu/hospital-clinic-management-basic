@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { setVisitComplaint, setVisitStatus } from '../../data/visitRepo'
-import { collectionByMode, formatPaise, MODE_LABEL, type Bill } from '../../domain/billing'
+import { collectionByMode, formatPaise, modeBreakdown, type Bill } from '../../domain/billing'
 import type { Patient } from '../../domain/types'
 import { groupQueue, nextToCall, queueStats, type Visit, type VisitStatus } from '../../domain/visits'
 import { db } from '../../lib/firebase'
@@ -11,6 +11,7 @@ import { useOnlineStatus } from '../../lib/useOnlineStatus'
 import { friendlyError, runWrite } from '../../lib/writes'
 import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
+import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
 import { QueueCard } from './QueueCard'
@@ -31,7 +32,7 @@ function Section({ title, count, children, collapsible }: { title: string; count
   if (count === 0) return null
   return (
     <section className="mb-5">
-      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-500 uppercase">
+      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-stone-700">
         {collapsible ? (
           <button type="button" className="flex min-h-8 items-center gap-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <span aria-hidden>{open ? '▾' : '▸'}</span> {title} ({count})
@@ -117,11 +118,11 @@ export function TodayPage() {
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold md:text-2xl">Today's OP</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-stone-600">
             {dateLabel} · {SESSION_LABEL[session]} session
           </p>
         </div>
-        <div className="inline-flex rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label="Session">
+        <div className="inline-flex rounded-lg bg-stone-200 p-1" role="radiogroup" aria-label="Session">
           {(['morning', 'evening'] as const).map((s) => (
             <button
               key={s}
@@ -132,7 +133,7 @@ export function TodayPage() {
                 setPicked(s === current.session ? null : s)
                 setGiven(null)
               }}
-              className={`min-h-10 rounded-md px-4 text-sm font-medium ${session === s ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+              className={`min-h-10 rounded-md px-4 text-sm font-medium ${session === s ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
             >
               {SESSION_LABEL[s]}
             </button>
@@ -140,27 +141,14 @@ export function TodayPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          ['Tokens', String(stats.patients)],
-          ['To see', String(stats.waiting)],
-          ['Done', String(stats.done)],
-          ['OP collected', formatPaise(collected.total)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat={label}>
-            <p className="text-xs text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-            {label === 'OP collected' && collected.total > 0 && (
-              <p className="mt-0.5 truncate text-xs text-slate-500">
-                {(['cash', 'upi', 'card', 'other'] as const)
-                  .filter((m) => collected[m] > 0)
-                  .map((m) => `${MODE_LABEL[m]} ${formatPaise(collected[m])}`)
-                  .join(' · ')}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
+      <Stats count={4} className="mb-4">
+        <Stat label="Tokens" value={stats.patients} />
+        <Stat label="To see" value={stats.waiting} />
+        <Stat label="Done" value={stats.done} />
+        <Stat label="OP collected" value={formatPaise(collected.total)}>
+          {collected.total > 0 && modeBreakdown(collected)}
+        </Stat>
+      </Stats>
 
       {session !== current.session && (
         <div className="mb-4">
@@ -175,7 +163,7 @@ export function TodayPage() {
       </div>
 
       {given && (
-        <div className="mb-4 flex items-center gap-4 rounded-xl bg-brand-700 p-4 text-white" role="status">
+        <div className="mb-4 flex items-center gap-4 rounded-lg bg-brand-700 p-4 text-white" role="status">
           <div className="text-center">
             <p className="text-xs uppercase opacity-80">Token</p>
             <p className="text-4xl leading-none font-bold tabular-nums">{given.token}</p>
@@ -191,7 +179,7 @@ export function TodayPage() {
       )}
 
       {billSaved && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200" role="status">
+        <div className="mb-4 flex items-center gap-3 rounded-lg bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200" role="status">
           <div className="min-w-0 flex-1">
             <p className="font-semibold">
               Bill {billSaved.billNo} saved · {billSaved.patientName}
@@ -218,11 +206,11 @@ export function TodayPage() {
       )}
 
       {dayVisits === undefined ? (
-        <p className="text-sm text-slate-500">Loading queue…</p>
+        <p className="text-sm text-stone-600">Loading queue…</p>
       ) : visits.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
+        <div className="rounded-lg border border-dashed border-stone-300 bg-white p-6 text-center">
           <p className="font-medium">No tokens yet this session</p>
-          <p className="mt-1 text-sm text-slate-500">Find a patient above and tap “Give token”, or register a new patient.</p>
+          <p className="mt-1 text-sm text-stone-600">Find a patient above and tap “Give token”, or register a new patient.</p>
         </div>
       ) : (
         <>

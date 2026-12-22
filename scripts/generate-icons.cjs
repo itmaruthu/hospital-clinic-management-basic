@@ -16,7 +16,7 @@ async function render(name, size, { maskable = false } = {}) {
   await page.setViewportSize({ width: size, height: size })
   // Maskable icons need the logo inside a central safe zone on a full-bleed background.
   const inner = maskable ? Math.round(size * 0.7) : size
-  const html = `<body style="margin:0;display:grid;place-items:center;width:${size}px;height:${size}px;background:${maskable ? '#0f766e' : 'transparent'}">
+  const html = `<body style="margin:0;display:grid;place-items:center;width:${size}px;height:${size}px;background:${maskable ? '#155c49' : 'transparent'}">
     <div style="width:${inner}px;height:${inner}px">${svg.replace('<svg', '<svg width="100%" height="100%"')}</div></body>`
   await page.setContent(html)
   await page.screenshot({ path: out(name), omitBackground: !maskable })

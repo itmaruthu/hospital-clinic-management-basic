@@ -13,6 +13,7 @@ import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/Field'
 import { FullScreen, LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
+import { Stat, Stats } from '../../ui/Stats'
 import { useAuth } from '../auth/AuthContext'
 import { LoginPage } from '../auth/LoginPage'
 
@@ -34,7 +35,7 @@ export function AdminPage() {
     return (
       <FullScreen>
         <h1 className="text-xl font-semibold">Not an admin</h1>
-        <p className="mt-2 mb-6 text-sm text-slate-600">This login is not allowed to manage clinics. If you were just made an admin, check again.</p>
+        <p className="mt-2 mb-6 text-sm text-stone-600">This login is not allowed to manage clinics. If you were just made an admin, check again.</p>
         <div className="flex gap-2">
           <Button onClick={() => void refreshClaims()}>Check again</Button>
           <Button variant="secondary" onClick={() => void signOut()}>
@@ -52,8 +53,8 @@ type Tab = 'clinics' | 'feedback' | 'problems'
 function AdminHome({ onSignOut }: { onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>('clinics')
   return (
-    <div className="min-h-full bg-slate-50">
-      <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-8">
+    <div className="min-h-full bg-stone-50">
+      <header className="flex h-14 items-center justify-between border-b border-stone-200 bg-white px-4 md:px-8">
         <span className="font-semibold text-brand-800">{APP_NAME} admin</span>
         <Button variant="secondary" onClick={onSignOut}>
           Sign out
@@ -74,7 +75,7 @@ function AdminHome({ onSignOut }: { onSignOut: () => void }) {
               role="tab"
               aria-selected={tab === id}
               onClick={() => setTab(id)}
-              className={`rounded-full px-3 py-1.5 text-sm ring-1 ${tab === id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`}
+              className={`rounded-full px-3 py-1.5 text-sm ring-1 ${tab === id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'}`}
             >
               {label}
             </button>
@@ -111,14 +112,14 @@ function useAdminList<T>(load: (db: Firestore) => Promise<T[]>) {
 function FeedbackList() {
   const { rows, error } = useAdminList(recentFeedback)
   if (error) return <Notice tone="error">{error}</Notice>
-  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-slate-600">No feedback yet. Clinics send it from More → Help & feedback.</p>
+  if (!rows) return <p className="text-sm text-stone-600">Loading…</p>
+  if (rows.length === 0) return <p className="py-6 text-center text-sm text-stone-600">No feedback yet. Clinics send it from More → Help & feedback.</p>
   return (
-    <ul className="divide-y divide-slate-100 rounded-xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Feedback">
+    <ul className="divide-y divide-stone-100 rounded-lg bg-white border border-stone-200" aria-label="Feedback">
       {rows.map((f) => (
         <li key={f.id} className="p-3 md:p-4" data-feedback>
           <p className="whitespace-pre-wrap">{f.message}</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-stone-600">
             {f.clinicName} · {f.name} ({f.role}) · {when(f.at)} · v{f.version}
           </p>
         </li>
@@ -130,21 +131,21 @@ function FeedbackList() {
 function ProblemList() {
   const { rows, error } = useAdminList(recentProblems)
   if (error) return <Notice tone="error">{error}</Notice>
-  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-slate-600">No problems reported. App crashes and unexpected errors show up here.</p>
+  if (!rows) return <p className="text-sm text-stone-600">Loading…</p>
+  if (rows.length === 0) return <p className="py-6 text-center text-sm text-stone-600">No problems reported. App crashes and unexpected errors show up here.</p>
   return (
-    <ul className="divide-y divide-slate-100 rounded-xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Problems">
+    <ul className="divide-y divide-stone-100 rounded-lg bg-white border border-stone-200" aria-label="Problems">
       {rows.map((p) => (
         <li key={p.id} className="p-3 md:p-4">
           <p className="font-mono text-sm break-words text-red-800">{p.message}</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-stone-600">
             {p.path} · {when(p.at)} · v{p.version} · clinic {p.clinicId || '—'}
           </p>
           {p.stack && (
             <details className="mt-1">
-              <summary className="cursor-pointer text-xs text-slate-500">Details</summary>
-              <pre className="mt-1 max-h-48 overflow-auto rounded bg-slate-50 p-2 text-[11px] whitespace-pre-wrap">{p.stack}</pre>
-              <p className="mt-1 text-[11px] text-slate-400">{p.userAgent}</p>
+              <summary className="cursor-pointer text-xs text-stone-600">Details</summary>
+              <pre className="mt-1 max-h-48 overflow-auto rounded bg-stone-50 p-2 text-[11px] whitespace-pre-wrap">{p.stack}</pre>
+              <p className="mt-1 text-[11px] text-stone-600">{p.userAgent}</p>
             </details>
           )}
         </li>
@@ -173,7 +174,7 @@ function ClinicList() {
   }, [reload])
 
   if (error) return <Notice tone="error">{error}</Notice>
-  if (!rows) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!rows) return <p className="text-sm text-stone-600">Loading…</p>
 
   const q = search.trim().toLowerCase()
   const shown = q
@@ -188,20 +189,11 @@ function ClinicList() {
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        {(
-          [
-            ['On trial', tally.trial],
-            ['Paying', tally.paid],
-            ['Locked', tally.locked],
-          ] as const
-        ).map(([label, n]) => (
-          <div key={label} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat={label}>
-            <p className="text-xs text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{n}</p>
-          </div>
-        ))}
-      </div>
+      <Stats count={3} className="mb-4">
+        <Stat label="On trial" value={tally.trial} />
+        <Stat label="Paying" value={tally.paid} />
+        <Stat label="Locked" value={tally.locked} />
+      </Stats>
 
       <div className="mb-4">
         <TextField label="Find a clinic" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Clinic, doctor, phone or ID" />
@@ -219,7 +211,7 @@ function ClinicList() {
           />
         ))}
       </ul>
-      {shown.length === 0 && <p className="py-6 text-center text-sm text-slate-600">No clinics found.</p>}
+      {shown.length === 0 && <p className="py-6 text-center text-sm text-stone-600">No clinics found.</p>}
     </>
   )
 }
@@ -231,14 +223,14 @@ function ClinicRow({ row, now, open, onToggle, onChanged }: { row: ClinicSummary
   const created = clinic.createdAt?.toDate?.().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) ?? ''
 
   return (
-    <li className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200" data-clinic={clinic.name}>
+    <li className="rounded-lg bg-white border border-stone-200" data-clinic={clinic.name}>
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 p-3 text-left md:p-4">
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{clinic.name}</p>
-          <p className="truncate text-sm text-slate-500">
+          <p className="truncate text-sm text-stone-600">
             {clinic.doctorName} · {getSpecialty(clinic.specialty).label} · {owner ? formatPhone(owner.phone) : 'owner unknown'}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-stone-600">
             Joined {created} · {row.patients} patients · {row.opBills + row.pharmacyBills} bills ·{' '}
             <span className={row.todayTokens ? 'font-medium text-emerald-700' : ''} data-today>
               {row.todayTokens} tokens today
@@ -278,8 +270,8 @@ function PlanActions({ row, onChanged }: { row: ClinicSummary; onChanged: () => 
 
   const [y, m, d] = until.split('-').map(Number)
   return (
-    <div className="space-y-4 border-t border-slate-100 p-3 md:p-4">
-      <p className="text-xs text-slate-500">
+    <div className="space-y-4 border-t border-stone-100 p-3 md:p-4">
+      <p className="text-xs text-stone-600">
         Clinic ID: {clinic.id}
         {clinic.plan.note && <> · Note: {clinic.plan.note}</>}
       </p>

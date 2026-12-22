@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export function Card({ title, action, children, className = '' }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 md:p-5 ${className}`}>
+    <section className={`rounded-lg bg-white p-4 border border-stone-200 md:p-5 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-3">
           {title && <h2 className="text-base font-semibold">{title}</h2>}

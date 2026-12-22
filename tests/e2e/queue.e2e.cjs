@@ -9,7 +9,7 @@ const { resetEmulators, login, signUpClinic, trackErrors, openNav, registerPatie
 const SHOTS = path.join(__dirname, '../../docs/screenshots/')
 
 async function stats(page) {
-  const tiles = page.locator('main [data-stat] p:nth-child(2)')
+  const tiles = page.locator('main [data-stat] dd:nth-child(2)')
   return (await tiles.allInnerTexts()).slice(0, 3).map(Number)
 }
 

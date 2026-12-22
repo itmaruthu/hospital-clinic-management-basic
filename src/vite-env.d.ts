@@ -13,6 +13,7 @@ interface ImportMetaEnv {
   readonly VITE_USE_EMULATORS?: string
   readonly VITE_EMULATOR_HOST?: string
   readonly VITE_SUPPORT_PHONE?: string
+  readonly VITE_PRICE_NOTE?: string
 }
 
 interface ImportMeta {

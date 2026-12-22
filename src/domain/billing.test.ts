@@ -9,6 +9,7 @@ import {
   formatPaise,
   groupDues,
   isOpen,
+  modeBreakdown,
   parseRupees,
   rupeesText,
   toPaise,
@@ -128,5 +129,13 @@ describe('dues list', () => {
 
   it('counts days owed', () => {
     expect(daysBetween('2026-11-20', '2026-12-21')).toBe(31)
+  })
+})
+
+describe('modeBreakdown', () => {
+  it('lists only the modes with money, in a fixed order', () => {
+    expect(modeBreakdown({ cash: 40000, upi: 0, card: 0, other: 0 })).toBe('Cash ₹400')
+    expect(modeBreakdown({ upi: 20000, cash: 10000, card: 0, other: 500 })).toBe('Cash ₹100 · UPI ₹200 · Other ₹5')
+    expect(modeBreakdown({ cash: 0, upi: 0, card: 0, other: 0 })).toBe('')
   })
 })

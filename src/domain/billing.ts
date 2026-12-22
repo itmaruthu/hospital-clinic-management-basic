@@ -226,3 +226,10 @@ export function collectionByMode(payments: Payment[], kind?: BillKind): Record<P
   }
   return out
 }
+
+/** "Cash ₹400 · UPI ₹400": the modes that have money, in a fixed order. Empty when nothing was collected. */
+export function modeBreakdown(m: Record<PaymentMode, Paise>): string {
+  return PAYMENT_MODES.filter((k) => m[k] > 0)
+    .map((k) => `${MODE_LABEL[k]} ${formatPaise(m[k])}`)
+    .join(' · ')
+}

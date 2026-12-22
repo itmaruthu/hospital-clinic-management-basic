@@ -9,9 +9,9 @@ const { resetEmulators, signUpClinic, trackErrors, openNav, registerPatient, che
 const SHOTS = path.join(__dirname, '../../docs/screenshots/')
 
 async function collected(page, notEqual) {
-  const tile = page.locator('main [data-stat="OP collected"] p:nth-child(2)')
+  const tile = page.locator('main [data-stat="OP collected"] dd:nth-child(2)')
   if (notEqual !== undefined) {
-    await page.waitForFunction((v) => document.querySelector('main [data-stat="OP collected"] p:nth-child(2)')?.textContent !== v, notEqual, { timeout: 10000 })
+    await page.waitForFunction((v) => document.querySelector('main [data-stat="OP collected"] dd:nth-child(2)')?.textContent !== v, notEqual, { timeout: 10000 })
   }
   return tile.innerText()
 }
@@ -25,7 +25,7 @@ async function giveToken(page, query, name) {
 }
 
 function card(page, name) {
-  return page.locator('main article, main li').filter({ hasText: name }).filter({ has: page.getByRole('link', { name: /Bill|Open bill/ }) }).first()
+  return page.locator('main article, main li').filter({ hasText: name }).filter({ has: page.getByRole('link', { name: /Bill|B-\d+/ }) }).first()
 }
 
 async function saved(page) {
@@ -85,7 +85,7 @@ async function saved(page) {
   check(true, 'Collected tile splits UPI')
 
   // 3. Receive the balance on the bill page.
-  await card(page, 'Ravi Kumar').getByRole('link', { name: /Open bill/ }).click()
+  await card(page, 'Ravi Kumar').getByRole('link', { name: /^B-\d+/ }).click()
   await page.getByRole('heading', { name: 'Bill B-0002' }).waitFor()
   await page.getByRole('button', { name: /^Receive ₹/ }).click()
   await page.getByText(/received \(Cash\)/).waitFor()

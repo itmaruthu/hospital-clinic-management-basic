@@ -65,7 +65,7 @@ export function BackupPage() {
       <PageHeader title="Backup" subtitle="Download a copy of all your clinic's records" />
 
       <Card className="mb-4">
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-stone-700">
           Your records are already stored safely online. This gives you your own copy as a file — useful for your accountant,
           or if you ever move to another system.
         </p>
@@ -91,7 +91,7 @@ export function BackupPage() {
 
       {Object.keys(counts).length > 0 && (
         <Card title="Included">
-          <ul className="divide-y divide-slate-100 text-sm">
+          <ul className="divide-y divide-stone-100 text-sm">
             {BACKUP_COLLECTIONS.filter((c) => counts[c] !== undefined).map((c) => (
               <li key={c} className="flex justify-between py-2" data-count={c}>
                 <span>{LABEL[c]}</span>

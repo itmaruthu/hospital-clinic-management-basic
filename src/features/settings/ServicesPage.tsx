@@ -70,11 +70,11 @@ export function ServicesPage() {
 
       <Card className="mb-4">
         {services === null ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <p className="text-sm text-stone-600">Loading…</p>
         ) : services.length === 0 ? (
-          <p className="text-sm text-slate-500">No services yet. Add your first one below.</p>
+          <p className="text-sm text-stone-600">No services yet. Add your first one below.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {services.map((s) => (
               <ServiceRow key={s.id} service={s} onChange={(changes) => db && void write(updateService(db, clinic.id, actor, s, changes))} />
             ))}
@@ -121,14 +121,14 @@ function ServiceRow({ service, onChange }: { service: Service; onChange: (c: Par
     <li className={`flex flex-wrap items-center gap-3 py-3 ${service.active ? '' : 'opacity-60'}`}>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{service.name}</p>
-        <p className="text-xs text-slate-500">{service.active ? formatINR(service.price) : 'Hidden from billing'}</p>
+        <p className="text-xs text-stone-600">{service.active ? formatINR(service.price) : 'Hidden from billing'}</p>
       </div>
       <div className="w-28">
         <label className="sr-only" htmlFor={`price-${service.id}`}>
           Price for {service.name}
         </label>
         <div className="flex">
-          <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-2 text-sm text-slate-600">₹</span>
+          <span className="inline-flex items-center rounded-l-lg border border-r-0 border-stone-300 bg-stone-50 px-2 text-sm text-stone-600">₹</span>
           <input
             id={`price-${service.id}`}
             inputMode="decimal"
@@ -137,7 +137,7 @@ function ServiceRow({ service, onChange }: { service: Service; onChange: (c: Par
             onBlur={commitPrice}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             aria-invalid={error ? true : undefined}
-            className={`min-h-11 w-full rounded-r-lg border px-2 text-right tabular-nums outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${error ? 'border-red-400' : 'border-slate-300'}`}
+            className={`min-h-11 w-full rounded-r-lg border px-2 text-right tabular-nums outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${error ? 'border-red-400' : 'border-stone-300'}`}
           />
         </div>
         {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
