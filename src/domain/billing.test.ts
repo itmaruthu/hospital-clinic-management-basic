@@ -46,8 +46,8 @@ describe('money', () => {
 
 describe('computeBill', () => {
   it('adds lines with quantities and applies the discount', () => {
-    const { totals } = computeBill([line('a', 'Consultation', '300'), line('b', 'Injection', '50', 2)], '20')
-    expect(totals).toMatchObject({ subtotal: 40000, discount: 2000, total: 38000 })
+    const { totals } = computeBill([line('a', 'Consultation', '300'), line('b', 'Injection', '50', 2)], '20', ' Follow-up ')
+    expect(totals).toMatchObject({ subtotal: 40000, discount: 2000, total: 38000, discountReason: 'Follow-up' })
     expect(totals?.items[1]).toMatchObject({ qty: 2, price: 5000, amount: 10000 })
   })
 
@@ -57,6 +57,15 @@ describe('computeBill', () => {
     expect(bad.totals).toBeNull()
     expect(Object.keys(bad.errors.lines)).toEqual(['a', 'b'])
     expect(computeBill([line('a', 'Consultation', '100')], '150').errors.discount).toBeTruthy()
+  })
+
+  it('asks why a discount is given, but still shows the totals while it is typed', () => {
+    const noReason = computeBill([line('a', 'Consultation', '300')], '100')
+    expect(noReason.errors.discountReason).toBe('Enter why the discount is given')
+    expect(noReason.totals?.total).toBe(20000)
+    const none = computeBill([line('a', 'Consultation', '300')], '')
+    expect(none.errors.discountReason).toBeUndefined()
+    expect(none.totals).not.toHaveProperty('discountReason')
   })
 
   it('allows a free (₹0) bill', () => {

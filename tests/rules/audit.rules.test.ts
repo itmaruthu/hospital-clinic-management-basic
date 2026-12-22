@@ -1,3 +1,4 @@
+import { TODAY } from './dates'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore'
@@ -15,7 +16,7 @@ const OWNER = { uid: 'owner-1', phone: '+919800000001' }
 const STAFF = { uid: 'staff-1', phone: '+919800000003' }
 const OWNER_A = { uid: OWNER.uid, name: 'Dr. A' }
 const STAFF_A = { uid: STAFF.uid, name: 'Ravi' }
-const KEY = { date: '2026-12-21', session: 'morning' as const }
+const KEY = { date: TODAY, session: 'morning' as const }
 const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
 const dbFor = (u: { uid: string; phone: string }) => env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore
 const totals = computeBill([{ key: 'a', serviceId: null, name: 'Consultation', qty: 1, price: '300' }], '').totals!

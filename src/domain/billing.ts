@@ -58,6 +58,8 @@ export interface Bill {
   items: BillItem[]
   subtotal: Paise
   discount: Paise
+  /** Why the discount was given; required by the security rules when there is one. */
+  discountReason?: string
   total: Paise
   /** Sum of active payments; kept in step with them by the security rules. */
   paid: Paise
@@ -120,17 +122,24 @@ export interface BillTotals {
   items: BillItem[]
   subtotal: Paise
   discount: Paise
+  /** Set only when there is a discount. */
+  discountReason?: string
   total: Paise
 }
 
 export interface DraftErrors {
   items?: string
   discount?: string
+  discountReason?: string
   lines: Record<string, string>
 }
 
-/** Validates the draft and works out the totals; totals are null when something is invalid. */
-export function computeBill(draft: DraftItem[], discountText: string): { totals: BillTotals | null; errors: DraftErrors } {
+/**
+ * Validates the draft and works out the totals. Totals are null when the lines or discount are invalid.
+ * A missing discount reason is reported in `errors.discountReason` but still gives totals, so the
+ * screen can show the amount while the reason is typed; don't save while it is set.
+ */
+export function computeBill(draft: DraftItem[], discountText: string, discountReasonText = ''): { totals: BillTotals | null; errors: DraftErrors } {
   const errors: DraftErrors = { lines: {} }
   const items: BillItem[] = []
   for (const d of draft) {
@@ -147,9 +156,14 @@ export function computeBill(draft: DraftItem[], discountText: string): { totals:
   const discount = discountText.trim() ? parseRupees(discountText) : 0
   if (discount === null) errors.discount = 'Enter a valid discount'
   else if (discount > subtotal) errors.discount = 'Discount cannot be more than the bill'
+  const discountReason = discountReasonText.trim()
+  if (discount && !discountReason) errors.discountReason = 'Enter why the discount is given'
+  else if (discountReason.length > 120) errors.discountReason = 'Keep the reason under 120 letters'
 
   const ok = !errors.items && !errors.discount && Object.keys(errors.lines).length === 0 && discount !== null
-  return { totals: ok ? { items, subtotal, discount, total: subtotal - discount } : null, errors }
+  const totals: BillTotals = { items, subtotal, discount: discount ?? 0, total: subtotal - (discount ?? 0) }
+  if (discount) totals.discountReason = discountReason
+  return { totals: ok ? totals : null, errors }
 }
 
 /** Amount being received now: must be between ₹0 and what is still due. */

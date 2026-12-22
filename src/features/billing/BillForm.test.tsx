@@ -33,6 +33,7 @@ describe('BillForm', () => {
     await user.type(screen.getByLabelText('Discount'), '100')
     // 300 + 2×150 − 100 = 500
     expect(screen.getByLabelText('Amount received')).toHaveValue('500')
+    await user.type(screen.getByLabelText('Reason for discount'), 'Follow-up visit')
 
     await user.click(screen.getByRole('radio', { name: 'UPI' }))
     const received = screen.getByLabelText('Amount received')
@@ -44,6 +45,7 @@ describe('BillForm', () => {
     const [totals, receive] = onSave.mock.calls[0]
     expect(totals.subtotal).toBe(60000)
     expect(totals.discount).toBe(10000)
+    expect(totals.discountReason).toBe('Follow-up visit')
     expect(totals.total).toBe(50000)
     expect(receive).toEqual({ amount: 20000, mode: 'upi' })
   })
@@ -99,5 +101,14 @@ describe('BillForm', () => {
     await user.type(received, '480')
     await user.click(screen.getByRole('button', { name: 'Save sale · received ₹480' }))
     expect(onSave.mock.calls[0][1]).toEqual({ amount: 48000, mode: 'cash' })
+  })
+
+  it('does not save a discount without a reason', async () => {
+    const { onSave, user } = setup()
+    expect(screen.queryByLabelText('Reason for discount')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Discount'), '50')
+    await user.click(screen.getByRole('button', { name: /Save bill/ }))
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByText('Enter why the discount is given')).toBeInTheDocument()
   })
 })

@@ -117,9 +117,28 @@ async function login(page, local) {
   console.log('trial text:', await od.getByText(/days left/).innerText())
 
   // sign out
+  const storedBefore = await od.evaluate(async () => (await indexedDB.databases()).filter((d) => d.name.startsWith('firestore/')).length)
   await od.getByRole('button', { name: 'Sign out' }).click()
-  await od.getByRole('heading', { name: 'Sign in' }).waitFor()
-  console.log('sign out: ok')
+  // Back on the public page, with the offline copy of the clinic's records deleted from this browser.
+  await od.getByRole('heading', { level: 1, name: /OP register/ }).waitFor()
+  const storedAfter = await od.evaluate(async () => (await indexedDB.databases()).filter((d) => d.name.startsWith('firestore/')).map((d) => d.name))
+  if (storedBefore === 0) throw new Error('expected an offline copy before signing out')
+  // The page that just loaded may open a fresh, empty store; the old one must be gone.
+  const leftover = await od.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((d) => d.name).filter((n) => n.startsWith('firestore/'))
+    let rows = 0
+    for (const name of names) {
+      const db = await new Promise((r, j) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); q.onerror = j })
+      for (const store of ['remoteDocumentsV14', 'remoteDocuments']) {
+        if (!db.objectStoreNames.contains(store)) continue
+        rows += await new Promise((r) => { const c = db.transaction(store).objectStore(store).count(); c.onsuccess = () => r(c.result) })
+      }
+      db.close()
+    }
+    return rows
+  })
+  if (leftover > 0) throw new Error(`clinic records left on the device after sign out: ${leftover} (${storedAfter.join(', ')})`)
+  console.log('sign out: ok, device copy cleared')
   console.log('page errors:', errors)
   await browser.close()
 })().catch((e) => { console.error('E2E FAILED:', e.message); process.exit(1) })

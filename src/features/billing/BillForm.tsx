@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { computeBill, formatPaise, rupeesText, toPaise, validateReceive, type BillTotals, type DraftItem, type PaymentMode } from '../../domain/billing'
+import { computeBill, formatPaise, parseRupees, rupeesText, toPaise, validateReceive, type BillTotals, type DraftItem, type PaymentMode } from '../../domain/billing'
 import type { Service } from '../../domain/types'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
+import { TextField } from '../../ui/Field'
 import { AmountInput } from './AmountInput'
 import { ModePicker } from './ModePicker'
 import { blankLine, draftFromService } from './draft'
@@ -27,11 +28,13 @@ interface Props {
 export function BillForm({ services, initialItems, busy, title = 'Services', fullPaymentOnly, noun = 'bill', onSave }: Props) {
   const [items, setItems] = useState<DraftItem[]>(initialItems)
   const [discount, setDiscount] = useState('')
+  const [discountReason, setDiscountReason] = useState('')
   const [received, setReceived] = useState<string | null>(null) // null = follow the total
   const [mode, setMode] = useState<PaymentMode>('cash')
   const [submitted, setSubmitted] = useState(false)
 
-  const { totals, errors } = computeBill(items, discount)
+  const { totals, errors } = computeBill(items, discount, discountReason)
+  const hasDiscount = (parseRupees(discount) ?? 0) > 0
   const total = totals?.total ?? 0
   const receivedText = received ?? rupeesText(total)
   const checked = validateReceive(receivedText, total)
@@ -56,7 +59,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
   function submit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (!totals || receive.amount === null) return
+    if (!totals || errors.discountReason || receive.amount === null) return
     onSave(totals, { amount: receive.amount, mode })
   }
 
@@ -156,6 +159,19 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
               <AmountInput label="Discount" hideLabel className="w-32" value={discount} onValue={setDiscount} placeholder="0" error={errors.discount} />
             </dd>
           </div>
+          {hasDiscount && (
+            <div>
+              <TextField
+                label="Reason for discount"
+                value={discountReason}
+                maxLength={120}
+                placeholder="e.g. Staff family, follow-up visit"
+                hint="Shown to the owner in the day close."
+                onChange={(e) => setDiscountReason(e.target.value)}
+                error={showErr ? errors.discountReason : undefined}
+              />
+            </div>
+          )}
           <div className="flex justify-between border-t border-stone-200 pt-2 text-lg font-semibold">
             <dt>Total</dt>
             <dd className="tabular-nums">{formatPaise(total)}</dd>

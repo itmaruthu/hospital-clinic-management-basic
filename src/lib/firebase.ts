@@ -1,10 +1,13 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth'
+import { connectAuthEmulator, getAuth, signOut, type Auth } from 'firebase/auth'
 import {
+  clearIndexedDbPersistence,
   connectFirestoreEmulator,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  terminate,
+  waitForPendingWrites,
   type Firestore,
 } from 'firebase/firestore'
 
@@ -59,3 +62,28 @@ if (isFirebaseConfigured) {
 }
 
 export { app, auth, db }
+
+/**
+ * Signs out and removes this device's offline copy of the clinic's records, so the
+ * next person to use the browser can't read patients or bills from its storage.
+ * Returns false, without signing out, if entries are still waiting to sync and the
+ * user chooses to keep them: signing out would throw them away.
+ */
+export async function signOutAndClearDevice(confirmLoss: () => boolean = () => window.confirm(UNSYNCED_WARNING)): Promise<boolean> {
+  if (db) {
+    const synced = await Promise.race([waitForPendingWrites(db).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 3000))])
+    if (!synced && !confirmLoss()) return false
+  }
+  if (auth) await signOut(auth)
+  if (db) {
+    await terminate(db)
+    // Fails if the app is open in another tab; that tab keeps the data until it is closed.
+    await clearIndexedDbPersistence(db).catch(() => undefined)
+  }
+  // A fresh start: the terminated database can't be used again on this page.
+  window.location.assign('/')
+  return true
+}
+
+export const UNSYNCED_WARNING =
+  'Some entries have not reached the internet yet. If you sign out now they will be lost from this phone. Sign out anyway?'

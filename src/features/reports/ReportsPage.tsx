@@ -176,8 +176,28 @@ export function ReportsPage() {
                 <dl className="text-sm">
                   <Row label="Old dues collected (included above)" value={formatPaise(data.report.totals.duesCollected)} />
                   <Row label={`Still due on bills made ${single ? 'this day' : 'in this period'}`} value={formatPaise(data.report.totals.stillDue)} />
+                  <Row label="Discounts given" value={formatPaise(data.report.totals.discounts)} />
                 </dl>
               </Card>
+
+              {data.report.discountLines.length > 0 && (
+                <Card title={`Discounts (${data.report.discountLines.length})`} className="mb-4">
+                  <ul className="divide-y divide-stone-100 text-sm">
+                    {data.report.discountLines.map((d) => (
+                      <li key={d.billNo} className="flex items-start justify-between gap-3 py-2">
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {d.billNo} · {d.patientName}
+                            {!single && <span className="font-normal text-stone-600"> · {shortDate(d.date)}</span>}
+                          </p>
+                          <p className="text-stone-600">{d.reason || 'No reason recorded'}</p>
+                        </div>
+                        <span className="shrink-0 font-semibold tabular-nums">{formatPaise(d.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
 
               {!single && (
                 <Card title="Day by day" className="mb-4">

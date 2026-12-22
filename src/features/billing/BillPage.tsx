@@ -116,7 +116,7 @@ export function BillPage() {
                 <dd className="tabular-nums">{formatPaise(bill.subtotal)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-stone-600">Discount</dt>
+                <dt className="text-stone-600">Discount{bill.discountReason ? ` · ${bill.discountReason}` : ''}</dt>
                 <dd className="tabular-nums">− {formatPaise(bill.discount)}</dd>
               </div>
             </>

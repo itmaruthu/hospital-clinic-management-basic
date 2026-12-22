@@ -1,3 +1,4 @@
+import { TODAY } from './dates'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, deleteDoc, doc, getDoc, getDocs, increment, query, where, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore'
@@ -16,7 +17,7 @@ const OTHER = { uid: 'owner-2', phone: '+919800000002' }
 const OWNER_A = { uid: OWNER.uid, name: 'Dr. A' }
 const STAFF_A = { uid: STAFF.uid, name: 'Ravi' }
 const OLD = { id: 'old', billNo: 'B-0099', total: 40000, patientName: 'Lakshmi' }
-const KEY = { date: '2026-12-21', session: 'morning' as const }
+const KEY = { date: TODAY, session: 'morning' as const }
 const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
 
 const dbFor = (u: { uid: string; phone: string }) => env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore

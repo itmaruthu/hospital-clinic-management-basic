@@ -30,16 +30,29 @@ export interface Totals {
   cashInHand: Paise
   /** Still owing today on the bills made in this period. */
   stillDue: Paise
+  /** Discounts on active bills made in this period. */
+  discounts: Paise
 }
 
 export interface DayRow extends Totals {
   date: string
 }
 
+/** One discounted bill, so the owner sees who gave what and why. */
+export interface DiscountLine {
+  billNo: string
+  date: string
+  patientName: string
+  amount: Paise
+  reason: string
+}
+
 export interface Report {
   from: string
   to: string
   totals: Totals
+  /** Discounted bills in the period, newest first. */
+  discountLines: DiscountLine[]
   /** One row per day, oldest first (days with no activity included). */
   days: DayRow[]
 }
@@ -58,6 +71,7 @@ function emptyTotals(): Totals {
     net: 0,
     cashInHand: 0,
     stillDue: 0,
+    discounts: 0,
   }
 }
 
@@ -100,6 +114,7 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
   }
 
   const billDate = new Map<string, string>()
+  const discountLines: DiscountLine[] = []
   for (const b of bills) {
     billDate.set(b.id, b.date)
     if (b.status !== 'active' || !inRange(b.date)) continue
@@ -107,8 +122,13 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
       if (b.kind === 'op') t.opBilled += b.total
       else t.pharmacyBilled += b.total
       t.stillDue += due(b)
+      t.discounts += b.discount
     })
+    if (b.discount > 0) {
+      discountLines.push({ billNo: b.billNo, date: b.date, patientName: b.patientName, amount: b.discount, reason: b.discountReason ?? '' })
+    }
   }
+  discountLines.sort((a, b) => b.date.localeCompare(a.date) || b.billNo.localeCompare(a.billNo))
 
   for (const p of payments) {
     if (p.status !== 'active' || !inRange(p.date)) continue
@@ -133,7 +153,7 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
     finish(t)
     rows.push({ date, ...t })
   }
-  return { from, to, totals, days: rows }
+  return { from, to, totals, discountLines, days: rows }
 }
 
 // ---------- text for WhatsApp ----------
@@ -181,6 +201,7 @@ export function shareText(clinicName: string, r: Report, includeExpenses: boolea
   if (includeExpenses) {
     lines.push(`Expenses: ${formatPaise(t.expenses.total)}${modes(t.expenses)}`, `*Net: ${formatPaise(t.net)}*`, `Cash in hand: ${formatPaise(t.cashInHand)}`)
   }
+  if (t.discounts > 0) lines.push(`Discounts given: ${formatPaise(t.discounts)}`)
   if (t.stillDue > 0) lines.push(`Still due on these bills: ${formatPaise(t.stillDue)}`)
   return lines.join('\n')
 }
