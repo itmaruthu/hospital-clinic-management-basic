@@ -89,6 +89,8 @@ service cloud.firestore {
         && isOptionalText(d, 'address', 200)
         && isOptionalText(d, 'phone', 20)
         && isOptionalText(d, 'upiId', 60)
+        // Link read from the clinic's own UPI QR stand.
+        && (!('upiUri' in d) || (d.upiUri is string && d.upiUri.size() <= 300 && (d.upiUri == '' || d.upiUri.matches('^upi://pay[?].*'))))
         && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
         && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool);
     }

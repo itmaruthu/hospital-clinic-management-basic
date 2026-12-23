@@ -106,13 +106,14 @@ const PROFILE_LABEL: Record<keyof ClinicProfile, string> = {
   address: 'address',
   phone: 'clinic phone',
   upiId: 'UPI ID',
+  upiUri: 'UPI QR',
   sessionSplitHour: 'evening session time',
 }
 
 export async function updateClinicProfile(db: Firestore, clinicId: string, by: Actor, before: ClinicProfile, profile: ClinicProfile): Promise<void> {
   const batch = writeBatch(db)
   batch.update(clinicRef(db, clinicId), { ...profile })
-  const changed = (Object.keys(PROFILE_LABEL) as (keyof ClinicProfile)[]).filter((k) => before[k] !== profile[k])
+  const changed = (Object.keys(PROFILE_LABEL) as (keyof ClinicProfile)[]).filter((k) => (before[k] ?? '') !== (profile[k] ?? ''))
   if (changed.length) {
     const detail = changed.map((k) => (k === 'upiId' || k === 'name' || k === 'phone' ? `${PROFILE_LABEL[k]} → ${profile[k] || '(none)'}` : PROFILE_LABEL[k]))
     logInBatch(batch, db, clinicId, by, { action: 'settings.clinic', refId: clinicId, summary: `Changed ${detail.join(', ')}` })

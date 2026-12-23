@@ -68,6 +68,10 @@ describe('computeBill', () => {
     expect(none.totals).not.toHaveProperty('discountReason')
   })
 
+  it('needs an amount on every line; 0 is allowed for a free item', () => {
+    expect(computeBill([line('a', 'Dressing', '')], '').errors.lines.a).toBe('Enter the amount')
+  })
+
   it('allows a free (₹0) bill', () => {
     expect(computeBill([line('a', 'Review Visit', '0')], '').totals?.total).toBe(0)
   })

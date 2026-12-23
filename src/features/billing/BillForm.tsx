@@ -1,12 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { computeBill, formatPaise, parseRupees, rupeesText, toPaise, validateReceive, type BillTotals, type DraftItem, type PaymentMode } from '../../domain/billing'
+import { catalogWithout } from '../../domain/serviceCatalog'
 import type { Service } from '../../domain/types'
+import type { UpiPayee } from '../../domain/upi'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { TextField } from '../../ui/Field'
 import { AmountInput } from './AmountInput'
 import { ModePicker } from './ModePicker'
-import { blankLine, draftFromService } from './draft'
+import { blankLine, draftFromCatalog, draftFromService } from './draft'
+import { UpiPayButton } from './UpiQr'
 
 interface Props {
   services: Service[]
@@ -18,6 +21,12 @@ interface Props {
   fullPaymentOnly?: boolean
   /** Word on the save button: "bill" or "sale". */
   noun?: string
+  /** Offer the list of common services (OP bills), each added without a fee for the user to type. */
+  catalog?: boolean
+  /** The clinic's UPI details: when set, paying by UPI shows a QR with the amount. */
+  upi?: UpiPayee | null
+  /** Note shown in the patient's UPI app. */
+  upiNote?: string
   onSave: (totals: BillTotals, receive: { amount: number; mode: PaymentMode }) => void
 }
 
@@ -25,7 +34,8 @@ interface Props {
  * Bill builder: tap services to add them, adjust quantity/price, discount,
  * then record what was paid now (full, part, or nothing).
  */
-export function BillForm({ services, initialItems, busy, title = 'Services', fullPaymentOnly, noun = 'bill', onSave }: Props) {
+export function BillForm({ services, initialItems, busy, title = 'Services', fullPaymentOnly, noun = 'bill', catalog, upi, upiNote = '', onSave }: Props) {
+  const pickerId = useId()
   const [items, setItems] = useState<DraftItem[]>(initialItems)
   const [discount, setDiscount] = useState('')
   const [discountReason, setDiscountReason] = useState('')
@@ -52,6 +62,18 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
     })
   }
 
+  /** From the "Add a service" list: a saved service (with the clinic's fee), a common one, or a blank line. */
+  function pick(value: string) {
+    const i = value.indexOf(':')
+    const kind = value.slice(0, i)
+    const rest = value.slice(i + 1)
+    if (kind === 'saved') {
+      const s = services.find((x) => x.id === rest)
+      if (s) addService(s)
+    } else if (kind === 'common') setItems((list) => [...list, draftFromCatalog(rest)])
+    else if (kind === 'other') setItems((list) => [...list, blankLine()])
+  }
+
   function update(key: string, change: Partial<DraftItem>) {
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)))
   }
@@ -69,7 +91,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
     <form onSubmit={submit} noValidate className="space-y-4">
       <Card title={title}>
         {services.length > 0 && (
-          <div className="mb-3 flex flex-wrap gap-2" aria-label="Add a service">
+          <div className="mb-3 flex flex-wrap gap-2" aria-label="Quick add: your services">
             {services.map((s) => (
               <button
                 key={s.id}
@@ -104,6 +126,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
                         </label>
                         <input
                           id={`${i.key}-name`}
+                          autoFocus={!i.name}
                           value={i.name}
                           placeholder="What is this charge for?"
                           onChange={(e) => update(i.key, { name: e.target.value })}
@@ -133,7 +156,15 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
                       </button>
                     </div>
                     <span className="text-stone-600">×</span>
-                    <AmountInput label={`Price of ${i.name || 'charge'}`} hideLabel className="w-28" value={i.price} onValue={(v) => update(i.key, { price: v })} />
+                    <AmountInput
+                      label={`Price of ${i.name || 'charge'}`}
+                      hideLabel
+                      className="w-28"
+                      value={i.price}
+                      placeholder="Amount"
+                      autoFocus={i.focusPrice}
+                      onValue={(v) => update(i.key, { price: v })}
+                    />
                     <span className="ml-auto text-right font-semibold tabular-nums">{formatPaise(amount)}</span>
                   </div>
                   {lineError && <p className="mt-1 text-sm text-red-700">{lineError}</p>}
@@ -142,9 +173,50 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
             })}
           </ul>
         )}
-        <Button variant="ghost" className="mt-1 -ml-2" onClick={() => setItems((l) => [...l, blankLine()])}>
-          {services.length > 0 ? '+ Other charge' : '+ Add item'}
-        </Button>
+        {catalog ? (
+          <div className="mt-3">
+            <label htmlFor={pickerId} className="mb-1 block text-sm font-medium text-stone-700">
+              Add a service
+            </label>
+            <select
+              id={pickerId}
+              value=""
+              onChange={(e) => pick(e.target.value)}
+              aria-describedby={`${pickerId}-hint`}
+              className="min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+            >
+              <option value="">Choose a service…</option>
+              {services.length > 0 && (
+                <optgroup label="Your services">
+                  {services.map((s) => (
+                    <option key={s.id} value={`saved:${s.id}`}>
+                      {s.name} · {formatPaise(toPaise(s.price))}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {catalogWithout(services.map((s) => s.name)).map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.services.map((name) => (
+                    <option key={name} value={`common:${name}`}>
+                      {name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+              <optgroup label="Other">
+                <option value="other:">Something else (type the name)</option>
+              </optgroup>
+            </select>
+            <p id={`${pickerId}-hint`} className="mt-1 text-xs text-stone-600">
+              Type the amount for services without a saved fee.
+            </p>
+          </div>
+        ) : (
+          <Button variant="ghost" className="mt-1 -ml-2" onClick={() => setItems((l) => [...l, blankLine()])}>
+            {services.length > 0 ? '+ Other charge' : '+ Add item'}
+          </Button>
+        )}
       </Card>
 
       <Card>
@@ -190,6 +262,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
               </Button>
             )}
           </div>
+          {mode === 'upi' && upi && receive.amount !== null && receive.amount > 0 && <UpiPayButton payee={upi} amount={receive.amount} note={upiNote} />}
           {dueAfter !== null && dueAfter > 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-200" role="status">
               {formatPaise(dueAfter)} will be recorded as due.

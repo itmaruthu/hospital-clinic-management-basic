@@ -111,4 +111,34 @@ describe('BillForm', () => {
     expect(onSave).not.toHaveBeenCalled()
     expect(screen.getByText('Enter why the discount is given')).toBeInTheDocument()
   })
+
+  it('adds a common service from the list, with the amount left to type', async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(<BillForm services={[consult, dressing]} initialItems={[draftFromService(consult)]} catalog onSave={onSave} />)
+    const picker = screen.getByLabelText('Add a service')
+    // The clinic's own services come first, with their fees; ones it already has aren't repeated below.
+    expect(screen.getByRole('option', { name: 'Dressing · ₹150' })).toBeInTheDocument()
+    expect(screen.getAllByRole('option', { name: /^Dressing/ })).toHaveLength(1)
+
+    await user.selectOptions(picker, 'Suturing (Stitches)')
+    expect(screen.getByLabelText('Price of Suturing (Stitches)')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: /Save bill/ }))
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByText('Enter the amount')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Price of Suturing (Stitches)'), '250')
+    await user.click(screen.getByRole('button', { name: /Save bill · received ₹550/ }))
+    expect(onSave.mock.calls[0][0].items[1]).toMatchObject({ name: 'Suturing (Stitches)', serviceId: null, price: 25000 })
+  })
+
+  it('shows a UPI QR with the amount when paying by UPI', async () => {
+    const user = userEvent.setup()
+    render(<BillForm services={[consult]} initialItems={[draftFromService(consult)]} upi={{ upiId: 'clinic@okaxis', name: 'Sri Clinic' }} onSave={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /Show UPI QR/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'UPI' }))
+    await user.click(screen.getByRole('button', { name: 'Show UPI QR · ₹300' }))
+    expect(screen.getByRole('img', { name: 'UPI QR code for ₹300 to clinic@okaxis' })).toBeInTheDocument()
+    expect(screen.getByText(/only after the payment shows/)).toBeInTheDocument()
+  })
 })

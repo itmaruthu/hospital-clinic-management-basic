@@ -11,3 +11,8 @@ export function draftFromService(s: Service): DraftItem {
 export function blankLine(): DraftItem {
   return { key: newLineKey(), serviceId: null, name: '', qty: 1, price: '' }
 }
+
+/** A service picked from the common list: its name, and the amount left for the user to type. */
+export function draftFromCatalog(name: string): DraftItem {
+  return { key: newLineKey(), serviceId: null, name, qty: 1, price: '', focusPrice: true }
+}

@@ -114,8 +114,10 @@ export interface DraftItem {
   serviceId: string | null
   name: string
   qty: number
-  /** Unit price as typed, in rupees text. */
+  /** Unit price as typed, in rupees text. Blank until entered; type 0 for a free item. */
   price: string
+  /** Put the cursor in this line's amount box when it appears (a service added without a fee). */
+  focusPrice?: boolean
 }
 
 export interface BillTotals {
@@ -143,8 +145,9 @@ export function computeBill(draft: DraftItem[], discountText: string, discountRe
   const errors: DraftErrors = { lines: {} }
   const items: BillItem[] = []
   for (const d of draft) {
-    const price = parseRupees(d.price || '0')
+    const price = parseRupees(d.price)
     if (!d.name.trim()) errors.lines[d.key] = 'Enter what this charge is for'
+    else if (!d.price.trim()) errors.lines[d.key] = 'Enter the amount'
     else if (price === null) errors.lines[d.key] = 'Enter a valid price'
     else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > 99) errors.lines[d.key] = 'Quantity must be 1–99'
     else items.push({ serviceId: d.serviceId, name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })

@@ -14,6 +14,8 @@ export interface ClinicProfile {
   address: string
   phone: string
   upiId: string
+  /** The link read from the clinic's own UPI QR stand, if uploaded; keeps merchant details for payment QRs. */
+  upiUri?: string
   /** Hour (24h) when the evening OP session starts. Tokens restart at this hour. */
   sessionSplitHour: number
 }

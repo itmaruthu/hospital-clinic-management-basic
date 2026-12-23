@@ -12,6 +12,7 @@ import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 import { BillForm } from './BillForm'
 import { draftFromService } from './draft'
+import { clinicPayee } from '../../domain/upi'
 import { useActiveServices, useBillingActions, useDayBills } from './useBilling'
 
 /** Bill for an OP visit: /bill/new?visit=<visitId>. */
@@ -82,7 +83,15 @@ export function NewBillPage() {
           <Notice tone="error">{error}</Notice>
         </div>
       )}
-      <BillForm services={services} initialItems={initialItems} busy={busy} onSave={(t, r) => void save(t, r)} />
+      <BillForm
+        services={services}
+        initialItems={initialItems}
+        busy={busy}
+        catalog
+        upi={clinicPayee(clinic)}
+        upiNote={`${clinic.name} OP fee`}
+        onSave={(t, r) => void save(t, r)}
+      />
     </div>
   )
 }

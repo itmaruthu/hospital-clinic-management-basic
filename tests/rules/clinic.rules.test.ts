@@ -164,6 +164,10 @@ describe('owner settings', () => {
     const clinicId = await createClinic(db, { ...OWNER, profile })
     await assertFails(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, name: '' }))
     await assertFails(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, sessionSplitHour: 23 }))
+    // The link read from a UPI QR photo must be a UPI payment link (or empty, for none).
+    await assertFails(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, upiId: 'q1@ybl', upiUri: 'https://evil.example/pay' }))
+    await assertSucceeds(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, upiId: 'q1@ybl', upiUri: 'upi://pay?pa=q1@ybl&mc=8011' }))
+    await assertSucceeds(updateClinicProfile(db, clinicId, OWNER_A, profile, { ...profile, upiId: 'q1@ybl', upiUri: '' }))
   })
 
   it('lets the owner add and edit services, with valid prices only', async () => {

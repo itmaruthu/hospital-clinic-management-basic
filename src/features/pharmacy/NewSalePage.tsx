@@ -7,6 +7,7 @@ import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
 import { LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
+import { clinicPayee } from '../../domain/upi'
 import { useClinic } from '../auth/AuthContext'
 import { BillForm } from '../billing/BillForm'
 import { newLineKey } from '../billing/draft'
@@ -100,6 +101,8 @@ export function NewSalePage() {
             title="Items"
             noun="sale"
             fullPaymentOnly={isWalkIn(customer)}
+            upi={clinicPayee(clinic)}
+            upiNote={`${clinic.name} pharmacy`}
             busy={busy}
             onSave={(t, r) => void save(t, r)}
           />

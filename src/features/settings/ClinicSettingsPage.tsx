@@ -23,6 +23,7 @@ export function ClinicSettingsPage() {
     address: clinic.address ?? '',
     phone: clinic.phone ?? '',
     upiId: clinic.upiId ?? '',
+    upiUri: clinic.upiUri ?? '',
     sessionSplitHour: clinic.sessionSplitHour,
   }
 
