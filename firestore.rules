@@ -145,6 +145,44 @@ service cloud.firestore {
       return v is int && v >= 0 && v <= 100000000; // up to ₹10 lakh
     }
 
+    // ---------- entry dates ----------
+    // Dates come from the device, so a changed clock or a modified app could move money to
+    // another day. The server checks them against its own time, in Indian time (UTC+5:30).
+    function dayStart(d) {
+      let p = d.split('-');
+      return timestamp.date(int(p[0]), int(p[1]), int(p[2])) - duration.value(330, 'm');
+    }
+    // Not a future day. One hour of slack for a phone clock that runs a little fast at midnight.
+    function notFutureDay(d) {
+      return dayStart(d) <= request.time + duration.value(1, 'h');
+    }
+    // Today, or a past day no more than `days` before the day the server receives it.
+    // Entries saved offline reach the server later, so money entries get 2 days to sync.
+    function withinDays(d, days) {
+      return notFutureDay(d) && request.time < dayStart(d) + duration.value(days + 1, 'd');
+    }
+    function moneyDateOk(d) {
+      return withinDays(d, 2);
+    }
+
+    // ---------- plan ----------
+    // A locked clinic can still read and download everything, but not add or change records.
+    // Mirrors planAccess() in src/domain/plan.ts (7 days' grace after a paid plan ends),
+    // plus 1 day so entries saved offline just before the lock can still sync.
+    function planOpen(clinicId) {
+      let plan = get(clinicPath(clinicId)).data.plan;
+      let slack = duration.value(1, 'd');
+      return plan.status == 'trial'
+        ? request.time < plan.trialEndsAt + slack
+        : plan.status == 'active'
+          ? request.time < plan.get('paidUntil', plan.trialEndsAt) + duration.value(7, 'd') + slack
+          : false;
+    }
+    // A member who can make changes: active in the clinic, and the plan is not locked.
+    function canWrite(clinicId) {
+      return isMember(clinicId) && planOpen(clinicId);
+    }
+
     // Staff can cancel money entries for 12 hours (same-day mistakes); owners any time.
     function canCancel(clinicId, createdAt) {
       return isOwner(clinicId) || request.time < createdAt + duration.value(12, 'h');
@@ -152,7 +190,7 @@ service cloud.firestore {
 
     function validBill(d) {
       return d.keys().hasOnly(['billNo', 'kind', 'visitId', 'patientId', 'patientName', 'patientCode',
-                               'date', 'session', 'items', 'subtotal', 'discount', 'total', 'paid', 'open',
+                               'date', 'session', 'items', 'subtotal', 'discount', 'discountReason', 'total', 'paid', 'open',
                                'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
                                'createdAt', 'createdBy', 'updatedAt'])
         && d.kind in ['op', 'pharmacy']
@@ -167,6 +205,7 @@ service cloud.firestore {
         && d.items is list && d.items.size() >= 1 && d.items.size() <= 30
         && isPaise(d.subtotal) && isPaise(d.discount) && isPaise(d.total) && isPaise(d.paid)
         && d.discount <= d.subtotal
+        && isOptionalText(d, 'discountReason', 120)
         && d.total == d.subtotal - d.discount
         && d.paid <= d.total
         // `open` drives the dues list, so it must match the amounts.
@@ -362,14 +401,14 @@ service cloud.firestore {
       // ---------- patients ----------
       match /patients/{patientId} {
         allow read: if isMember(clinicId);
-        allow create: if isMember(clinicId)
+        allow create: if canWrite(clinicId)
           && validPatient(request.resource.data)
           && request.resource.data.code is string
           && request.resource.data.code.matches('^P-[0-9]{4,}$')
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
-        allow update: if isMember(clinicId)
+        allow update: if canWrite(clinicId)
           && validPatient(request.resource.data)
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['code', 'createdAt', 'createdBy'])
           && request.resource.data.updatedAt == request.time;
@@ -380,7 +419,7 @@ service cloud.firestore {
       // ---------- OP visits (token queue) ----------
       match /visits/{visitId} {
         allow read: if isMember(clinicId);
-        allow create: if isMember(clinicId)
+        allow create: if canWrite(clinicId)
           && validVisit(request.resource.data)
           && request.resource.data.status == 'waiting'
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
@@ -388,7 +427,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
         // Only the status and the reason for visit change after a token is given.
-        allow update: if isMember(clinicId)
+        allow update: if canWrite(clinicId)
           && validVisit(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'updatedAt'])
           && request.resource.data.updatedAt == request.time;
@@ -402,9 +441,12 @@ service cloud.firestore {
       match /bills/{billId} {
         allow read: if isMember(clinicId);
 
-        allow create: if isMember(clinicId)
+        allow create: if canWrite(clinicId)
           && validBill(request.resource.data)
           && request.resource.data.status == 'active'
+          && moneyDateOk(request.resource.data.date)
+          // A discount needs a reason, so it shows up in the day close with why it was given.
+          && (request.resource.data.discount == 0 || isShortText(request.resource.data.get('discountReason', ''), 120))
           && (
             // a registered patient
             (request.resource.data.patientId != ''
@@ -424,7 +466,7 @@ service cloud.firestore {
             || firstPaymentMatches(clinicId, billId, request.resource.data)
           );
 
-        allow update: if isMember(clinicId)
+        allow update: if canWrite(clinicId)
           && validBill(request.resource.data)
           && request.resource.data.updatedAt == request.time
           && (paymentChange(clinicId, billId) || billCancel(clinicId, billId));
@@ -436,9 +478,10 @@ service cloud.firestore {
       match /payments/{paymentId} {
         allow read: if isMember(clinicId);
 
-        allow create: if isMember(clinicId)
+        allow create: if canWrite(clinicId)
           && validPayment(request.resource.data)
           && request.resource.data.status == 'active'
+          && moneyDateOk(request.resource.data.date)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && getAfter(billPath(clinicId, request.resource.data.billId)).data.lastPaymentId == paymentId
@@ -447,7 +490,7 @@ service cloud.firestore {
                paidBefore(clinicId, request.resource.data.billId) + request.resource.data.amount;
 
         // Only cancelling, with a reason, and taking the amount off the bill.
-        allow update: if isMember(clinicId)
+        allow update: if canWrite(clinicId)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt'])
           && resource.data.status == 'active'
@@ -471,14 +514,17 @@ service cloud.firestore {
           || (isMember(clinicId) && resource.data.createdBy == request.auth.uid);
 
         allow create: if canAddExpense(clinicId)
+          && planOpen(clinicId)
           && validExpense(request.resource.data)
+          // Owners record past bills (last week's rent); staff only recent ones.
+          && (isOwner(clinicId) ? notFutureDay(request.resource.data.date) : withinDays(request.resource.data.date, 7))
           && request.resource.data.status == 'active'
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
           && request.resource.data.createdAt == request.time;
 
         // Only cancelling, with a reason: staff their own entries within 12 hours, owners any.
-        allow update: if isMember(clinicId)
+        allow update: if canWrite(clinicId)
           && (isOwner(clinicId) || resource.data.createdBy == request.auth.uid)
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'cancelReason', 'cancelledBy', 'cancelledAt'])
@@ -497,7 +543,7 @@ service cloud.firestore {
       // Append-only: written in the same batch as the change it describes; owners read it.
       match /audit/{entryId} {
         allow read: if isOwner(clinicId);
-        allow create: if isMember(clinicId)
+        allow create: if canWrite(clinicId)
           && request.resource.data.keys().hasOnly(['action', 'summary', 'refId', 'amount', 'reason', 'by', 'byName', 'at'])
           && request.resource.data.action in ['payment.cancel', 'bill.cancel', 'expense.cancel', 'patient.edit',
                'token.cancel', 'token.restore', 'staff.invite', 'staff.inviteCancel', 'staff.access',
@@ -518,10 +564,10 @@ service cloud.firestore {
       // Running numbers (patient codes, OP tokens). Only ever goes up by one.
       match /counters/{counterId} {
         allow read: if isMember(clinicId) || isAdmin();
-        allow create: if isMember(clinicId)
+        allow create: if canWrite(clinicId)
           && request.resource.data.keys().hasOnly(['value'])
           && request.resource.data.value == 1;
-        allow update: if isMember(clinicId)
+        allow update: if canWrite(clinicId)
           && request.resource.data.keys().hasOnly(['value'])
           && request.resource.data.value == resource.data.value + 1;
         allow delete: if false;

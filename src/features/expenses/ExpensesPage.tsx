@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/PageHeader'
-import { formatPaise, MODE_LABEL, PAYMENT_MODES } from '../../domain/billing'
+import { formatPaise, MODE_LABEL, modeBreakdown } from '../../domain/billing'
 import { addDays, CATEGORY_LABEL, EXPENSE_CATEGORIES, expenseTotals, monthStart, type Expense } from '../../domain/expenses'
 import { sessionKeyFor } from '../../lib/session'
 import { useNow } from '../../lib/useNow'
 import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
+import { Stat, Stats } from '../../ui/Stats'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 import { ReasonPrompt } from '../billing/ReasonPrompt'
@@ -98,8 +99,8 @@ export function ExpensesPage() {
         </div>
       )}
 
-      <div className="mb-4 flex items-center justify-between gap-2 rounded-xl bg-white p-1 ring-1 ring-slate-200">
-        <button type="button" aria-label="Previous day" className="h-11 w-11 rounded-lg text-xl hover:bg-slate-100" onClick={() => go(addDays(date, -1))}>
+      <div className="mb-4 flex items-center justify-between gap-2 rounded-lg bg-white p-1 border border-stone-200">
+        <button type="button" aria-label="Previous day" className="h-11 w-11 rounded-lg text-xl hover:bg-stone-100" onClick={() => go(addDays(date, -1))}>
           ‹
         </button>
         <p className="font-semibold" aria-live="polite">
@@ -109,57 +110,48 @@ export function ExpensesPage() {
           type="button"
           aria-label="Next day"
           disabled={date >= today}
-          className="h-11 w-11 rounded-lg text-xl hover:bg-slate-100 disabled:text-slate-300 disabled:hover:bg-transparent"
+          className="h-11 w-11 rounded-lg text-xl hover:bg-stone-100 disabled:text-stone-300 disabled:hover:bg-transparent"
           onClick={() => go(addDays(date, 1))}
         >
           ›
         </button>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat="Spent">
-          <p className="text-xs text-slate-500">Spent {date === today ? 'today' : 'this day'}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(dayTotals.total)}</p>
-          <p className="mt-0.5 truncate text-xs text-slate-500">
-            {PAYMENT_MODES.filter((m) => dayTotals.byMode[m] > 0)
-              .map((m) => `${MODE_LABEL[m]} ${formatPaise(dayTotals.byMode[m])}`)
-              .join(' · ')}
-          </p>
-        </div>
-        <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200" data-stat="Month">
-          <p className="text-xs text-slate-500">{monthLabel(date)} so far</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{formatPaise(monthTotals.total)}</p>
-        </div>
-      </div>
+      <Stats count={2} className="mb-4">
+        <Stat name="Spent" label={`Spent ${date === today ? 'today' : 'this day'}`} value={formatPaise(dayTotals.total)}>
+          {modeBreakdown(dayTotals.byMode)}
+        </Stat>
+        <Stat name="Month" label={`${monthLabel(date)} so far`} value={formatPaise(monthTotals.total)} />
+      </Stats>
 
       <Card title="Entries" className="mb-4">
         {day === undefined ? (
-          <p className="py-2 text-sm text-slate-500">Loading…</p>
+          <p className="py-2 text-sm text-stone-600">Loading…</p>
         ) : day.length === 0 ? (
-          <p className="py-2 text-sm text-slate-500">No expenses on this day.</p>
+          <p className="py-2 text-sm text-stone-600">No expenses on this day.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {day.map((e) => {
               const detail = [e.paidTo, e.note].filter(Boolean).join(' · ')
               return (
                 <li key={e.id} className="py-2.5">
                   <div className="flex items-start gap-3">
-                    <div className={`min-w-0 flex-1 ${e.status === 'cancelled' ? 'text-slate-400 line-through' : ''}`}>
+                    <div className={`min-w-0 flex-1 ${e.status === 'cancelled' ? 'text-stone-600 line-through' : ''}`}>
                       <p className="font-medium">{CATEGORY_LABEL[e.category]}</p>
-                      <p className="text-sm text-slate-500">
+                      <p className="text-sm text-stone-600">
                         {MODE_LABEL[e.mode]}
                         {detail && ` · ${detail}`}
                         {isOwner && e.createdBy !== user.uid && ` · by ${e.createdByName}`}
                       </p>
                     </div>
-                    <span className={`font-semibold tabular-nums ${e.status === 'cancelled' ? 'text-slate-400 line-through' : ''}`}>{formatPaise(e.amount)}</span>
+                    <span className={`font-semibold tabular-nums ${e.status === 'cancelled' ? 'text-stone-600 line-through' : ''}`}>{formatPaise(e.amount)}</span>
                     {e.status === 'active' && ownCancelWindow(e) && cancelling !== e.id && (
                       <Button variant="ghost" aria-label={`Cancel ${CATEGORY_LABEL[e.category]} ${formatPaise(e.amount)}`} onClick={() => setCancelling(e.id)}>
                         Cancel
                       </Button>
                     )}
                   </div>
-                  {e.status === 'cancelled' && <p className="text-xs text-slate-500">Cancelled: {e.cancelReason}</p>}
+                  {e.status === 'cancelled' && <p className="text-xs text-stone-600">Cancelled: {e.cancelReason}</p>}
                   {cancelling === e.id && (
                     <ReasonPrompt
                       label={`Why cancel this ${formatPaise(e.amount)} expense?`}
@@ -187,7 +179,7 @@ export function ExpensesPage() {
                     <span>{CATEGORY_LABEL[c]}</span>
                     <span className="tabular-nums">{formatPaise(amount)}</span>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-slate-100">
+                  <div className="mt-1 h-1.5 rounded-full bg-stone-100">
                     <div className="h-1.5 rounded-full bg-brand-600" style={{ width: `${Math.max(2, (amount / monthTotals.total) * 100)}%` }} />
                   </div>
                 </li>

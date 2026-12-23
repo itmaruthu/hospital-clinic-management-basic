@@ -74,7 +74,7 @@ export function PatientsPage() {
           placeholder="Name, mobile number or P-0001"
           value={text}
           onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
-          className="block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base shadow-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+          className="block min-h-12 w-full rounded-lg border border-stone-300 bg-white px-4 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
         />
       </div>
 
@@ -85,19 +85,19 @@ export function PatientsPage() {
       )}
 
       {text.trim() && parsed.kind === 'none' && debounced === text.trim() && (
-        <p className="mb-4 text-sm text-slate-500">Type at least 3 digits of the number, or a name.</p>
+        <p className="mb-4 text-sm text-stone-600">Type at least 3 digits of the number, or a name.</p>
       )}
 
       {searching ? (
         <Card>
           {current === null ? (
-            <p className="py-2 text-sm text-slate-500" role="status">
+            <p className="py-2 text-sm text-stone-600" role="status">
               Searching…
             </p>
           ) : current.length === 0 ? (
             <div className="py-4 text-center">
               <p className="font-medium">No patient found for “{text.trim()}”</p>
-              <p className="mt-1 mb-4 text-sm text-slate-500">
+              <p className="mt-1 mb-4 text-sm text-stone-600">
                 {online
                   ? 'Check the spelling or number, or register them now.'
                   : 'You are offline, so only patients already opened on this device can be found.'}
@@ -111,10 +111,10 @@ export function PatientsPage() {
             </div>
           ) : (
             <>
-              <p className="mb-1 text-xs text-slate-500">
+              <p className="mb-1 text-xs text-stone-600">
                 {current.length} found{current.length >= 25 ? ' (showing first 25, type more to narrow down)' : ''}
               </p>
-              <ul className="-mx-1 divide-y divide-slate-100 md:-mx-2">
+              <ul className="-mx-1 divide-y divide-stone-100 md:-mx-2">
                 {current.map((p) => (
                   <PatientRow key={p.id} patient={p} />
                 ))}
@@ -125,11 +125,11 @@ export function PatientsPage() {
       ) : (
         <Card title="Recently registered">
           {recent === null ? (
-            <p className="text-sm text-slate-500">Loading…</p>
+            <p className="text-sm text-stone-600">Loading…</p>
           ) : recent.length === 0 ? (
             <div className="py-4 text-center">
               <p className="font-medium">No patients yet</p>
-              <p className="mt-1 mb-4 text-sm text-slate-500">Register your first patient to start the digital register.</p>
+              <p className="mt-1 mb-4 text-sm text-stone-600">Register your first patient to start the digital register.</p>
               <Link
                 to="/patients/new"
                 className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
@@ -138,7 +138,7 @@ export function PatientsPage() {
               </Link>
             </div>
           ) : (
-            <ul className="-mx-1 divide-y divide-slate-100 md:-mx-2">
+            <ul className="-mx-1 divide-y divide-stone-100 md:-mx-2">
               {recent.map((p) => (
                 <PatientRow key={p.id} patient={p} />
               ))}

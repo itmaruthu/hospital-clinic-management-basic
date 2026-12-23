@@ -65,7 +65,7 @@ let page
   await openMore(owner, 'Help & feedback')
   await owner.getByLabel(/What is slow, confusing/).fill('Please add a printed receipt')
   await owner.getByRole('button', { name: 'Send feedback' }).click()
-  await owner.getByText(/Thank you!/).waitFor({ timeout: 10000 })
+  await owner.getByText(/Sent\. Thank you\./).waitFor({ timeout: 10000 })
   check(/\d+\.\d+\.\d+/.test(await owner.locator('[data-version]').innerText()), 'help page shows the app version')
   await owner.screenshot({ path: SHOTS + 'help.png' })
 

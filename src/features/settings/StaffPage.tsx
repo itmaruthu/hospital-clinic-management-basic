@@ -80,16 +80,16 @@ export function StaffPage() {
       )}
 
       <Card className="mb-4">
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-stone-100">
           {sorted.map((m) => {
             const isSelf = m.uid === user.uid
             return (
               <li key={m.uid} className={`flex flex-wrap items-center gap-3 py-3 ${m.active ? '' : 'opacity-60'}`}>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">
-                    {m.name} {isSelf && <span className="text-sm font-normal text-slate-500">(you)</span>}
+                    {m.name} {isSelf && <span className="text-sm font-normal text-stone-600">(you)</span>}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-stone-600">
                     {formatPhone(m.phone)} · {m.role === 'owner' ? 'Owner' : 'Staff'}
                     {!m.active && ' · Access off'}
                   </p>
@@ -111,7 +111,7 @@ export function StaffPage() {
             <li key={inv.phone} className="flex flex-wrap items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{inv.name}</p>
-                <p className="text-xs text-slate-500">{formatPhone(inv.phone)} · Invited, not joined yet</p>
+                <p className="text-xs text-stone-600">{formatPhone(inv.phone)} · Invited, not joined yet</p>
               </div>
               <Button variant="secondary" onClick={() => db && void write(cancelInvite(db, clinic.id, actor, inv), 'Invite cancelled.')}>
                 Cancel invite
@@ -122,7 +122,7 @@ export function StaffPage() {
       </Card>
 
       <Card title="Invite staff">
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-3 text-sm text-stone-600">
           They sign in with this mobile number and join your clinic automatically. Staff can register patients and take payments,
           but cannot change settings.
         </p>
@@ -162,7 +162,7 @@ export function StaffPage() {
           />
           <span>
             <span className="block font-medium">Staff can record expenses</span>
-            <span className="block text-sm text-slate-500">They see only the expenses they entered; salaries and rent stay private to you.</span>
+            <span className="block text-sm text-stone-600">They see only the expenses they entered; salaries and rent stay private to you.</span>
           </span>
         </label>
       </Card>

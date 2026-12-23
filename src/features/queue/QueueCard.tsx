@@ -2,23 +2,16 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Bill } from '../../domain/billing'
 import { patientSummary } from '../../domain/patients'
-import { STATUS_LABEL, type Visit, type VisitStatus } from '../../domain/visits'
+import type { Visit, VisitStatus } from '../../domain/visits'
 import { formatLocalPhone } from '../../lib/format'
 import { Button } from '../../ui/Button'
 import { BillStateBadge } from '../billing/BillStateBadge'
 
-const STATUS_STYLE: Record<VisitStatus, string> = {
-  waiting: 'bg-amber-50 text-amber-800 ring-amber-200',
-  with_doctor: 'bg-sky-50 text-sky-800 ring-sky-200',
-  done: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',
-}
-
 const TOKEN_STYLE: Record<VisitStatus, string> = {
   waiting: 'bg-brand-50 text-brand-800',
-  with_doctor: 'bg-sky-600 text-white',
-  done: 'bg-slate-100 text-slate-500',
-  cancelled: 'bg-slate-100 text-slate-400 line-through',
+  with_doctor: 'bg-brand-700 text-white',
+  done: 'bg-stone-100 text-stone-600',
+  cancelled: 'bg-stone-100 text-stone-600 line-through',
 }
 
 interface Props {
@@ -42,33 +35,35 @@ export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
   }
 
   return (
-    <li className={`rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 md:p-4 ${muted ? 'opacity-75' : ''}`}>
+    <li className={`rounded-lg border border-stone-200 bg-white p-3 md:p-4 ${muted ? 'bg-stone-50' : ''}`}>
       <div className="flex items-start gap-3">
         <div
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-bold tabular-nums ${TOKEN_STYLE[visit.status]}`}
-          aria-label={`Token ${visit.token}`}
         >
+          <span className="sr-only">Token </span>
           {visit.token}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <Link to={`/patients/${visit.patientId}`} className="min-w-0 truncate font-semibold hover:underline">
               {visit.patientName}
-              {summary && (
-                <>
-                  {' '}
-                  <span className="ml-1 text-sm font-normal text-slate-500">{summary}</span>
-                </>
-              )}
+              {summary && <span className="ml-1.5 text-sm font-normal text-stone-600">{summary}</span>}
             </Link>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${STATUS_STYLE[visit.status]}`}>
-              {STATUS_LABEL[visit.status]}
-            </span>
+            {visit.status === 'waiting' && !confirmCancel && (
+              <button type="button" onClick={() => setConfirmCancel(true)} className="-my-2.5 -mr-2 min-h-11 shrink-0 px-2 text-sm text-stone-600 hover:text-red-700">
+                Cancel
+              </button>
+            )}
           </div>
-          <p className="truncate text-sm text-slate-500">
+          <p className="truncate text-sm text-stone-600">
             {visit.patientCode}
             {visit.patientPhone && ` · ${formatLocalPhone(visit.patientPhone)}`}
           </p>
+          {bill && (
+            <Link to={`/bills/${bill.id}`} className="mt-1 flex min-h-8 w-fit items-center gap-2 text-sm font-medium text-brand-700 hover:underline">
+              {bill.billNo} <BillStateBadge bill={bill} />
+            </Link>
+          )}
 
           {editing ? (
             <div className="mt-2 flex gap-2">
@@ -89,14 +84,14 @@ export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
                     setEditing(false)
                   }
                 }}
-                className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
               />
               <Button variant="secondary" onClick={saveReason}>
                 Save
               </Button>
             </div>
           ) : visit.complaint ? (
-            <button type="button" onClick={() => setEditing(true)} className="mt-1 block text-left text-sm text-slate-700 hover:underline">
+            <button type="button" onClick={() => setEditing(true)} className="mt-1 block text-left text-sm text-stone-700 hover:underline">
               {visit.complaint}
             </button>
           ) : (
@@ -109,29 +104,10 @@ export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
         </div>
       </div>
 
-      {visit.status !== 'cancelled' && (
-        <div className="mt-2 flex items-center justify-end gap-2">
-          {bill ? (
-            <Link to={`/bills/${bill.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand-700" aria-label={`Open bill ${bill.billNo}`}>
-              {bill.billNo} <BillStateBadge bill={bill} />
-            </Link>
-          ) : (
-            <Link
-              to={`/bill/new?visit=${visit.id}`}
-              className={`inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${
-                visit.status === 'done' ? 'bg-brand-700 text-white hover:bg-brand-800' : 'bg-white text-brand-700 ring-1 ring-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              Bill
-            </Link>
-          )}
-        </div>
-      )}
-
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         {confirmCancel ? (
           <>
-            <span className="mr-auto self-center text-sm text-slate-700">Cancel token {visit.token}?</span>
+            <span className="mr-auto text-sm text-stone-700">Cancel token {visit.token}?</span>
             <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
               Keep
             </Button>
@@ -145,27 +121,42 @@ export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
               Cancel token
             </Button>
           </>
-        ) : visit.status === 'waiting' ? (
-          <>
-            <Button variant="ghost" className="mr-auto" onClick={() => setConfirmCancel(true)}>
-              Cancel
-            </Button>
-            <Button variant="secondary" onClick={() => onStatus('done')}>
-              Mark done
-            </Button>
-            <Button onClick={() => onStatus('with_doctor')}>Call in</Button>
-          </>
-        ) : visit.status === 'with_doctor' ? (
-          <>
-            <Button variant="secondary" onClick={() => onStatus('waiting')}>
-              Back to waiting
-            </Button>
-            <Button onClick={() => onStatus('done')}>Mark done</Button>
-          </>
         ) : (
-          <Button variant="ghost" onClick={() => onStatus('waiting')}>
-            {visit.status === 'done' ? 'Undo done' : 'Restore token'}
-          </Button>
+          <>
+            {!bill && visit.status !== 'cancelled' && (
+              <Link
+                to={`/bill/new?visit=${visit.id}`}
+                className={`mr-auto inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${
+                  visit.status === 'done' ? 'bg-brand-700 text-white hover:bg-brand-800' : 'border border-stone-300 bg-white text-brand-700 hover:bg-stone-50'
+                }`}
+              >
+                Bill
+              </Link>
+            )}
+            {visit.status === 'waiting' ? (
+              <>
+                <Button variant="secondary" compact onClick={() => onStatus('done')}>
+                  Mark done
+                </Button>
+                <Button compact onClick={() => onStatus('with_doctor')}>
+                  Call in
+                </Button>
+              </>
+            ) : visit.status === 'with_doctor' ? (
+              <>
+                <Button variant="secondary" compact onClick={() => onStatus('waiting')}>
+                  Back to waiting
+                </Button>
+                <Button compact onClick={() => onStatus('done')}>
+                  Mark done
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" onClick={() => onStatus('waiting')}>
+                {visit.status === 'done' ? 'Undo done' : 'Restore token'}
+              </Button>
+            )}
+          </>
         )}
       </div>
     </li>

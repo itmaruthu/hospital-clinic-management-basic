@@ -25,7 +25,7 @@ function renderCard(status: VisitStatus, complaint = '', bill?: Bill) {
 describe('QueueCard', () => {
   it('shows the token and calls a waiting patient in', async () => {
     const { onStatus, user } = renderCard('waiting')
-    expect(screen.getByLabelText('Token 7')).toHaveTextContent('7')
+    expect(screen.getByText('Token', { exact: false }).parentElement).toHaveTextContent('Token 7')
     await user.click(screen.getByRole('button', { name: 'Call in' }))
     expect(onStatus).toHaveBeenCalledWith('with_doctor')
   })
@@ -75,7 +75,7 @@ describe('QueueCard', () => {
 
   it('shows what is due on a billed visit', () => {
     renderCard('done', '', { id: 'b1', billNo: 'B-0003', total: 50000, paid: 20000, status: 'active' } as Bill)
-    const link = screen.getByRole('link', { name: 'Open bill B-0003' })
+    const link = screen.getByRole('link', { name: /B-0003/ })
     expect(link).toHaveAttribute('href', '/bills/b1')
     expect(link).toHaveTextContent('Due ₹300')
   })

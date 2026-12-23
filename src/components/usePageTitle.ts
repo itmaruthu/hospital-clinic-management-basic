@@ -1,0 +1,41 @@
+import { useEffect } from 'react'
+import { matchPath, useLocation } from 'react-router-dom'
+import { APP_NAME } from '../config/app'
+
+// Generic names only: a patient's name in the tab title would end up in the
+// browser history of a shared reception computer.
+const TITLES: [pattern: string, title: string][] = [
+  ['/', 'Today'],
+  ['/patients', 'Patients'],
+  ['/patients/new', 'New patient'],
+  ['/patients/:id/edit', 'Edit patient'],
+  ['/patients/:id', 'Patient'],
+  ['/bill/new', 'New bill'],
+  ['/bills/:id', 'Bill'],
+  ['/pharmacy', 'Pharmacy'],
+  ['/pharmacy/new', 'New sale'],
+  ['/dues', 'Dues'],
+  ['/expenses', 'Expenses'],
+  ['/expenses/new', 'Add expense'],
+  ['/reports', 'Reports'],
+  ['/activity', 'Activity log'],
+  ['/help', 'Help'],
+  ['/more', 'More'],
+  ['/settings/clinic', 'Clinic details'],
+  ['/settings/services', 'Services & fees'],
+  ['/settings/backup', 'Backup'],
+  ['/settings/staff', 'Staff'],
+]
+
+export function pageTitle(pathname: string): string {
+  const hit = TITLES.find(([pattern]) => matchPath(pattern, pathname))
+  return hit ? `${hit[1]} · ${APP_NAME}` : APP_NAME
+}
+
+/** Keeps the browser tab title in step with the screen (WCAG 2.4.2 Page Titled). */
+export function usePageTitle() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    document.title = pageTitle(pathname)
+  }, [pathname])
+}

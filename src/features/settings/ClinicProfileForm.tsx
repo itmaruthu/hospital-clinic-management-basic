@@ -10,17 +10,18 @@ const SPLIT_HOURS = Array.from({ length: 9 }, (_, i) => 10 + i).map((h) => ({
   label: `${h > 12 ? h - 12 : h}:00 ${h >= 12 ? 'PM' : 'AM'}`,
 }))
 
-
 interface Props {
   initial: ClinicProfile
   submitLabel: string
   busy?: boolean
   /** On sign-up the specialty loads default services; later changes don't. */
   specialtyHint?: string
+  /** Sign-up shows only the required fields first; the rest can wait (they are all in Settings). */
+  foldOptional?: boolean
   onSubmit: (profile: ClinicProfile) => void
 }
 
-export function ClinicProfileForm({ initial, submitLabel, busy, specialtyHint, onSubmit }: Props) {
+export function ClinicProfileForm({ initial, submitLabel, busy, specialtyHint, foldOptional, onSubmit }: Props) {
   const [form, setForm] = useState<ClinicProfile>(initial)
   const [errors, setErrors] = useState<FieldErrors<ClinicProfile>>({})
   const [touched, setTouched] = useState<Partial<Record<keyof ClinicProfile, boolean>>>({})
@@ -47,34 +48,10 @@ export function ClinicProfileForm({ initial, submitLabel, busy, specialtyHint, o
   }
 
   const err = (k: keyof ClinicProfile) => (touched[k] ? errors[k] : undefined)
+  const optionalError = Boolean(err('address') || err('phone') || err('upiId'))
 
-  return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
-      <TextField
-        label="Clinic name"
-        value={form.name}
-        onChange={(e) => set('name', e.target.value)}
-        onBlur={() => blur('name')}
-        error={err('name')}
-        autoComplete="organization"
-        placeholder="Sri Lakshmi Clinic"
-      />
-      <TextField
-        label="Doctor's name"
-        value={form.doctorName}
-        onChange={(e) => set('doctorName', e.target.value)}
-        onBlur={() => blur('doctorName')}
-        error={err('doctorName')}
-        autoComplete="name"
-        placeholder="Dr. Priya Raman"
-      />
-      <SelectField
-        label="Specialty"
-        value={form.specialty}
-        onChange={(e) => set('specialty', e.target.value as ClinicProfile['specialty'])}
-        options={SPECIALTIES.map((s) => ({ value: s.id, label: s.label }))}
-        hint={specialtyHint}
-      />
+  const optionalFields = (
+    <>
       <TextField
         label="Address (optional)"
         value={form.address}
@@ -114,6 +91,49 @@ export function ClinicProfileForm({ initial, submitLabel, busy, specialtyHint, o
         options={SPLIT_HOURS}
         hint="Token numbers restart from 1 for the evening session"
       />
+    </>
+  )
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <TextField
+        label="Clinic name"
+        value={form.name}
+        onChange={(e) => set('name', e.target.value)}
+        onBlur={() => blur('name')}
+        error={err('name')}
+        autoComplete="organization"
+        placeholder="Sri Lakshmi Clinic"
+      />
+      <TextField
+        label="Doctor's name"
+        value={form.doctorName}
+        onChange={(e) => set('doctorName', e.target.value)}
+        onBlur={() => blur('doctorName')}
+        error={err('doctorName')}
+        autoComplete="name"
+        placeholder="Dr. Priya Raman"
+      />
+      <SelectField
+        label="Specialty"
+        value={form.specialty}
+        onChange={(e) => set('specialty', e.target.value as ClinicProfile['specialty'])}
+        options={SPECIALTIES.map((s) => ({ value: s.id, label: s.label }))}
+        hint={specialtyHint}
+      />
+      {foldOptional ? (
+        <details className="group rounded-lg border border-stone-200" open={optionalError || undefined}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium text-brand-700">
+            <span aria-hidden className="transition-transform group-open:rotate-90">
+              ›
+            </span>
+            Add address, UPI ID and session time (optional)
+          </summary>
+          <div className="space-y-4 px-3 pt-1 pb-4">{optionalFields}</div>
+        </details>
+      ) : (
+        optionalFields
+      )}
       <Button type="submit" full busy={busy}>
         {submitLabel}
       </Button>

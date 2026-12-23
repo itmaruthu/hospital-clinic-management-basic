@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { computeBill, formatPaise, rupeesText, toPaise, validateReceive, type BillTotals, type DraftItem, type PaymentMode } from '../../domain/billing'
+import { computeBill, formatPaise, parseRupees, rupeesText, toPaise, validateReceive, type BillTotals, type DraftItem, type PaymentMode } from '../../domain/billing'
 import type { Service } from '../../domain/types'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
+import { TextField } from '../../ui/Field'
 import { AmountInput } from './AmountInput'
 import { ModePicker } from './ModePicker'
 import { blankLine, draftFromService } from './draft'
@@ -27,11 +28,13 @@ interface Props {
 export function BillForm({ services, initialItems, busy, title = 'Services', fullPaymentOnly, noun = 'bill', onSave }: Props) {
   const [items, setItems] = useState<DraftItem[]>(initialItems)
   const [discount, setDiscount] = useState('')
+  const [discountReason, setDiscountReason] = useState('')
   const [received, setReceived] = useState<string | null>(null) // null = follow the total
   const [mode, setMode] = useState<PaymentMode>('cash')
   const [submitted, setSubmitted] = useState(false)
 
-  const { totals, errors } = computeBill(items, discount)
+  const { totals, errors } = computeBill(items, discount, discountReason)
+  const hasDiscount = (parseRupees(discount) ?? 0) > 0
   const total = totals?.total ?? 0
   const receivedText = received ?? rupeesText(total)
   const checked = validateReceive(receivedText, total)
@@ -56,7 +59,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
   function submit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (!totals || receive.amount === null) return
+    if (!totals || errors.discountReason || receive.amount === null) return
     onSave(totals, { amount: receive.amount, mode })
   }
 
@@ -81,11 +84,11 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
         )}
 
         {items.length === 0 ? (
-          <p className={`text-sm ${showErr && errors.items ? 'text-red-700' : 'text-slate-500'}`}>
+          <p className={`text-sm ${showErr && errors.items ? 'text-red-700' : 'text-stone-600'}`}>
             {showErr && errors.items ? errors.items : services.length > 0 ? 'Tap a service above to add it.' : 'Add an item below.'}
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {items.map((i) => {
               const lineError = showErr ? errors.lines[i.key] : undefined
               const amount = toPaise(Number(i.price) || 0) * i.qty
@@ -104,7 +107,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
                           value={i.name}
                           placeholder="What is this charge for?"
                           onChange={(e) => update(i.key, { name: e.target.value })}
-                          className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+                          className="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                         />
                       </div>
                     )}
@@ -112,13 +115,13 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
                       type="button"
                       aria-label={`Remove ${i.name || 'charge'}`}
                       onClick={() => setItems((l) => l.filter((x) => x.key !== i.key))}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl text-slate-400 hover:bg-slate-100 hover:text-red-700"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl text-stone-600 hover:bg-stone-100 hover:text-red-700"
                     >
                       ×
                     </button>
                   </div>
                   <div className="mt-2 flex items-center gap-2">
-                    <div className="flex items-center rounded-lg ring-1 ring-slate-300" role="group" aria-label={`Quantity of ${i.name || 'charge'}`}>
+                    <div className="flex items-center rounded-lg ring-1 ring-stone-300" role="group" aria-label={`Quantity of ${i.name || 'charge'}`}>
                       <button type="button" aria-label="Decrease quantity" className="h-11 w-10 text-lg" onClick={() => update(i.key, { qty: Math.max(1, i.qty - 1) })}>
                         −
                       </button>
@@ -129,7 +132,7 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
                         +
                       </button>
                     </div>
-                    <span className="text-slate-400">×</span>
+                    <span className="text-stone-600">×</span>
                     <AmountInput label={`Price of ${i.name || 'charge'}`} hideLabel className="w-28" value={i.price} onValue={(v) => update(i.key, { price: v })} />
                     <span className="ml-auto text-right font-semibold tabular-nums">{formatPaise(amount)}</span>
                   </div>
@@ -147,16 +150,29 @@ export function BillForm({ services, initialItems, busy, title = 'Services', ful
       <Card>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <dt className="text-slate-600">Subtotal</dt>
+            <dt className="text-stone-600">Subtotal</dt>
             <dd className="tabular-nums">{formatPaise(totals?.subtotal ?? 0)}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <dt className="text-slate-600">Discount</dt>
+            <dt className="text-stone-600">Discount</dt>
             <dd>
               <AmountInput label="Discount" hideLabel className="w-32" value={discount} onValue={setDiscount} placeholder="0" error={errors.discount} />
             </dd>
           </div>
-          <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-semibold">
+          {hasDiscount && (
+            <div>
+              <TextField
+                label="Reason for discount"
+                value={discountReason}
+                maxLength={120}
+                placeholder="e.g. Staff family, follow-up visit"
+                hint="Shown to the owner in the day close."
+                onChange={(e) => setDiscountReason(e.target.value)}
+                error={showErr ? errors.discountReason : undefined}
+              />
+            </div>
+          )}
+          <div className="flex justify-between border-t border-stone-200 pt-2 text-lg font-semibold">
             <dt>Total</dt>
             <dd className="tabular-nums">{formatPaise(total)}</dd>
           </div>

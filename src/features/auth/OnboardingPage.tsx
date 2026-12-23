@@ -73,12 +73,12 @@ export function OnboardingPage({ user }: { user: AppUser }) {
       {invites.length > 0 && !creating && (
         <>
           <h1 className="text-2xl font-semibold">You have been invited</h1>
-          <p className="mt-1 mb-5 text-sm text-slate-600">Join the clinic to start registering patients.</p>
+          <p className="mt-1 mb-5 text-sm text-stone-600">Join the clinic to start registering patients.</p>
           <div className="space-y-3">
             {invites.map((inv) => (
               <Card key={inv.clinicId}>
                 <p className="font-semibold">{inv.clinicName}</p>
-                <p className="mt-0.5 text-sm text-slate-600">Invited as {inv.role === 'owner' ? 'Owner' : 'Staff'} · {inv.name}</p>
+                <p className="mt-0.5 text-sm text-stone-600">Invited as {inv.role === 'owner' ? 'Owner' : 'Staff'} · {inv.name}</p>
                 <Button className="mt-3" full busy={busy === inv.clinicId} disabled={!online || busy !== null} onClick={() => void join(inv)}>
                   Join {inv.clinicName}
                 </Button>
@@ -94,8 +94,8 @@ export function OnboardingPage({ user }: { user: AppUser }) {
       {showForm && (
         <>
           <h1 className="text-2xl font-semibold">Set up your clinic</h1>
-          <p className="mt-1 mb-5 text-sm text-slate-600">
-            Takes about a minute. Free for 30 days. You can change all of this later in Settings.
+          <p className="mt-1 mb-5 text-sm text-stone-600">
+            Three details to start. Free for 30 days. You can change all of this later in Settings.
           </p>
           <Card>
             <ClinicProfileForm
@@ -103,13 +103,14 @@ export function OnboardingPage({ user }: { user: AppUser }) {
               submitLabel="Create clinic"
               busy={busy === 'create'}
               specialtyHint="Loads common services and fees for this specialty. You can edit them later."
+              foldOptional
               onSubmit={(p) => void create(p)}
             />
           </Card>
         </>
       )}
 
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 text-center text-sm text-stone-600">
         Signed in as {formatPhone(user.phone)}.{' '}
         <button type="button" className="font-medium text-brand-700 underline" onClick={() => void signOut()}>
           Use another number

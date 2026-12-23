@@ -32,7 +32,7 @@ export function ExpenseForm({ today, busy, onSave }: { today: string; busy?: boo
               aria-checked={draft.category === c}
               onClick={() => set('category', c)}
               className={`min-h-11 rounded-full px-3 text-sm font-medium ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-                draft.category === c ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+                draft.category === c ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'
               }`}
             >
               {CATEGORY_LABEL[c]}

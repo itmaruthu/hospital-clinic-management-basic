@@ -9,7 +9,7 @@ const { resetEmulators, signUpClinic, trackErrors, openNav, registerPatient, che
 const SHOTS = path.join(__dirname, '../../docs/screenshots/')
 
 async function stat(page, label, notEqual) {
-  const sel = `main [data-stat="${label}"] p:nth-child(2)`
+  const sel = `main [data-stat="${label}"] dd:nth-child(2)`
   if (notEqual !== undefined) {
     await page.waitForFunction(([s, v]) => document.querySelector(s)?.textContent !== v, [sel, notEqual], { timeout: 10000 })
   }

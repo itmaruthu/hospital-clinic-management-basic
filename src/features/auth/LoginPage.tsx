@@ -1,6 +1,7 @@
 import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toE164India } from '../../domain/validation'
+import { APP_NAME } from '../../config/app'
 import { auth } from '../../lib/firebase'
 import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
@@ -11,6 +12,9 @@ import { Notice } from '../../ui/Notice'
 const RESEND_SECONDS = 30
 
 export function LoginPage() {
+  useEffect(() => {
+    document.title = `Sign in · ${APP_NAME}`
+  }, [])
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null)
@@ -77,8 +81,8 @@ export function LoginPage() {
   return (
     <FullScreen>
       <h1 className="text-2xl font-semibold">Sign in</h1>
-      <p className="mt-1 mb-6 text-sm text-slate-600">
-        {confirmation ? `We sent a 6-digit OTP to +91 ${phone}.` : 'Use your mobile number. We will send an OTP by SMS.'}
+      <p className="mt-1 mb-6 text-sm text-stone-600">
+        {confirmation ? `We sent a 6-digit OTP to +91 ${phone}.` : 'Use your mobile number. We will send an OTP by SMS. New clinics start a 30-day free trial.'}
       </p>
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>

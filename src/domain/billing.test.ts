@@ -9,6 +9,7 @@ import {
   formatPaise,
   groupDues,
   isOpen,
+  modeBreakdown,
   parseRupees,
   rupeesText,
   toPaise,
@@ -45,8 +46,8 @@ describe('money', () => {
 
 describe('computeBill', () => {
   it('adds lines with quantities and applies the discount', () => {
-    const { totals } = computeBill([line('a', 'Consultation', '300'), line('b', 'Injection', '50', 2)], '20')
-    expect(totals).toMatchObject({ subtotal: 40000, discount: 2000, total: 38000 })
+    const { totals } = computeBill([line('a', 'Consultation', '300'), line('b', 'Injection', '50', 2)], '20', ' Follow-up ')
+    expect(totals).toMatchObject({ subtotal: 40000, discount: 2000, total: 38000, discountReason: 'Follow-up' })
     expect(totals?.items[1]).toMatchObject({ qty: 2, price: 5000, amount: 10000 })
   })
 
@@ -56,6 +57,15 @@ describe('computeBill', () => {
     expect(bad.totals).toBeNull()
     expect(Object.keys(bad.errors.lines)).toEqual(['a', 'b'])
     expect(computeBill([line('a', 'Consultation', '100')], '150').errors.discount).toBeTruthy()
+  })
+
+  it('asks why a discount is given, but still shows the totals while it is typed', () => {
+    const noReason = computeBill([line('a', 'Consultation', '300')], '100')
+    expect(noReason.errors.discountReason).toBe('Enter why the discount is given')
+    expect(noReason.totals?.total).toBe(20000)
+    const none = computeBill([line('a', 'Consultation', '300')], '')
+    expect(none.errors.discountReason).toBeUndefined()
+    expect(none.totals).not.toHaveProperty('discountReason')
   })
 
   it('allows a free (₹0) bill', () => {
@@ -128,5 +138,13 @@ describe('dues list', () => {
 
   it('counts days owed', () => {
     expect(daysBetween('2026-11-20', '2026-12-21')).toBe(31)
+  })
+})
+
+describe('modeBreakdown', () => {
+  it('lists only the modes with money, in a fixed order', () => {
+    expect(modeBreakdown({ cash: 40000, upi: 0, card: 0, other: 0 })).toBe('Cash ₹400')
+    expect(modeBreakdown({ upi: 20000, cash: 10000, card: 0, other: 500 })).toBe('Cash ₹100 · UPI ₹200 · Other ₹5')
+    expect(modeBreakdown({ cash: 0, upi: 0, card: 0, other: 0 })).toBe('')
   })
 })

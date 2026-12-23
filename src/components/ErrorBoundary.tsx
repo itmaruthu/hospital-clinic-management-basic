@@ -20,10 +20,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div className="flex min-h-full items-center justify-center bg-slate-50 p-6">
-        <div role="alert" className="w-full max-w-sm rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+      <div className="flex min-h-full items-center justify-center bg-stone-50 p-6">
+        <div role="alert" className="w-full max-w-sm rounded-lg bg-white p-6 border border-stone-200">
           <h1 className="text-xl font-semibold">Something went wrong</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-stone-600">
             Entries already saved are safe. Reload to continue. We have been told about this problem.
           </p>
           <button

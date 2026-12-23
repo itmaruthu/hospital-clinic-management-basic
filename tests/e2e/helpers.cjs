@@ -19,7 +19,7 @@ async function otpFor(phone) {
 }
 
 async function login(page, local) {
-  await page.goto(BASE)
+  await page.goto(BASE + '/signin')
   await page.getByLabel('Mobile number').fill(local)
   await page.getByRole('button', { name: 'Send OTP' }).click()
   await page.getByLabel('OTP').waitFor()

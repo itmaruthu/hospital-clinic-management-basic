@@ -36,8 +36,14 @@ describe('App shell', () => {
 })
 
 describe('auth gate', () => {
-  it('shows sign-in when signed out', () => {
+  it('shows the public page at the home address when signed out', () => {
     renderApp('/', { status: 'signedOut' })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/OP register/)
+    expect(screen.getAllByRole('link', { name: 'Start the 30-day free trial' })[0]).toHaveAttribute('href', '/signin')
+  })
+
+  it('shows sign-in at any other address when signed out', () => {
+    renderApp('/signin', { status: 'signedOut' })
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByLabelText('Mobile number')).toBeInTheDocument()
   })

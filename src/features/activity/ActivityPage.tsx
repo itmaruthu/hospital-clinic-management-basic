@@ -21,7 +21,7 @@ const FILTERS: { id: 'all' | AuditGroup; label: string }[] = [
 const TONE: Record<AuditGroup, string> = {
   money: 'bg-red-50 text-red-800 ring-red-200',
   patients: 'bg-sky-50 text-sky-800 ring-sky-200',
-  staff: 'bg-slate-100 text-slate-700 ring-slate-200',
+  staff: 'bg-stone-100 text-stone-700 ring-stone-200',
 }
 
 function when(e: AuditEntry) {
@@ -52,7 +52,7 @@ export function ActivityPage() {
             role="radio"
             aria-checked={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`rounded-full px-3 py-1.5 text-sm ring-1 ${filter === f.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`}
+            className={`rounded-full px-3 py-1.5 text-sm ring-1 ${filter === f.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'}`}
           >
             {f.label}
           </button>
@@ -61,12 +61,12 @@ export function ActivityPage() {
 
       {shown.length === 0 ? (
         <Card>
-          <p className="py-4 text-center text-sm text-slate-600">
+          <p className="py-4 text-center text-sm text-stone-600">
             {entries.length === 0 ? 'Nothing yet. Cancelled bills, payments and expenses, patient edits and staff changes will be listed here.' : 'Nothing of this kind in the entries loaded.'}
           </p>
         </Card>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-xl bg-white shadow-sm ring-1 ring-slate-200" aria-label="Activity">
+        <ul className="divide-y divide-stone-100 rounded-lg bg-white border border-stone-200" aria-label="Activity">
           {shown.map((e) => {
             const group = AUDIT_GROUP[e.action] ?? 'staff'
             return (
@@ -75,8 +75,8 @@ export function ActivityPage() {
                   <div className="min-w-0">
                     <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${TONE[group]}`}>{AUDIT_TITLE[e.action] ?? e.action}</span>
                     <p className="mt-1 break-words">{e.summary}</p>
-                    {e.reason && <p className="mt-0.5 text-sm text-slate-600">Reason: {e.reason}</p>}
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    {e.reason && <p className="mt-0.5 text-sm text-stone-600">Reason: {e.reason}</p>}
+                    <p className="mt-0.5 text-xs text-stone-600">
                       {e.byName} · {when(e)}
                     </p>
                   </div>

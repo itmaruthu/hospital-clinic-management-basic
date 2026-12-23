@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { ActivityPage } from './features/activity/ActivityPage'
 import { HelpPage } from './features/help/HelpPage'
 import { AppShell } from './components/AppShell'
@@ -47,6 +47,8 @@ export function AppRoutes() {
         <Route path="settings/services" element={<RequireOwner><ServicesPage /></RequireOwner>} />
         <Route path="settings/backup" element={<RequireOwner><BackupPage /></RequireOwner>} />
         <Route path="settings/staff" element={<RequireOwner><StaffPage /></RequireOwner>} />
+        {/* After signing in from the public page's "/signin" link. */}
+        <Route path="signin" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

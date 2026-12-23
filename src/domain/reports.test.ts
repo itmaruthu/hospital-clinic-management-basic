@@ -6,7 +6,7 @@ import type { Visit } from './visits'
 
 const visit = (date: string, session: Visit['session'], status: Visit['status'] = 'done') => ({ date, session, status }) as Visit
 const bill = (id: string, date: string, kind: Bill['kind'], total: number, paid: number, status: Bill['status'] = 'active') =>
-  ({ id, date, kind, total, paid, status }) as Bill
+  ({ id, date, kind, total, paid, status, discount: 0, billNo: `B-${id}`, patientName: 'Ravi' }) as Bill
 const pay = (billId: string, date: string, kind: Payment['billKind'], amount: number, mode: Payment['mode'], status: Payment['status'] = 'active') =>
   ({ billId, date, billKind: kind, amount, mode, status, session: 'morning', billNo: 'B-0001', patientName: 'Ravi', createdAt: Timestamp.fromMillis(Date.UTC(2026, 11, 21, 5, 0)) }) as Payment
 const exp = (date: string, amount: number, mode: Expense['mode'], status: Expense['status'] = 'active') =>
@@ -112,5 +112,19 @@ describe('presetRange', () => {
     expect(presetRange('month', '2026-12-21')).toEqual({ from: '2026-12-01', to: '2026-12-21' })
     expect(presetRange('lastMonth', '2027-01-05')).toEqual({ from: '2026-12-01', to: '2026-12-31' })
     expect(presetRange('yesterday', '2027-01-01')).toEqual({ from: '2026-12-31', to: '2026-12-31' })
+  })
+
+  it('lists discounts with their reasons for the owner', () => {
+    const r = buildReport({
+      ...input,
+      bills: [
+        ...input.bills,
+        { ...bill('b5', '2026-12-21', 'op', 15000, 15000), discount: 5000, discountReason: 'Staff family' },
+        { ...bill('b6', '2026-12-21', 'op', 0, 0, 'cancelled'), discount: 20000, discountReason: 'Cancelled' },
+      ],
+    })
+    expect(r.totals.discounts).toBe(5000)
+    expect(r.discountLines).toEqual([{ billNo: 'B-b5', date: '2026-12-21', patientName: 'Ravi', amount: 5000, reason: 'Staff family' }])
+    expect(shareText('Clinic', r, true)).toContain('Discounts given: ₹50')
   })
 })

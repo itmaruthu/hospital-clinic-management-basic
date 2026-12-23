@@ -13,11 +13,11 @@ export function AmountInput({
   const id = useId()
   return (
     <div className={className}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1 block text-sm font-medium text-slate-700'}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1 block text-sm font-medium text-stone-700'}>
         {label}
       </label>
       <div className="flex">
-        <span className="inline-flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-2.5 text-slate-600">₹</span>
+        <span className="inline-flex items-center rounded-l-lg border border-r-0 border-stone-300 bg-stone-50 px-2.5 text-stone-600">₹</span>
         <input
           id={id}
           inputMode="decimal"
@@ -26,7 +26,7 @@ export function AmountInput({
           onChange={(e) => onValue(e.target.value.replace(/[^\d.]/g, ''))}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : undefined}
-          className={`min-h-11 w-full min-w-0 rounded-r-lg border px-2.5 text-right text-base tabular-nums outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${error ? 'border-red-400' : 'border-slate-300'}`}
+          className={`min-h-11 w-full min-w-0 rounded-r-lg border px-2.5 text-right text-base tabular-nums outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${error ? 'border-red-400' : 'border-stone-300'}`}
           {...rest}
         />
       </div>

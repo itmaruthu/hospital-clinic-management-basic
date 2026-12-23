@@ -68,7 +68,7 @@ export function BillPage() {
           <h1 className="text-xl font-semibold md:text-2xl">
             {bill.kind === 'pharmacy' ? 'Pharmacy sale' : 'Bill'} {bill.billNo}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-stone-600">
             {formatDate(bill.date)} · {SESSION_LABEL[bill.session]} ·{' '}
             {bill.patientId ? (
               <>
@@ -97,26 +97,26 @@ export function BillPage() {
       )}
 
       <Card className="mb-4">
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-stone-100 text-sm">
           {bill.items.map((i, n) => (
             <li key={n} className="flex justify-between gap-3 py-2">
               <span>
                 {i.name}
-                {i.qty > 1 && <span className="text-slate-500"> × {i.qty} @ {formatPaise(i.price)}</span>}
+                {i.qty > 1 && <span className="text-stone-600"> × {i.qty} @ {formatPaise(i.price)}</span>}
               </span>
               <span className="tabular-nums">{formatPaise(i.amount)}</span>
             </li>
           ))}
         </ul>
-        <dl className="mt-2 space-y-1 border-t border-slate-200 pt-2 text-sm">
+        <dl className="mt-2 space-y-1 border-t border-stone-200 pt-2 text-sm">
           {bill.discount > 0 && (
             <>
               <div className="flex justify-between">
-                <dt className="text-slate-600">Subtotal</dt>
+                <dt className="text-stone-600">Subtotal</dt>
                 <dd className="tabular-nums">{formatPaise(bill.subtotal)}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-600">Discount</dt>
+                <dt className="text-stone-600">Discount{bill.discountReason ? ` · ${bill.discountReason}` : ''}</dt>
                 <dd className="tabular-nums">− {formatPaise(bill.discount)}</dd>
               </div>
             </>
@@ -126,7 +126,7 @@ export function BillPage() {
             <dd className="tabular-nums">{formatPaise(bill.total)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-slate-600">Paid</dt>
+            <dt className="text-stone-600">Paid</dt>
             <dd className="tabular-nums">{formatPaise(bill.paid)}</dd>
           </div>
           {balance > 0 && (
@@ -162,15 +162,15 @@ export function BillPage() {
 
       <Card title="Payments" className="mb-4">
         {payments.length === 0 ? (
-          <p className="text-sm text-slate-500">No payments yet.</p>
+          <p className="text-sm text-stone-600">No payments yet.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {payments.map((p) => (
               <li key={p.id} className="py-2.5 text-sm">
                 <div className="flex items-center justify-between gap-3">
-                  <div className={p.status === 'cancelled' ? 'text-slate-400 line-through' : ''}>
+                  <div className={p.status === 'cancelled' ? 'text-stone-600 line-through' : ''}>
                     <span className="font-semibold tabular-nums">{formatPaise(p.amount)}</span> · {MODE_LABEL[p.mode]}
-                    <span className="text-slate-500">
+                    <span className="text-stone-600">
                       {' '}
                       · {formatDate(p.date)}
                       {p.createdAt && `, ${p.createdAt.toDate().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`}
@@ -182,7 +182,7 @@ export function BillPage() {
                     </Button>
                   )}
                 </div>
-                {p.status === 'cancelled' && <p className="text-xs text-slate-500">Cancelled: {p.cancelReason}</p>}
+                {p.status === 'cancelled' && <p className="text-xs text-stone-600">Cancelled: {p.cancelReason}</p>}
                 {cancelling === p.id && (
                   <ReasonPrompt
                     label={`Why cancel this ${formatPaise(p.amount)} payment?`}
@@ -211,7 +211,7 @@ export function BillPage() {
               onConfirm={(reason) => void run(() => voidBill(bill, reason), `Bill ${bill.billNo} cancelled.`).then(() => setCancelling(null))}
             />
           ) : activePayments.length > 0 ? (
-            <p className="text-sm text-slate-500">To cancel this bill, cancel its payments first.</p>
+            <p className="text-sm text-stone-600">To cancel this bill, cancel its payments first.</p>
           ) : (
             <Button variant="danger" onClick={() => setCancelling('bill')}>
               Cancel bill

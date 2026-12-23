@@ -23,7 +23,7 @@ export function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-slate-900 p-3 text-sm text-white shadow-lg md:bottom-6 print:hidden"
+      className="fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-md items-center gap-3 rounded-lg bg-stone-900 p-3 text-sm text-white shadow-lg md:bottom-6 print:hidden"
     >
       <span className="flex-1">A new version of the app is ready.</span>
       <Button variant="secondary" onClick={() => setNeedRefresh(false)}>

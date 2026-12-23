@@ -1,3 +1,4 @@
+import { TODAY } from './dates'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { collection, doc, getDocs, query, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore'
@@ -12,8 +13,8 @@ const OWNER = { uid: 'owner-1', phone: '+919800000001' }
 const STAFF = { uid: 'staff-1', phone: '+919800000003' }
 const OTHER = { uid: 'owner-2', phone: '+919800000002' }
 const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
-const supplies: ExpenseInput = { date: '2026-12-21', category: 'supplies', amount: 45000, mode: 'cash', paidTo: 'Medplus', note: '' }
-const rent: ExpenseInput = { date: '2026-12-21', category: 'rent', amount: 1500000, mode: 'upi', paidTo: 'Landlord', note: 'December' }
+const supplies: ExpenseInput = { date: TODAY, category: 'supplies', amount: 45000, mode: 'cash', paidTo: 'Medplus', note: '' }
+const rent: ExpenseInput = { date: TODAY, category: 'rent', amount: 1500000, mode: 'upi', paidTo: 'Landlord', note: 'December' }
 
 const dbFor = (u: { uid: string; phone: string }) => env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore
 const expensesOf = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'expenses')
@@ -46,10 +47,10 @@ describe('expenses', () => {
     await assertSucceeds(addExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, supplies))
     await assertSucceeds(addExpense(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, rent))
 
-    expect((await dayExpenses(ownerDb, clinicId, { uid: OWNER.uid, isOwner: true }, '2026-12-21')).map((e) => e.category).sort()).toEqual(['rent', 'supplies'])
-    expect((await dayExpenses(staffDb, clinicId, { uid: STAFF.uid, isOwner: false }, '2026-12-21')).map((e) => e.category)).toEqual(['supplies'])
+    expect((await dayExpenses(ownerDb, clinicId, { uid: OWNER.uid, isOwner: true }, TODAY)).map((e) => e.category).sort()).toEqual(['rent', 'supplies'])
+    expect((await dayExpenses(staffDb, clinicId, { uid: STAFF.uid, isOwner: false }, TODAY)).map((e) => e.category)).toEqual(['supplies'])
     // A staff query without the createdBy filter is refused (it could return the owner's rent).
-    await assertFails(getDocs(query(expensesOf(staffDb, clinicId), where('date', '==', '2026-12-21'))))
+    await assertFails(getDocs(query(expensesOf(staffDb, clinicId), where('date', '==', TODAY))))
   })
 
   it('checks the entry: category, amount, note for "other", and who wrote it', async () => {
@@ -77,8 +78,8 @@ describe('expenses', () => {
     const { ownerDb, staffDb, clinicId } = await setup()
     await addExpense(ownerDb, clinicId, { uid: OWNER.uid, name: 'Dr. A' }, rent)
     await addExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, supplies)
-    const [rentE] = (await dayExpenses(ownerDb, clinicId, { uid: OWNER.uid, isOwner: true }, '2026-12-21')).filter((e) => e.category === 'rent')
-    const [mineE] = await dayExpenses(staffDb, clinicId, { uid: STAFF.uid, isOwner: false }, '2026-12-21')
+    const [rentE] = (await dayExpenses(ownerDb, clinicId, { uid: OWNER.uid, isOwner: true }, TODAY)).filter((e) => e.category === 'rent')
+    const [mineE] = await dayExpenses(staffDb, clinicId, { uid: STAFF.uid, isOwner: false }, TODAY)
 
     await assertFails(cancelExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, rentE, 'Wrong'))
     await assertFails(cancelExpense(staffDb, clinicId, { uid: STAFF.uid, name: 'Ravi' }, mineE, ' '))

@@ -27,7 +27,7 @@ describe('HelpPage', () => {
     expect(screen.getByText('Write a few words first.')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText(/What is slow, confusing/), 'Need a receipt print')
     await userEvent.click(screen.getByRole('button', { name: 'Send feedback' }))
-    expect(await screen.findByText(/Thank you!/)).toBeInTheDocument()
+    expect(await screen.findByText(/Sent\. Thank you\./)).toBeInTheDocument()
     expect(sent).toEqual([{ by: { uid: 'staff-1', name: 'Ravi', role: 'staff' }, message: 'Need a receipt print' }])
   })
 

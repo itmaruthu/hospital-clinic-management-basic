@@ -1,8 +1,8 @@
-import { onAuthStateChanged, signOut as fbSignOut } from 'firebase/auth'
+import { onAuthStateChanged } from 'firebase/auth'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { watchClinic, watchMember, watchUserClinic } from '../../data/clinicRepo'
 import type { Clinic, Member, UserClinic } from '../../domain/types'
-import { auth, db, isFirebaseConfigured } from '../../lib/firebase'
+import { auth, db, isFirebaseConfigured, signOutAndClearDevice } from '../../lib/firebase'
 import { setProblemContext } from '../../lib/problemReports'
 import { AuthContext, type AppUser, type AuthState } from './AuthContext'
 
@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       refreshClaims: () => readClaims(true),
       signOut: async () => {
-        if (auth) await fbSignOut(auth)
+        await signOutAndClearDevice()
       },
     }),
     [state, isAdmin, readClaims],

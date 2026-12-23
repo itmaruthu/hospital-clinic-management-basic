@@ -52,14 +52,14 @@ export function PatientVisits({ patient }: { patient: Patient }) {
         )}
         {open ? (
           <div className="flex items-center justify-between gap-3">
-            <p>
-              <span className="text-2xl font-bold tabular-nums">Token {open.token}</span>
-              <span className="ml-2 text-sm text-slate-600">
+            <p className="min-w-0">
+              <span className="block text-2xl font-bold tabular-nums">Token {open.token}</span>
+              <span className="block text-sm text-stone-600">
                 {SESSION_LABEL[open.session]} · {STATUS_LABEL[open.status]}
                 {given?.queued ? ' · saved on this device' : ''}
               </span>
             </p>
-            <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700">
+            <Link to="/" className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-brand-700 hover:underline">
               Open queue ›
             </Link>
           </div>
@@ -72,20 +72,20 @@ export function PatientVisits({ patient }: { patient: Patient }) {
 
       <Card title="Visits">
         {history === undefined ? (
-          <p className="text-sm text-slate-500">Loading…</p>
+          <p className="text-sm text-stone-600">Loading…</p>
         ) : history.length === 0 ? (
-          <p className="text-sm text-slate-500">No visits yet.</p>
+          <p className="text-sm text-stone-600">No visits yet.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {history.map((v) => (
               <li key={v.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
                 <div className="min-w-0">
                   <p className="font-medium">
                     {formatDate(v.date)} · {SESSION_LABEL[v.session]}
                   </p>
-                  {v.complaint && <p className="text-slate-600">{v.complaint}</p>}
+                  {v.complaint && <p className="text-stone-600">{v.complaint}</p>}
                 </div>
-                <p className="shrink-0 text-right text-slate-500">
+                <p className="shrink-0 text-right text-stone-600">
                   Token {v.token}
                   <br />
                   {STATUS_LABEL[v.status]}

@@ -72,6 +72,7 @@ export async function createBill(
     items: totals.items,
     subtotal: totals.subtotal,
     discount: totals.discount,
+    ...(totals.discountReason !== undefined ? { discountReason: totals.discountReason } : {}),
     total: totals.total,
     paid: payRef ? receive!.amount : 0,
     open: (payRef ? receive!.amount : 0) < totals.total,

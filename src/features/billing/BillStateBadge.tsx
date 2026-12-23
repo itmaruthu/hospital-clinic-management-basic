@@ -4,7 +4,7 @@ const STYLE = {
   paid: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   partly_paid: 'bg-amber-50 text-amber-900 ring-amber-200',
   unpaid: 'bg-amber-50 text-amber-900 ring-amber-200',
-  cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',
+  cancelled: 'bg-stone-100 text-stone-600 ring-stone-200',
 }
 
 export function BillStateBadge({ bill }: { bill: Pick<Bill, 'total' | 'paid' | 'status'> }) {

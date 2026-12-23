@@ -11,7 +11,7 @@ export function ModePicker({ value, onChange, label = 'Payment mode' }: { value:
           aria-checked={value === m}
           onClick={() => onChange(m)}
           className={`min-h-11 rounded-lg text-sm font-semibold ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-            value === m ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'
+            value === m ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'
           }`}
         >
           {MODE_LABEL[m]}
