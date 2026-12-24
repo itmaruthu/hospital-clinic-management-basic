@@ -15,6 +15,7 @@ import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
 import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
+import { FollowUpsCard } from '../rx/FollowUpsCard'
 import { QueueCard } from './QueueCard'
 import { TokenSearch } from './TokenSearch'
 import { useDayVisits, useGiveToken, type TokenResult } from './useVisits'
@@ -159,6 +160,8 @@ export function TodayPage() {
           </Notice>
         </div>
       )}
+
+      {pro && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
 
       <div className="mb-4">
         <TokenSearch sessionVisits={visits} busyPatientId={busyPatient} onGive={(p) => void give(p)} />

@@ -1,4 +1,4 @@
-import { createRx, updateRx, watchPatientRx, watchRx, type RxInput } from '../../data/rxRepo'
+import { createRx, updateRx, watchFollowUps, watchPatientRx, watchRx, type RxInput } from '../../data/rxRepo'
 import { watchVisit } from '../../data/visitRepo'
 import type { Prescription } from '../../domain/rx'
 import type { Visit } from '../../domain/visits'
@@ -21,6 +21,11 @@ export function useRx(visitId: string | undefined, enabled = true) {
 export function usePatientRx(patientId: string | undefined, enabled = true) {
   const { clinic } = useClinic()
   return useLive<Prescription[]>(db && patientId && enabled ? `${clinic.id}/patientRx/${patientId}` : null, (set) => watchPatientRx(db!, clinic.id, patientId!, 20, set))
+}
+
+export function useFollowUps(from: string, to: string, enabled: boolean) {
+  const { clinic } = useClinic()
+  return useLive<Prescription[]>(db && enabled ? `${clinic.id}/followUps/${from}/${to}` : null, (set) => watchFollowUps(db!, clinic.id, from, to, set))
 }
 
 export function useSaveRx() {

@@ -25,6 +25,8 @@ export interface Prescription {
   patientId: string
   patientName: string
   patientCode: string
+  /** For the review reminder on WhatsApp. */
+  patientPhone?: string
   date: string
   session: OpSession
   items: RxItem[]
@@ -100,6 +102,47 @@ export function checkRx(rows: RxDraftItem[], advice: string): { items: RxItem[] 
   if (advice.length > 1000) errors.advice = 'Keep advice under 1000 letters'
   const ok = !errors.items && !errors.advice && Object.keys(errors.lines).length === 0
   return { items: ok ? items : null, errors }
+}
+
+/** Days from `from` to `to` (both YYYY-MM-DD). */
+export function daysBetween(from: string, to: string): number {
+  const d = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)))
+  return Math.round((d(to) - d(from)) / 86_400_000)
+}
+
+export interface FollowUp {
+  rx: Prescription
+  /** Days until the review: negative when overdue. */
+  inDays: number
+}
+
+/**
+ * Review visits to remind about: overdue up to a week, today and tomorrow, newest
+ * prescription per patient, leaving out patients who already have a token today.
+ */
+export function dueFollowUps(list: Prescription[], today: string, cameToday: Set<string>): FollowUp[] {
+  const latest = new Map<string, Prescription>()
+  for (const rx of list) {
+    if (!rx.followUp) continue
+    const prev = latest.get(rx.patientId)
+    if (!prev || prev.date < rx.date) latest.set(rx.patientId, rx)
+  }
+  return [...latest.values()]
+    .map((rx) => ({ rx, inDays: daysBetween(today, rx.followUp!) }))
+    .filter((f) => f.inDays >= -7 && f.inDays <= 1 && !cameToday.has(f.rx.patientId))
+    .sort((a, b) => a.inDays - b.inDays || a.rx.patientName.localeCompare(b.rx.patientName))
+}
+
+/** The reminder message, in the patient's words of the day. */
+export function reminderText(clinic: { name: string; doctorName: string; phone?: string }, f: FollowUp, longDate: string): string {
+  const when = f.inDays === 0 ? 'today' : f.inDays === 1 ? 'tomorrow' : `on ${longDate}`
+  return [
+    `Hello ${f.rx.patientName},`,
+    `This is a reminder from ${clinic.name}. ${clinic.doctorName} asked you to come back for a review visit ${f.inDays < 0 ? `(it was due ${longDate})` : when}.`,
+    clinic.phone ? `For any questions, call ${clinic.phone}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 /** Text for WhatsApp. */

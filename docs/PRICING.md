@@ -13,6 +13,7 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 | Staff logins besides the owner | 1 | Up to 3 | Any number |
 | Medicine stock: counts, low-stock alerts, history | — | ✓ | ✓ |
 | Prescriptions: print, WhatsApp, repeat last, turn into a pharmacy sale | — | — | ✓ |
+| Review-visit reminders on Today, one-tap WhatsApp | — | — | ✓ |
 | Reports for any period, Excel downloads | — | — | ✓ |
 | Full backup download any time | — | — | ✓ |
 | Help moving notebook records in | — | — | ✓ |

@@ -1,4 +1,4 @@
-import { checkRx, courseQty, dosesPerDay, rxText, type RxDraftItem } from './rx'
+import { checkRx, courseQty, daysBetween, dosesPerDay, dueFollowUps, reminderText, rxText, type Prescription, type RxDraftItem } from './rx'
 
 const row = (o: Partial<RxDraftItem>): RxDraftItem => ({ key: 'a', name: '', dose: '', timing: 'after', days: '', qty: '', ...o })
 
@@ -27,5 +27,36 @@ describe('prescriptions', () => {
     expect(text).toContain('1. Paracetamol 500: 1-0-1 · After food · 3 days (6)')
     expect(text).toContain('Advice: Rest')
     expect(text).toContain('Review visit: 2026-12-29')
+  })
+})
+
+describe('review visits', () => {
+  const rx = (patientId: string, date: string, followUp?: string) =>
+    ({ id: `${patientId}-${date}`, patientId, patientName: patientId, date, followUp, items: [], advice: '' }) as unknown as Prescription
+
+  it('lists overdue (up to a week), today and tomorrow, latest prescription per patient', () => {
+    const due = dueFollowUps(
+      [
+        rx('asha', '2026-12-19', '2026-12-24'),
+        rx('bala', '2026-12-10', '2026-12-15'), // 9 days late: dropped
+        rx('chitra', '2026-12-20', '2026-12-25'),
+        rx('devi', '2026-12-14', '2026-12-21'),
+        rx('devi', '2026-12-21', '2026-12-31'), // newer Rx moves the review: dropped
+        rx('esha', '2026-12-20', '2026-12-24'), // already has a token today
+        rx('farid', '2026-12-20', '2026-12-26'), // two days away
+      ],
+      '2026-12-24',
+      new Set(['esha']),
+    )
+    expect(due.map((f) => [f.rx.patientId, f.inDays])).toEqual([
+      ['asha', 0],
+      ['chitra', 1],
+    ])
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3)
+  })
+
+  it('writes the reminder', () => {
+    const text = reminderText({ name: 'Sri Clinic', doctorName: 'Dr. Priya', phone: '9876543210' }, { rx: rx('Asha', '2026-12-19', '2026-12-24'), inDays: 0 }, '24 Dec')
+    expect(text).toBe('Hello Asha,\nThis is a reminder from Sri Clinic. Dr. Priya asked you to come back for a review visit today.\nFor any questions, call 9876543210.')
   })
 })

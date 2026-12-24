@@ -17,6 +17,7 @@ export function createRx(db: Firestore, clinicId: string, uid: string, doctorNam
     patientId: visit.patientId,
     patientName: visit.patientName,
     patientCode: visit.patientCode,
+    ...(visit.patientPhone ? { patientPhone: visit.patientPhone } : {}),
     date: visit.date,
     session: visit.session,
     items: input.items,
@@ -43,6 +44,15 @@ const toRx = (id: string, d: Record<string, unknown>) => ({ id, ...d }) as Presc
 
 export function watchRx(db: Firestore, clinicId: string, visitId: string, cb: (rx: Prescription | null) => void, onError?: (e: Error) => void): Unsubscribe {
   return onSnapshot(doc(rxCol(db, clinicId), visitId), (s) => cb(s.exists() ? toRx(s.id, s.data({ serverTimestamps: 'estimate' })) : null), onError)
+}
+
+/** Prescriptions with a review date between two dates (both included). */
+export function watchFollowUps(db: Firestore, clinicId: string, from: string, to: string, cb: (rx: Prescription[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(
+    query(rxCol(db, clinicId), where('followUp', '>=', from), where('followUp', '<=', to), limit(300)),
+    (s) => cb(s.docs.map((d) => toRx(d.id, d.data({ serverTimestamps: 'estimate' })))),
+    onError,
+  )
 }
 
 /** A patient's prescriptions, newest first. */

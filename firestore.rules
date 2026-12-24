@@ -197,12 +197,13 @@ service cloud.firestore {
     }
 
     function validRx(d) {
-      return d.keys().hasOnly(['visitId', 'patientId', 'patientName', 'patientCode', 'date', 'session', 'items', 'advice',
+      return d.keys().hasOnly(['visitId', 'patientId', 'patientName', 'patientCode', 'patientPhone', 'date', 'session', 'items', 'advice',
                                'followUp', 'doctorName', 'createdAt', 'createdBy', 'updatedAt'])
         && d.visitId is string
         && d.patientId is string
         && isShortText(d.patientName, 80)
         && d.patientCode is string
+        && (!('patientPhone' in d) || isShortText(d.patientPhone, 15))
         && isDate(d.date)
         && d.session in ['morning', 'evening']
         && d.items is list && d.items.size() >= 1 && d.items.size() <= 20
