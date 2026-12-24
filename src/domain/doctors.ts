@@ -12,13 +12,62 @@ export interface Doctor {
   name: string
   /** Room or cabin, e.g. "Room 2". */
   room?: string
+  /** Degrees, e.g. "MBBS, MD (Paediatrics)". */
+  qualification?: string
+  /** e.g. "Child specialist". */
+  specialisation?: string
+  /** State Medical Council or NMC registration number, printed on prescriptions. */
+  regNo?: string
   active: boolean
 }
 
+/** The main doctor's details, kept on the clinic next to doctorName. */
+export interface MainDoctorFields {
+  doctorName: string
+  doctorQualification?: string
+  doctorSpecialisation?: string
+  doctorRegNo?: string
+  doctorRoom?: string
+}
+
+const opt = (v: string | undefined) => (v ? v : undefined)
+
+export function mainDoctor(clinic: MainDoctorFields): Doctor {
+  const d: Doctor = { id: MAIN_DOCTOR, name: clinic.doctorName, active: true }
+  const extra = {
+    room: opt(clinic.doctorRoom),
+    qualification: opt(clinic.doctorQualification),
+    specialisation: opt(clinic.doctorSpecialisation),
+    regNo: opt(clinic.doctorRegNo),
+  }
+  for (const [k, v] of Object.entries(extra)) if (v) (d as unknown as Record<string, string>)[k] = v
+  return d
+}
+
 /** The doctors to show: the main doctor, then the added ones that are on (Pro only). */
-export function clinicDoctors(clinic: { doctorName: string; doctors?: Doctor[] }, pro: boolean): Doctor[] {
+export function clinicDoctors(clinic: MainDoctorFields & { doctors?: Doctor[] }, pro: boolean): Doctor[] {
   const added = pro ? (clinic.doctors ?? []).filter((d) => d.active) : []
-  return [{ id: MAIN_DOCTOR, name: clinic.doctorName, active: true }, ...added]
+  return [mainDoctor(clinic), ...added]
+}
+
+/** Any doctor ever added, removed ones too (for old prescriptions and reports). */
+export function allDoctors(clinic: MainDoctorFields & { doctors?: Doctor[] }): Doctor[] {
+  return [mainDoctor(clinic), ...(clinic.doctors ?? [])]
+}
+
+/** "MBBS, MD · Child specialist" (empty when neither is set). */
+export function doctorCredentials(d: Pick<Doctor, 'qualification' | 'specialisation'>): string {
+  return [d.qualification, d.specialisation].filter(Boolean).join(' · ')
+}
+
+export const regNoLine = (d: Pick<Doctor, 'regNo'>) => (d.regNo ? `Reg. No. ${d.regNo}` : '')
+
+/** "MBBS, MD · Child specialist · Reg. No. TNMC 1" ('' for no doctor or no details). */
+export const fullCredentials = (d: Doctor | undefined) => (d ? [doctorCredentials(d), regNoLine(d)].filter(Boolean).join(' · ') : '')
+
+/** A prescribing doctor's saved details, found by the name on the prescription. */
+export function doctorByName(clinic: MainDoctorFields & { doctors?: Doctor[] }, name: string): Doctor | undefined {
+  return allDoctors(clinic).find((d) => d.name === name)
 }
 
 export function doctorIdOf(x: { doctorId?: string }): string {
@@ -34,18 +83,69 @@ export function doctorName(doctors: { id: string; name: string }[], id: string |
   return doctors.find((d) => d.id === (id ?? MAIN_DOCTOR))?.name ?? fallback
 }
 
-export type DoctorErrors = { name?: string; room?: string }
-
-export function validateDoctor(name: string, room: string, others: string[]): { value: { name: string; room?: string } | null; errors: DoctorErrors } {
-  const errors: DoctorErrors = {}
-  const n = name.trim().replace(/\s+/g, ' ')
-  const r = room.trim().replace(/\s+/g, ' ')
-  if (!n) errors.name = "Enter the doctor's name"
-  else if (n.length > 80) errors.name = 'Keep the name under 80 letters'
-  else if (others.some((o) => o.trim().toLowerCase() === n.toLowerCase())) errors.name = 'This doctor is already in the list'
-  if (r.length > 30) errors.room = 'Keep it under 30 letters'
-  return { value: Object.keys(errors).length ? null : { name: n, ...(r ? { room: r } : {}) }, errors }
+export interface DoctorInput {
+  name: string
+  qualification: string
+  specialisation: string
+  regNo: string
+  room: string
 }
+export const EMPTY_DOCTOR: DoctorInput = { name: '', qualification: '', specialisation: '', regNo: '', room: '' }
+export type DoctorErrors = Partial<Record<keyof DoctorInput, string>>
+export type DoctorValue = { name: string; room?: string; qualification?: string; specialisation?: string; regNo?: string }
+
+export const doctorInput = (d: Doctor): DoctorInput => ({
+  name: d.name,
+  qualification: d.qualification ?? '',
+  specialisation: d.specialisation ?? '',
+  regNo: d.regNo ?? '',
+  room: d.room ?? '',
+})
+
+const LIMITS: Record<keyof DoctorInput, number> = { name: 80, qualification: 80, specialisation: 60, regNo: 40, room: 30 }
+
+/** Checks a doctor's details; `others` are the other doctors' names, to stop the same doctor twice. */
+export function validateDoctor(input: DoctorInput, others: string[]): { value: DoctorValue | null; errors: DoctorErrors } {
+  const errors: DoctorErrors = {}
+  const t = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v.trim().replace(/\s+/g, ' ')])) as unknown as DoctorInput
+  if (!t.name) errors.name = "Enter the doctor's name"
+  else if (others.some((o) => o.trim().toLowerCase() === t.name.toLowerCase())) errors.name = 'This doctor is already in the list'
+  for (const k of Object.keys(LIMITS) as (keyof DoctorInput)[])
+    if (!errors[k] && t[k].length > LIMITS[k]) errors[k] = `Keep it under ${LIMITS[k]} letters`
+  if (!errors.regNo && t.regNo && !/^[\p{L}\p{N} ./-]+$/u.test(t.regNo)) errors.regNo = 'Use letters, numbers, / or - only'
+  if (Object.keys(errors).length) return { value: null, errors }
+  const value: DoctorValue = { name: t.name }
+  for (const k of ['room', 'qualification', 'specialisation', 'regNo'] as const) if (t[k]) value[k] = t[k]
+  return { value, errors }
+}
+
+/** The clinic fields that hold the main doctor's details ('' clears one). */
+export const mainDoctorUpdate = (v: DoctorValue) => ({
+  doctorName: v.name,
+  doctorQualification: v.qualification ?? '',
+  doctorSpecialisation: v.specialisation ?? '',
+  doctorRegNo: v.regNo ?? '',
+  doctorRoom: v.room ?? '',
+})
+
+/** Suggestions for the specialisation box. */
+export const SPECIALISATIONS = [
+  'General physician',
+  'Family physician',
+  'Child specialist (Paediatrician)',
+  'Gynaecologist',
+  'Orthopaedic surgeon',
+  'Dentist',
+  'ENT specialist',
+  'Skin specialist (Dermatologist)',
+  'Diabetologist',
+  'Cardiologist',
+  'General surgeon',
+  'Eye specialist (Ophthalmologist)',
+  'Siddha physician',
+  'Ayurveda physician',
+  'Homeopathy physician',
+]
 
 export const newDoctorId = () => `d${Math.random().toString(36).slice(2, 8)}`
 

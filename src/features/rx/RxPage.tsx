@@ -13,6 +13,7 @@ import { useFeatures } from '../plan/useFeatures'
 import { useMedicines } from '../stock/useStock'
 import { RxForm } from './RxForm'
 import { RxView } from './RxView'
+import { doctorByName, fullCredentials } from '../../domain/doctors'
 import { usePatientRx, useRx, useSaveRx, useVisit } from './useRx'
 
 /** /visits/:id/rx: write, print and send the prescription for a token. */
@@ -96,7 +97,7 @@ export function RxPage() {
             <Button onClick={() => window.print()}>Print</Button>
             {visit.patientPhone && (
               <a
-                href={`https://wa.me/91${visit.patientPhone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(rxText(clinic, rx!))}`}
+                href={`https://wa.me/91${visit.patientPhone.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(rxText(clinic, rx!, fullCredentials(doctorByName(clinic, rx!.doctorName))))}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"

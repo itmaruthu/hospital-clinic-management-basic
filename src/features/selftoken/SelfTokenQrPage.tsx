@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { saveSelfToken, watchSelfToken, type SelfTokenConfig } from '../../data/selfTokenRepo'
+import { clinicDoctors, doctorCredentials } from '../../domain/doctors'
 import { newSelfTokenSecret, selfTokenCode, selfTokenUrl } from '../../domain/selfToken'
 import { db } from '../../lib/firebase'
 import { sessionKeyFor } from '../../lib/session'
@@ -117,6 +118,14 @@ export function SelfTokenQrPage() {
               <p className="my-16 text-stone-600">…</p>
             )}
             <p className="text-sm text-stone-600">Valid today, {longDate}</p>
+            <ul className="mt-4 space-y-2 border-t border-stone-200 pt-4">
+              {clinicDoctors(clinic, pro).map((d) => (
+                <li key={d.id}>
+                  <p className="font-semibold">{d.name}</p>
+                  {doctorCredentials(d) && <p className="text-sm text-stone-700">{doctorCredentials(d)}</p>}
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="mt-4 flex flex-wrap gap-2 print:hidden">
             <Button onClick={() => window.print()}>Print</Button>

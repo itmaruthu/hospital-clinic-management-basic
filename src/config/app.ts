@@ -20,3 +20,16 @@ export const PRICE_NOTE: string = (import.meta.env.VITE_PRICE_NOTE ?? '').trim()
 
 /** e.g. "0.9.0 (a1b2c3d)"; set at build time. */
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
+
+/** The company behind the product: copyright line, logo and contact details. */
+export const COMPANY = {
+  name: 'M2P Nexus',
+  place: 'Madurai, Tamil Nadu',
+  email: 'hello@m2pnexus.com',
+  /** 10-digit Indian mobile numbers. */
+  phones: ['9944283316', '6380465605'],
+  /** Put the logo file at public/brand/company-logo.png; until then nothing is shown in its place. */
+  logo: '/brand/company-logo.png',
+}
+
+export const COPYRIGHT_YEAR = new Date().getFullYear()

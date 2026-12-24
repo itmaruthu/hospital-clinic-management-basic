@@ -41,7 +41,13 @@ export interface Prescription {
 
 export const DOSES = ['1-0-1', '1-0-0', '0-0-1', '1-1-1', '0-1-0', '1-1-0', 'SOS']
 export const TIMING_LABEL: Record<Timing, string> = { after: 'After food', before: 'Before food', '': '' }
-export const ADVICE_CHIPS = ['Drink plenty of water', 'Take rest', 'Avoid oily and spicy food', 'Steam inhalation twice a day', 'Come back if fever continues']
+export const ADVICE_CHIPS = [
+  'Drink plenty of water',
+  'Take rest',
+  'Avoid oily and spicy food',
+  'Steam inhalation twice a day',
+  'Come back if fever continues',
+]
 export const MAX_RX_ITEMS = 20
 
 /** Doses a day from a 1-0-1 style pattern (½ allowed), or null if it isn't one. */
@@ -146,8 +152,14 @@ export function reminderText(clinic: { name: string; doctorName: string; phone?:
 }
 
 /** Text for WhatsApp. */
-export function rxText(clinic: { name: string; doctorName: string; phone?: string }, rx: Pick<Prescription, 'patientName' | 'date' | 'items' | 'advice' | 'followUp'>): string {
-  const lines = [`*${clinic.name}*`, clinic.doctorName, `Prescription for ${rx.patientName} · ${rx.date}`, '']
+export function rxText(
+  clinic: { name: string; doctorName: string; phone?: string },
+  rx: Pick<Prescription, 'patientName' | 'date' | 'items' | 'advice' | 'followUp'> & { doctorName?: string },
+  /** "MBBS, MD · Child specialist · Reg. No. TNMC 1", if the doctor's details are filled in. */
+  credentials = '',
+): string {
+  const doctor = [rx.doctorName || clinic.doctorName, credentials].filter(Boolean).join(', ')
+  const lines = [`*${clinic.name}*`, doctor, `Prescription for ${rx.patientName} · ${rx.date}`, '']
   rx.items.forEach((i, n) => lines.push(`${n + 1}. ${i.name}: ${itemLine(i)}${i.qty ? ` (${i.qty})` : ''}`))
   if (rx.advice.trim()) lines.push('', `Advice: ${rx.advice.trim()}`)
   if (rx.followUp) lines.push('', `Review visit: ${rx.followUp}`)

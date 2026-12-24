@@ -10,7 +10,7 @@ process.env.TZ = 'Asia/Kolkata'
 import { initializeApp } from 'firebase-admin/app'
 import { FieldValue, getFirestore, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
-import { clinicDoctors, doctorField, MAIN_DOCTOR, type Doctor } from '../../src/domain/doctors'
+import { clinicDoctors, doctorField, MAIN_DOCTOR, type Doctor, type MainDoctorFields } from '../../src/domain/doctors'
 import { formatPatientCode, patientKeywords } from '../../src/domain/patients'
 import { checkSelfTokenInput, sameName, SELF_TOKENS_PER_HOUR, selfTokenCode, selfTokenIds } from '../../src/domain/selfToken'
 import { featuresOf } from '../../src/domain/tiers'
@@ -22,9 +22,8 @@ initializeApp()
 const db = getFirestore()
 const opts = { region: 'asia-south1', maxInstances: 5, concurrency: 40 }
 
-interface ClinicDoc {
+interface ClinicDoc extends MainDoctorFields {
   name: string
-  doctorName: string
   sessionSplitHour?: number
   doctors?: Doctor[]
   plan: Parameters<typeof featuresOf>[0]
@@ -56,6 +55,15 @@ async function open(data: unknown) {
   return { clinicId, clinic, key, doctors: clinicDoctors(clinic, true) }
 }
 
+/** What the patient page shows about a doctor. */
+const publicDoctor = (d: Doctor) => ({
+  id: d.id,
+  name: d.name,
+  qualification: d.qualification ?? '',
+  specialisation: d.specialisation ?? '',
+  room: d.room ?? '',
+})
+
 /** Clinic name, session and doctors, for the page. */
 export const selfTokenInfo = onCall(opts, async (req) => {
   const { clinic, key, doctors } = await open(req.data)
@@ -63,7 +71,7 @@ export const selfTokenInfo = onCall(opts, async (req) => {
     clinicName: clinic.name,
     session: SESSION_LABEL[key.session],
     date: key.date,
-    doctors: doctors.map((d) => ({ id: d.id, name: d.name, room: d.room ?? '' })),
+    doctors: doctors.map(publicDoctor),
   }
 })
 
@@ -73,7 +81,10 @@ export const selfToken = onCall(opts, async (req) => {
   const d = (req.data ?? {}) as Record<string, unknown>
   const { value, errors } = checkSelfTokenInput(String(d.name ?? ''), String(d.phone ?? ''))
   if (!value) throw new HttpsError('invalid-argument', errors.name ?? errors.phone ?? 'Check your details.')
-  const doctorId = typeof d.doctorId === 'string' && doctors.some((x) => x.id === d.doctorId) ? d.doctorId : MAIN_DOCTOR
+  // With more than one doctor the patient must pick one; with one, it's the main doctor.
+  const chosen = typeof d.doctorId === 'string' && doctors.some((x) => x.id === d.doctorId) ? d.doctorId : null
+  const doctorId = doctors.length === 1 ? MAIN_DOCTOR : chosen
+  if (!doctorId) throw new HttpsError('invalid-argument', 'Choose the doctor you want to see.')
   const doctor = doctors.find((x) => x.id === doctorId)!
   const clinicRef = db.doc(`clinics/${clinicId}`)
   const ids = selfTokenIds(key.date, key.session, value.phone, doctorId, new Date().getHours())
@@ -146,5 +157,5 @@ export const selfToken = onCall(opts, async (req) => {
     tx.set(hourRef, { count: FieldValue.increment(1) }, { merge: true })
     return { token, again: false }
   })
-  return { ...result, doctorName: doctor.name, room: doctor.room ?? '', session: SESSION_LABEL[key.session], date: key.date }
+  return { ...result, doctor: publicDoctor(doctor), session: SESSION_LABEL[key.session], date: key.date }
 })

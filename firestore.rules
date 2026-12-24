@@ -86,6 +86,10 @@ service cloud.firestore {
     function validClinicProfile(d) {
       return isShortText(d.name, 80)
         && isShortText(d.doctorName, 80)
+        && isOptionalText(d, 'doctorQualification', 80)
+        && isOptionalText(d, 'doctorSpecialisation', 60)
+        && isOptionalText(d, 'doctorRegNo', 40)
+        && isOptionalText(d, 'doctorRoom', 30)
         && isShortText(d.specialty, 40)
         && isOptionalText(d, 'address', 200)
         && isOptionalText(d, 'phone', 20)

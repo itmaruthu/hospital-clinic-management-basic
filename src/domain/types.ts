@@ -19,6 +19,11 @@ export interface ClinicProfile {
   upiUri?: string
   /** Hour (24h) when the evening OP session starts. Tokens restart at this hour. */
   sessionSplitHour: number
+  /** The main doctor's details (Doctors page). */
+  doctorQualification?: string
+  doctorSpecialisation?: string
+  doctorRegNo?: string
+  doctorRoom?: string
 }
 
 export interface Clinic extends ClinicProfile {

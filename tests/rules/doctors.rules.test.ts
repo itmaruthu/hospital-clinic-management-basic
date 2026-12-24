@@ -4,7 +4,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { doc, getDoc, serverTimestamp, Timestamp, updateDoc, writeBatch, type Firestore } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addPayment, createBill, type BillFor } from '../../src/data/billingRepo'
-import { acceptInvite, createClinic, findInvitesForPhone, inviteStaff, setDoctors } from '../../src/data/clinicRepo'
+import { acceptInvite, createClinic, findInvitesForPhone, inviteStaff, saveMainDoctor, setDoctors } from '../../src/data/clinicRepo'
 import { createPatient } from '../../src/data/patientRepo'
 import { giveToken } from '../../src/data/visitRepo'
 import { computeBill, type Bill } from '../../src/domain/billing'
@@ -115,6 +115,20 @@ describe('more than one doctor', () => {
       updatedAt: serverTimestamp(),
     })
     await assertFails(batch.commit())
+  })
+
+  it("saves the doctors' qualification, specialisation and registration number on any plan", async () => {
+    const { ownerDb, staffDb, clinicId } = await setup()
+    await setPlan(clinicId, 'basic')
+    const by = { uid: OWNER.uid, name: 'Dr. A' }
+    await assertSucceeds(saveMainDoctor(ownerDb, clinicId, by, { name: 'Dr. A', qualification: 'MBBS, MD', specialisation: 'General physician', regNo: 'TNMC 1' }))
+    const c = (await getDoc(doc(ownerDb, 'clinics', clinicId))).data()!
+    expect(c).toMatchObject({ doctorQualification: 'MBBS, MD', doctorSpecialisation: 'General physician', doctorRegNo: 'TNMC 1', doctorRoom: '' })
+    await assertFails(saveMainDoctor(staffDb, clinicId, by, { name: 'Dr. A' })) // owner only
+    await assertFails(updateDoc(doc(ownerDb, 'clinics', clinicId), { doctorRegNo: 'x'.repeat(41) }))
+    await setPlan(clinicId, 'pro')
+    await assertSucceeds(setDoctors(ownerDb, clinicId, [{ ...ARUN, qualification: 'MBBS, DCH', specialisation: 'Child specialist', regNo: 'TNMC 2' }]))
+    expect((await getDoc(doc(ownerDb, 'clinics', clinicId))).data()!.doctors[0]).toMatchObject({ qualification: 'MBBS, DCH', regNo: 'TNMC 2' })
   })
 
   it('is a Pro feature after the trial', async () => {

@@ -94,6 +94,14 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|---|---|
 | <img src="docs/screenshots/queue-mobile.png" width="220"> | <img src="docs/screenshots/queue-desktop.png" width="360"> | <img src="docs/screenshots/patient-visits.png" width="220"> |
 
+## Company details
+
+The copyright line ("© M2P Nexus"), contact email and phone numbers are in
+`src/config/app.ts` (`COMPANY`). To show the company logo on the public page and the
+More page, add the image as `public/brand/company-logo.png` (a wide logo, about 64 px
+tall or more, on a transparent or white background). Until the file is there, nothing is
+shown in its place.
+
 ## Patient self-token (Pro)
 
 A QR in the waiting room lets patients take their own token: they scan it, type their

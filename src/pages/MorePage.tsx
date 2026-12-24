@@ -1,3 +1,4 @@
+import { ContactDetails, Copyright } from '../components/CompanyInfo'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { useClinic } from '../features/auth/AuthContext'
@@ -20,7 +21,7 @@ const settingsLinks: NavLinkItem[] = [
   { to: '/settings/clinic', label: 'Clinic details', hint: 'Name, doctor, address, UPI ID, session time' },
   { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
   { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
-  { to: '/settings/doctors', label: 'Doctors', hint: 'More than one doctor, each with their own queue' },
+  { to: '/settings/doctors', label: 'Doctors', hint: 'Qualification, registration no., more doctors' },
   { to: '/self-token', label: 'Patient self-token', hint: 'Waiting-room QR: patients take their own token' },
   { to: '/activity', label: 'Activity log', hint: 'Who cancelled or changed what, and why' },
   { to: '/settings/backup', label: 'Backup', hint: 'Download all clinic data as a file' },
@@ -99,6 +100,10 @@ export function MorePage() {
           Sign out
         </Button>
       </Card>
+      <Card title="Contact us">
+        <ContactDetails />
+      </Card>
+      <Copyright />
       <p className="text-center text-xs text-stone-600">
         {APP_NAME} {APP_VERSION}
       </p>

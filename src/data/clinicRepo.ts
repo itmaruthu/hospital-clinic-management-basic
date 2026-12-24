@@ -22,7 +22,7 @@ import {
 } from 'firebase/firestore'
 import { formatPaise, toPaise } from '../domain/billing'
 import { getSpecialty } from '../domain/specialties'
-import type { Doctor } from '../domain/doctors'
+import { mainDoctorUpdate, type Doctor, type DoctorValue } from '../domain/doctors'
 import type { Clinic, ClinicProfile, Invite, Member, Role, Service, UserClinic } from '../domain/types'
 import { formatLocalPhone } from '../lib/format'
 import { logInBatch, type Actor } from './audit'
@@ -110,6 +110,10 @@ const PROFILE_LABEL: Record<keyof ClinicProfile, string> = {
   upiId: 'UPI ID',
   upiUri: 'UPI QR',
   sessionSplitHour: 'evening session time',
+  doctorQualification: "doctor's qualification",
+  doctorSpecialisation: "doctor's specialisation",
+  doctorRegNo: "doctor's registration number",
+  doctorRoom: "doctor's room",
 }
 
 export async function updateClinicProfile(db: Firestore, clinicId: string, by: Actor, before: ClinicProfile, profile: ClinicProfile): Promise<void> {
@@ -257,5 +261,18 @@ export async function getClinic(db: Firestore, clinicId: string): Promise<Clinic
 
 /** Owner: the clinic's other doctors (Pro). Removing sets active: false, so old tokens keep their doctor's name. */
 export function setDoctors(db: Firestore, clinicId: string, doctors: Doctor[]): Promise<void> {
-  return updateDoc(doc(db, 'clinics', clinicId), { doctors: doctors.map((d) => ({ id: d.id, name: d.name, ...(d.room ? { room: d.room } : {}), active: d.active })) })
+  const keep = (d: Doctor) => {
+    const out: Doctor = { id: d.id, name: d.name, active: d.active }
+    for (const k of ['room', 'qualification', 'specialisation', 'regNo'] as const) if (d[k]) out[k] = d[k]
+    return out
+  }
+  return updateDoc(doc(db, 'clinics', clinicId), { doctors: doctors.map(keep) })
+}
+
+/** The main doctor's name and details, kept on the clinic. */
+export async function saveMainDoctor(db: Firestore, clinicId: string, by: Actor, value: DoctorValue): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(clinicRef(db, clinicId), mainDoctorUpdate(value))
+  logInBatch(batch, db, clinicId, by, { action: 'settings.clinic', refId: clinicId, summary: `Changed the main doctor's details (${value.name})` })
+  await batch.commit()
 }

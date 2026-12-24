@@ -14,7 +14,12 @@ let env: RulesTestEnvironment
 const fns = getFunctions(initializeApp({ projectId: 'demo-clinicdesk', apiKey: 'demo' }, 'fns'), 'asia-south1')
 connectFunctionsEmulator(fns, '127.0.0.1', 5001)
 const info = httpsCallable<Record<string, unknown>, { clinicName: string; doctors: { id: string }[] }>(fns, 'selfTokenInfo')
-const take = httpsCallable<Record<string, unknown>, { token: number; again: boolean; doctorName: string }>(fns, 'selfToken')
+const takeRaw = httpsCallable<
+  Record<string, unknown>,
+  { token: number; again: boolean; doctor: { name: string; qualification: string; specialisation: string } }
+>(fns, 'selfToken')
+// The seeded clinic has two doctors, so a doctor must be chosen; the main one unless a test says otherwise.
+const take = (d: Record<string, unknown>) => takeRaw({ doctorId: 'main', ...d })
 const SECRET = 'x'.repeat(32)
 const C = 'clinic1'
 const today = sessionKeyFor(new Date()).date
@@ -43,6 +48,9 @@ async function seed(tier: 'trial' | 'plus' | 'pro' = 'trial', on = true) {
     await setDoc(doc(db, 'clinics', C), {
       name: 'Sri Lakshmi Clinic',
       doctorName: 'Dr. Priya',
+      doctorQualification: 'MBBS, MD',
+      doctorSpecialisation: 'General physician',
+      doctorRegNo: 'TNMC 1',
       sessionSplitHour: 14,
       plan,
       doctors: [{ id: 'd1', name: 'Dr. Arun', room: 'Room 2', active: true }],
@@ -82,7 +90,11 @@ describe('patient self-token', () => {
       }),
     )
     const a = await take({ clinicId: C, code, name: 'lakshmi devi', phone: '98765 43210' })
-    expect(a.data).toMatchObject({ token: 1, again: false, doctorName: 'Dr. Priya' })
+    expect(a.data).toMatchObject({
+      token: 1,
+      again: false,
+      doctor: { name: 'Dr. Priya', qualification: 'MBBS, MD', specialisation: 'General physician' },
+    })
     const again = await take({ clinicId: C, code, name: 'Lakshmi Devi', phone: '9876543210' })
     expect(again.data).toMatchObject({ token: 1, again: true })
 
@@ -90,7 +102,9 @@ describe('patient self-token', () => {
     expect(await errorOf(take({ clinicId: C, code, name: 'Ravi', phone: '9876543210' }))).toMatch(/^functions\/already-exists/)
     // A new patient, for the second doctor: their own numbers, and a new patient record.
     const b = await take({ clinicId: C, code, name: 'Ravi Kumar', phone: '9944556677', doctorId: 'd1' })
-    expect(b.data).toMatchObject({ token: 1, doctorName: 'Dr. Arun' })
+    expect(b.data).toMatchObject({ token: 1, doctor: { name: 'Dr. Arun', qualification: '' } })
+    // With two doctors the patient has to pick one.
+    expect(await errorOf(takeRaw({ clinicId: C, code, name: 'Meena', phone: '9123456780' }))).toMatch(/^functions\/invalid-argument: Choose the doctor you want to see/)
 
     const visits = await admin(async (db) => (await getDocs(collection(db, 'clinics', C, 'visits'))).docs.map((d) => d.data()))
     expect(visits).toHaveLength(2)

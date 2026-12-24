@@ -1,26 +1,45 @@
 import { httpsCallable } from 'firebase/functions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
+import { APP_NAME, COMPANY, COPYRIGHT_YEAR } from '../../config/app'
 import { checkSelfTokenInput } from '../../domain/selfToken'
 import { functions } from '../../lib/firebase'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/Field'
 import { Notice } from '../../ui/Notice'
 
+interface PublicDoctor {
+  id: string
+  name: string
+  qualification: string
+  specialisation: string
+  room: string
+}
 interface Info {
   clinicName: string
   session: string
   date: string
-  doctors: { id: string; name: string; room: string }[]
+  doctors: PublicDoctor[]
 }
 interface Given {
   token: number
   again: boolean
-  doctorName: string
-  room: string
+  doctor: PublicDoctor
   session: string
   date: string
   name: string
+}
+
+/** Name, then qualification and specialisation, then room. */
+function DoctorLines({ d, big = false }: { d: PublicDoctor; big?: boolean }) {
+  const creds = [d.qualification, d.specialisation].filter(Boolean).join(' · ')
+  return (
+    <span className="block min-w-0">
+      <span className={`block font-semibold ${big ? 'text-lg' : ''}`}>{d.name}</span>
+      {creds && <span className="block text-sm text-stone-700">{creds}</span>}
+      {d.room && <span className="block text-sm text-stone-600">{d.room}</span>}
+    </span>
+  )
 }
 
 /** Firebase's message for a refused call, which the function writes for patients. */
@@ -47,7 +66,7 @@ export function SelfTokenPage() {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [doctorId, setDoctorId] = useState('')
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; doctor?: string }>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -57,21 +76,23 @@ export function SelfTokenPage() {
       functions,
       'selfTokenInfo',
     )({ clinicId, code })
+      // One doctor: theirs. More: the patient picks (no default, so nobody joins the wrong queue).
       .then((r) => {
         setInfo(r.data)
-        setDoctorId(r.data.doctors[0]?.id ?? '')
+        if (r.data.doctors.length === 1) setDoctorId(r.data.doctors[0].id)
       })
       .catch((e: unknown) => setLoadError(messageOf(e)))
   }, [clinicId, code])
 
-  // A token from an earlier session is no longer shown.
-  const current = given && info && given.date === info.date && given.session === info.session ? given : null
+  // A token from an earlier session (or saved by an older version of this page) is no longer shown.
+  const current = given?.doctor && info && given.date === info.date && given.session === info.session ? given : null
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     const checked = checkSelfTokenInput(name, phone)
-    setErrors(checked.errors)
-    if (!checked.value || !functions) return
+    const doctorError = doctorId ? undefined : 'Choose the doctor you want to see'
+    setErrors({ ...checked.errors, doctor: doctorError })
+    if (!checked.value || doctorError || !functions) return
     setBusy(true)
     setError('')
     try {
@@ -100,10 +121,11 @@ export function SelfTokenPage() {
           <h1 className="text-sm font-normal text-stone-600">{current.again ? 'You already have a token' : 'Your token'}</h1>
           <p className="my-2 text-7xl leading-none font-bold text-brand-800 tabular-nums">{current.token}</p>
           <p className="font-medium">{current.name}</p>
-          <p className="mt-1 text-sm text-stone-600">
-            {current.session} session · {current.doctorName}
-            {current.room ? ` · ${current.room}` : ''}
-          </p>
+          <p className="text-sm text-stone-600">{current.session} session</p>
+          <div className="mt-4 rounded-lg bg-stone-50 px-4 py-3 text-left">
+            <p className="text-xs font-medium tracking-wide text-stone-600 uppercase">Doctor</p>
+            <DoctorLines d={current.doctor} />
+          </div>
           <p className="mt-4 text-sm text-stone-700">Please wait. The reception will call your token.</p>
           <button type="button" className="mt-4 min-h-11 text-sm text-brand-700 underline" onClick={() => setGiven(null)}>
             Token for another person
@@ -140,28 +162,43 @@ export function SelfTokenPage() {
             }}
             error={errors.phone}
           />
-          {info.doctors.length > 1 && (
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium text-stone-700">Doctor</legend>
+          {info.doctors.length > 1 ? (
+            <fieldset aria-describedby={errors.doctor ? 'doctor-error' : undefined}>
+              <legend className="mb-1 text-sm font-medium text-stone-700">Choose your doctor</legend>
               <div className="space-y-2">
                 {info.doctors.map((d) => (
-                  <label key={d.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-stone-300 px-3">
+                  <label
+                    key={d.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 ${doctorId === d.id ? 'border-brand-700 bg-brand-50' : errors.doctor ? 'border-red-400' : 'border-stone-300'}`}
+                  >
                     <input
                       type="radio"
                       name="doctor"
                       value={d.id}
                       checked={doctorId === d.id}
-                      onChange={() => setDoctorId(d.id)}
-                      className="h-5 w-5 accent-brand-700"
+                      onChange={() => {
+                        setDoctorId(d.id)
+                        setErrors((x) => ({ ...x, doctor: undefined }))
+                      }}
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-brand-700"
                     />
-                    <span>
-                      {d.name}
-                      {d.room && <span className="text-stone-600"> · {d.room}</span>}
-                    </span>
+                    <DoctorLines d={d} />
                   </label>
                 ))}
               </div>
+              {errors.doctor && (
+                <p id="doctor-error" className="mt-1 text-sm text-red-700">
+                  {errors.doctor}
+                </p>
+              )}
             </fieldset>
+          ) : (
+            info.doctors[0] && (
+              <div className="rounded-lg bg-stone-50 px-4 py-3">
+                <p className="text-xs font-medium tracking-wide text-stone-600 uppercase">Doctor</p>
+                <DoctorLines d={info.doctors[0]} />
+              </div>
+            )
           )}
           <Button type="submit" full busy={busy}>
             Get token
@@ -169,6 +206,9 @@ export function SelfTokenPage() {
           <p className="text-xs text-stone-600">Your name and number are shared only with this clinic, to call you and keep your record.</p>
         </form>
       )}
+      <p className="mt-8 text-center text-xs text-stone-600">
+        {APP_NAME} by {COMPANY.name} · © {COPYRIGHT_YEAR}
+      </p>
     </main>
   )
 }

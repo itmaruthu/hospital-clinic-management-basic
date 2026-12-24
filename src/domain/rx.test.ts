@@ -23,7 +23,9 @@ describe('prescriptions', () => {
     const text = rxText(
       { name: 'Sri Clinic', doctorName: 'Dr. Priya', phone: '9876543210' },
       { patientName: 'Lakshmi', date: '2026-12-24', items: [{ name: 'Paracetamol 500', dose: '1-0-1', timing: 'after', days: 3, qty: 6 }], advice: 'Rest', followUp: '2026-12-29' },
+      'MBBS · Reg. No. TNMC 1',
     )
+    expect(text).toContain('Dr. Priya, MBBS · Reg. No. TNMC 1')
     expect(text).toContain('1. Paracetamol 500: 1-0-1 · After food · 3 days (6)')
     expect(text).toContain('Advice: Rest')
     expect(text).toContain('Review visit: 2026-12-29')

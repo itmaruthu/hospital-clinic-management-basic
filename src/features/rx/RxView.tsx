@@ -1,6 +1,7 @@
 import { itemLine, type Prescription } from '../../domain/rx'
 import { formatLocalPhone } from '../../lib/format'
 import type { Clinic } from '../../domain/types'
+import { doctorByName, doctorCredentials, regNoLine } from '../../domain/doctors'
 
 function longDate(date: string) {
   const [y, m, d] = date.split('-').map(Number)
@@ -9,13 +10,22 @@ function longDate(date: string) {
 
 /** The prescription as printed: clinic heading, patient, ℞ list, advice, review date. */
 export function RxView({ clinic, rx, patientLine }: { clinic: Clinic; rx: Prescription; patientLine: string }) {
+  const doctor = doctorByName(clinic, rx.doctorName)
+  const creds = doctor ? doctorCredentials(doctor) : ''
+  const reg = doctor ? regNoLine(doctor) : ''
   return (
     <article className="rounded-lg border border-stone-200 bg-white p-5 print:border-0 print:p-0" aria-label="Prescription">
       <header className="border-b border-stone-300 pb-3">
         <p className="text-lg font-semibold">{clinic.name}</p>
-        <p className="text-sm">{rx.doctorName}</p>
+        <p className="text-sm">
+          {rx.doctorName}
+          {creds && <span className="text-stone-700">, {creds}</span>}
+        </p>
+        {reg && <p className="text-xs text-stone-700">{reg}</p>}
         {(clinic.address || clinic.phone) && (
-          <p className="text-xs text-stone-600">{[clinic.address, clinic.phone ? formatLocalPhone(clinic.phone) : ''].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-stone-600">
+            {[clinic.address, clinic.phone ? formatLocalPhone(clinic.phone) : ''].filter(Boolean).join(' · ')}
+          </p>
         )}
       </header>
       <div className="flex flex-wrap justify-between gap-2 border-b border-stone-200 py-3 text-sm">
@@ -52,7 +62,10 @@ export function RxView({ clinic, rx, patientLine }: { clinic: Clinic; rx: Prescr
           <span className="font-semibold">Review visit:</span> {longDate(rx.followUp)}
         </p>
       )}
-      <p className="mt-10 text-right text-sm text-stone-600">{rx.doctorName}</p>
+      <div className="mt-10 text-right text-sm text-stone-600">
+        <p>{rx.doctorName}</p>
+        {reg && <p className="text-xs">{reg}</p>}
+      </div>
     </article>
   )
 }

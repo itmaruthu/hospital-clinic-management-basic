@@ -1,3 +1,4 @@
+import { Copyright } from '../../components/CompanyInfo'
 import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toE164India } from '../../domain/validation'
@@ -137,6 +138,7 @@ export function LoginPage() {
         )}
       </form>
       <div ref={recaptchaBox} />
+      <Copyright logo={false} className="mt-8" />
     </FullScreen>
   )
 }
