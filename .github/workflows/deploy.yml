@@ -73,8 +73,9 @@ jobs:
             "app only") ONLY=hosting ;;
             "rules and indexes only") ONLY=firestore ;;
             # Patient self-token (Pro). Kept separate: the first deploy needs extra Google Cloud setup (README, "Patient self-token").
-            "self-token functions") ONLY=functions ;;
+            # --force lets Firebase set the rule that deletes old function builds (otherwise the run ends in an error).
+            "self-token functions") ONLY=functions FORCE=--force ;;
             *) ONLY=hosting,firestore ;;
           esac
-          npx firebase deploy --only "$ONLY" --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+          npx firebase deploy --only "$ONLY" --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive ${FORCE:-}
           rm -f "$RUNNER_TEMP/sa.json"
