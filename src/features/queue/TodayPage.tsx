@@ -17,6 +17,7 @@ import { useClinic } from '../auth/AuthContext'
 import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
 import { FollowUpsCard } from '../rx/FollowUpsCard'
+import { SalaryDueCard } from '../staff/SalaryDueCard'
 import { QueueCard } from './QueueCard'
 import { useDoctorChoice } from './useDoctors'
 import { doctorIdOf } from '../../domain/doctors'
@@ -54,8 +55,8 @@ function Section({ title, count, children, collapsible }: { title: string; count
 }
 
 export function TodayPage() {
-  const { plus } = useFeatures()
-  const { clinic, actor } = useClinic()
+  const { plus, pro } = useFeatures()
+  const { clinic, actor, isOwner } = useClinic()
   const now = useNow()
   const online = useOnlineStatus()
   const navigate = useNavigate()
@@ -205,6 +206,7 @@ export function TodayPage() {
       )}
 
       {plus && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
+      {pro && isOwner && <SalaryDueCard today={current.date} />}
 
       <div className="mb-4">
         <TokenSearch sessionVisits={visits} busyPatientId={busyPatient} onGive={(p) => void give(p)} />

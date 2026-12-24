@@ -34,7 +34,7 @@ Patients sent by the doctor wait in the **Pharmacy queue** at the top of Pharmac
 - **Pharmacy → Pharmacy queue** lists patients the doctor has finished with, first finished first. With a prescription: **Give medicines** fills the sale. Without one: ask for the paper prescription and tap **Enter paper prescription**, or **Sell directly**. Patient not buying? **Not buying** (asks to confirm). A patient leaves the queue once the sale is saved.
 
 ## Doctor's own login
-The owner invites the doctor under **More → Staff**, then picks the doctor's name under "Who is …?". When that doctor signs in, Today opens on their own patients.
+The owner invites the doctor under **More → App logins**, then picks the doctor's name under "Who is …?". When that doctor signs in, Today opens on their own patients.
 
 ## Made a mistake?
 Open the bill → **Cancel** next to the payment or bill → write **why** → make a fresh entry.

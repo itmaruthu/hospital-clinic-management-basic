@@ -29,6 +29,12 @@ import { MorePage } from './pages/MorePage'
 import { ContactPage } from './pages/ContactPage'
 import { DoctorPage } from './features/doctor/DoctorPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { StaffPage as StaffRegisterPage } from './features/staff/StaffPage'
+import { AttendanceDayPage } from './features/staff/AttendanceDayPage'
+import { EmployeePage } from './features/staff/EmployeePage'
+import { EmployeeFormPage } from './features/staff/EmployeeFormPage'
+import { PayrollPage } from './features/staff/PayrollPage'
+import { PayslipPage } from './features/staff/PayslipPage'
 import { TodayPage } from './features/queue/TodayPage'
 
 export function AppRoutes() {
@@ -51,6 +57,13 @@ export function AppRoutes() {
         <Route path="pharmacy/stock" element={<StockPage />} />
         <Route path="plans" element={<RequireOwner><PlansPage /></RequireOwner>} />
         <Route path="pharmacy/stock/:id" element={<MedicinePage />} />
+        <Route path="staff" element={<StaffRegisterPage />} />
+        <Route path="staff/attendance" element={<AttendanceDayPage />} />
+        <Route path="staff/new" element={<RequireOwner><EmployeeFormPage /></RequireOwner>} />
+        <Route path="staff/:id" element={<EmployeePage />} />
+        <Route path="staff/:id/edit" element={<RequireOwner><EmployeeFormPage /></RequireOwner>} />
+        <Route path="payroll" element={<RequireOwner><PayrollPage /></RequireOwner>} />
+        <Route path="payslips/:id" element={<PayslipPage />} />
         <Route path="dues" element={<DuesPage />} />
         <Route path="expenses" element={<ExpensesPage />} />
         <Route path="expenses/new" element={<NewExpensePage />} />

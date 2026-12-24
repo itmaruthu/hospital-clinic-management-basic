@@ -62,7 +62,7 @@ const GUIDE: { q: string; a: string[]; owner?: boolean }[] = [
   },
   {
     q: 'Adding staff',
-    a: ['More → Staff → enter their name and mobile number. They open the app on their own phone, sign in with that number and tap “Join”.'],
+    a: ['More → App logins → enter their name and mobile number. They open the app on their own phone, sign in with that number and tap “Join”.'],
     owner: true,
   },
 ]

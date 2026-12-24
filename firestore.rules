@@ -12,6 +12,12 @@ rules_version = '2';
 //   clinics/{clinicId}/bills/{id}          bills (amounts in paise); paid = sum of active payments
 //   clinics/{clinicId}/payments/{id}       money received, by mode, on the day received
 //   clinics/{clinicId}/counters/{name}     running numbers (patient codes, tokens per session, bills)
+//   clinics/{clinicId}/employees/{id}      staff register (Pro), incl. people without a login
+//   clinics/{clinicId}/employeePay/{id}    pay terms (owner only)
+//   clinics/{clinicId}/attendance/{m_id}   one person's month of attendance codes
+//   clinics/{clinicId}/checkins/{d_id}     "I'm here" taps by staff with a linked login
+//   clinics/{clinicId}/advances/{id}       salary advances (owner), each with its salary expense
+//   clinics/{clinicId}/payslips/{id}       paid months (owner; staff read their own)
 //   userClinics/{uid}                      pointer: which clinic this login belongs to
 //
 // Principle: a signed-in user can only touch a clinic's data if they are an
@@ -98,6 +104,7 @@ service cloud.firestore {
         && (!('upiUri' in d) || (d.upiUri is string && d.upiUri.size() <= 300 && (d.upiUri == '' || d.upiUri.matches('^upi://pay[?].*'))))
         && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
         && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool)
+        && (!('staffCanMarkAttendance' in d) || d.staffCanMarkAttendance is bool)
         && (!('doctors' in d) || (d.doctors is list && d.doctors.size() <= 8));
     }
 
@@ -228,6 +235,95 @@ service cloud.firestore {
       let plan = get(clinicPath(clinicId)).data.plan;
       return planOpen(clinicId)
         && (plan.status == 'trial' || plan.get('tier', 'basic') == 'pro');
+    }
+
+    // ---------- staff register and attendance (Pro) ----------
+    function employeePath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/employees/$(id);
+    }
+    function validEmployee(clinicId, d) {
+      return d.keys().hasOnly(['name', 'job', 'jobNote', 'phone', 'joinedOn', 'weeklyOff', 'uid', 'active', 'leftOn', 'createdAt', 'updatedAt'])
+        && isShortText(d.name, 80)
+        && d.job in ['reception', 'nurse', 'pharmacist', 'labtech', 'helper', 'doctor', 'accountant', 'other']
+        && d.jobNote is string && d.jobNote.size() <= 40 && (d.job != 'other' || d.jobNote.size() > 0)
+        && d.phone is string && (d.phone == '' || d.phone.matches('^[6-9][0-9]{9}$'))
+        && d.joinedOn is string && (d.joinedOn == '' || isDate(d.joinedOn))
+        && d.weeklyOff is int && d.weeklyOff >= -1 && d.weeklyOff <= 6
+        // A linked login must be one of this clinic's members.
+        && d.uid is string && d.uid.size() <= 128
+        && (d.uid == '' || exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(d.uid)))
+        && d.active is bool
+        && d.leftOn is string && (d.leftOn == '' || isDate(d.leftOn))
+        && d.updatedAt == request.time;
+    }
+    // India time, for "today" and "yesterday" on the attendance register.
+    function istNow() {
+      return request.time + duration.value(330, 'm');
+    }
+    function monthId(t) {
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month());
+    }
+    function dayKeyOf(t) {
+      return 'd' + string(t.day());
+    }
+    function canMarkAttendance(clinicId) {
+      return isOwner(clinicId)
+        || (isMember(clinicId) && get(clinicPath(clinicId)).data.get('staffCanMarkAttendance', true) == true);
+    }
+    // The desk marks only today or yesterday, one day per save, with a known code (or clears it).
+    function deskDayOk(month, changed, days) {
+      let now = istNow();
+      let y = now - duration.value(1, 'd');
+      return ((month == monthId(now) && changed.hasOnly([dayKeyOf(now)]))
+          || (month == monthId(y) && changed.hasOnly([dayKeyOf(y)])))
+        && days.get(dayKeyOf(now), 'P') in ['P', 'A', 'H', 'L', 'O', 'X']
+        && days.get(dayKeyOf(y), 'P') in ['P', 'A', 'H', 'L', 'O', 'X'];
+    }
+    function validAttendance(clinicId, docId, d) {
+      return d.keys().hasOnly(['employeeId', 'month', 'days', 'updatedAt', 'updatedByName'])
+        && d.month is string && d.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && d.employeeId is string
+        && docId == d.month + '_' + d.employeeId
+        && exists(employeePath(clinicId, d.employeeId))
+        && d.days is map && d.days.size() <= 31
+        && d.updatedAt == request.time
+        && d.updatedByName == get(memberPath(clinicId)).data.name;
+    }
+
+    function expensePath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/expenses/$(id);
+    }
+    // A salary expense saved in the same batch, for exactly this amount.
+    function salaryBooked(clinicId, id, amount) {
+      return existsAfter(expensePath(clinicId, id))
+        && !exists(expensePath(clinicId, id))
+        && getAfter(expensePath(clinicId, id)).data.category == 'salary'
+        && getAfter(expensePath(clinicId, id)).data.amount == amount
+        && getAfter(expensePath(clinicId, id)).data.status == 'active';
+    }
+    function wholeRupees(v) {
+      return v is int && v >= 0 && v % 100 == 0 && v <= 100000000;
+    }
+    function validPayslip(clinicId, d) {
+      return d.keys().hasOnly(['employeeId', 'employeeName', 'job', 'uid', 'month', 'payType', 'rate', 'freeLeaves', 'daysInMonth',
+                               'employedDays', 'counts', 'unmarked', 'payableDays', 'unpaidDays', 'base', 'cut', 'gross', 'bonus',
+                               'advanceRecovered', 'otherDeduction', 'deductionNote', 'net', 'mode', 'paidOn', 'expenseId', 'status',
+                               'cancelReason', 'createdAt', 'createdBy', 'createdByName'])
+        && exists(employeePath(clinicId, d.employeeId))
+        && isShortText(d.employeeName, 80)
+        && d.job is string && d.job.size() <= 40
+        && d.uid is string && d.uid.size() <= 128
+        && d.month is string && d.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && d.payType in ['monthly', 'daily']
+        && wholeRupees(d.rate) && wholeRupees(d.gross) && wholeRupees(d.bonus)
+        && wholeRupees(d.advanceRecovered) && wholeRupees(d.otherDeduction) && wholeRupees(d.net)
+        && d.counts is map
+        && d.net == d.gross + d.bonus - d.advanceRecovered - d.otherDeduction
+        && d.deductionNote is string && d.deductionNote.size() <= 80
+        && (d.otherDeduction == 0 || d.deductionNote.size() > 0)
+        && d.mode in ['cash', 'upi', 'card', 'other']
+        && isDate(d.paidOn) && notFutureDay(d.paidOn)
+        && d.expenseId is string;
     }
 
     function validRx(d) {
@@ -758,6 +854,104 @@ service cloud.firestore {
           && (request.resource.data.on == false || proAllowed(clinicId));
       }
 
+      // ---------- staff register (Pro) ----------
+      // Names are visible to the desk (to mark attendance); pay terms are the owner's alone.
+      match /employees/{employeeId} {
+        allow read: if isMember(clinicId);
+        allow create: if isOwner(clinicId) && proAllowed(clinicId)
+          && validEmployee(clinicId, request.resource.data)
+          && request.resource.data.active == true
+          && request.resource.data.leftOn == ''
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(clinicId) && proAllowed(clinicId)
+          && validEmployee(clinicId, request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if false;
+      }
+
+      match /employeePay/{employeeId} {
+        allow read: if isOwner(clinicId);
+        allow create, update: if isOwner(clinicId) && proAllowed(clinicId)
+          // Saved with the new register entry, or for an existing one.
+          && existsAfter(employeePath(clinicId, employeeId))
+          && request.resource.data.keys().hasOnly(['payType', 'amount', 'freeLeaves', 'updatedAt'])
+          && request.resource.data.payType in ['monthly', 'daily']
+          && request.resource.data.amount is int && request.resource.data.amount > 0
+          && request.resource.data.amount % 100 == 0
+          && request.resource.data.amount <= (request.resource.data.payType == 'monthly' ? 100000000 : 5000000)
+          && request.resource.data.freeLeaves is number
+          && request.resource.data.freeLeaves >= 0 && request.resource.data.freeLeaves <= 10
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // One person's month: attendance/{YYYY-MM}_{employeeId}, a code per day (d1…d31).
+      match /attendance/{docId} {
+        allow read: if isMember(clinicId);
+        allow create: if canMarkAttendance(clinicId) && proAllowed(clinicId)
+          && validAttendance(clinicId, docId, request.resource.data)
+          && (isOwner(clinicId) || deskDayOk(request.resource.data.month, request.resource.data.days.keys(), request.resource.data.days));
+        allow update: if canMarkAttendance(clinicId) && proAllowed(clinicId)
+          && validAttendance(clinicId, docId, request.resource.data)
+          && (isOwner(clinicId)
+            || deskDayOk(request.resource.data.month, request.resource.data.days.diff(resource.data.days).affectedKeys(), request.resource.data.days));
+        allow delete: if false;
+      }
+
+      // "I'm here": a staff member linked to a register entry taps in for today.
+      match /checkins/{docId} {
+        allow read: if isMember(clinicId);
+        allow create: if canWrite(clinicId) && proAllowed(clinicId)
+          && request.resource.data.keys().hasOnly(['employeeId', 'date', 'uid', 'at'])
+          && isDate(request.resource.data.date)
+          && docId == request.resource.data.date + '_' + request.resource.data.employeeId
+          && request.resource.data.uid == request.auth.uid
+          && get(employeePath(clinicId, request.resource.data.employeeId)).data.uid == request.auth.uid
+          && get(employeePath(clinicId, request.resource.data.employeeId)).data.active == true
+          && withinDays(request.resource.data.date, 0)
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+
+      // Advances: owner only, saved with their salary expense.
+      match /advances/{advanceId} {
+        allow read: if isOwner(clinicId);
+        allow create: if isOwner(clinicId) && proAllowed(clinicId)
+          && request.resource.data.keys().hasOnly(['employeeId', 'employeeName', 'date', 'amount', 'mode', 'note', 'expenseId', 'createdAt'])
+          && exists(employeePath(clinicId, request.resource.data.employeeId))
+          && isShortText(request.resource.data.employeeName, 80)
+          && isDate(request.resource.data.date) && notFutureDay(request.resource.data.date)
+          && wholeRupees(request.resource.data.amount) && request.resource.data.amount > 0
+          && request.resource.data.mode in ['cash', 'upi', 'card', 'other']
+          && request.resource.data.note is string && request.resource.data.note.size() <= 100
+          && salaryBooked(clinicId, request.resource.data.expenseId, request.resource.data.amount)
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Payslips: the owner pays; a staff member with a linked login reads their own.
+      match /payslips/{payslipId} {
+        allow read: if isOwner(clinicId) || (isMember(clinicId) && resource.data.uid == request.auth.uid);
+        allow create: if isOwner(clinicId) && proAllowed(clinicId)
+          && validPayslip(clinicId, request.resource.data)
+          && request.resource.data.status == 'paid'
+          && (request.resource.data.net == 0
+            ? request.resource.data.expenseId == ''
+            : salaryBooked(clinicId, request.resource.data.expenseId, request.resource.data.net))
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.createdAt == request.time;
+        // Cancelled only with a reason, and its salary expense with it.
+        allow update: if isOwner(clinicId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason'])
+          && resource.data.status == 'paid'
+          && request.resource.data.status == 'cancelled'
+          && isShortText(request.resource.data.cancelReason, 200)
+          && (resource.data.expenseId == ''
+            || getAfter(expensePath(clinicId, resource.data.expenseId)).data.status == 'cancelled');
+        allow delete: if false;
+      }
+
       // ---------- prescriptions (Plus) ----------
       // One per visit, saved under the visit's id.
       match /prescriptions/{visitId} {
@@ -791,10 +985,12 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['action', 'summary', 'refId', 'amount', 'reason', 'by', 'byName', 'at'])
           && request.resource.data.action in ['payment.cancel', 'bill.cancel', 'expense.cancel', 'patient.edit',
                'token.cancel', 'token.restore', 'staff.invite', 'staff.inviteCancel', 'staff.access',
-               'settings.clinic', 'settings.service', 'settings.staffExpenses']
+               'settings.clinic', 'settings.service', 'settings.staffExpenses', 'settings.staffAttendance',
+               'employee.add', 'employee.edit', 'employee.pay', 'employee.left']
           // Staff and settings changes are the owner's alone.
           && (!(request.resource.data.action in ['staff.invite', 'staff.inviteCancel', 'staff.access',
-               'settings.clinic', 'settings.service', 'settings.staffExpenses']) || isOwner(clinicId))
+               'settings.clinic', 'settings.service', 'settings.staffExpenses', 'settings.staffAttendance',
+               'employee.add', 'employee.edit', 'employee.pay', 'employee.left']) || isOwner(clinicId))
           && isShortText(request.resource.data.summary, 300)
           && request.resource.data.refId is string
           && (!('amount' in request.resource.data) || isPaise(request.resource.data.amount))

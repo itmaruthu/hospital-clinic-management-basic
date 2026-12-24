@@ -20,7 +20,7 @@ interface NavLinkItem {
 const settingsLinks: NavLinkItem[] = [
   { to: '/settings/clinic', label: 'Clinic details', hint: 'Name, doctor, address, UPI ID, session time' },
   { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
-  { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
+  { to: '/settings/staff', label: 'App logins', hint: 'Invite staff to use the app, turn access on or off' },
   { to: '/settings/doctors', label: 'Doctors', hint: 'Qualification, registration no., more doctors' },
   { to: '/self-token', label: 'Patient self-token', hint: 'Waiting-room QR: patients take their own token' },
   { to: '/activity', label: 'Activity log', hint: 'Who cancelled or changed what, and why' },
@@ -30,6 +30,10 @@ const settingsLinks: NavLinkItem[] = [
 const moneyLinks: NavLinkItem[] = [
   { to: '/dues', label: 'Dues', hint: 'Patients who still owe money, OP and pharmacy' },
   { to: '/expenses', label: 'Expenses', hint: 'Rent, salary, medicine purchase, supplies' },
+]
+
+const staffLinks: NavLinkItem[] = [
+  { to: '/staff', label: 'Staff & attendance', hint: 'Staff register, daily attendance, I’m here' },
 ]
 
 const helpLinks: NavLinkItem[] = [
@@ -88,6 +92,10 @@ export function MorePage() {
 
       <Card title="Money">
         <LinkList items={moneyLinks} />
+      </Card>
+
+      <Card title="Staff">
+        <LinkList items={staffLinks} />
       </Card>
 
       <Card>

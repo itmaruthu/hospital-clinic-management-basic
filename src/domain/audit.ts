@@ -21,10 +21,16 @@ export type AuditAction =
   | 'settings.clinic'
   | 'settings.service'
   | 'settings.staffExpenses'
+  | 'settings.staffAttendance'
+  | 'employee.add'
+  | 'employee.edit'
+  | 'employee.pay'
+  | 'employee.left'
 
 export const AUDIT_ACTIONS: AuditAction[] = [
   'payment.cancel', 'bill.cancel', 'expense.cancel', 'patient.edit', 'token.cancel', 'token.restore',
   'staff.invite', 'staff.inviteCancel', 'staff.access', 'settings.clinic', 'settings.service', 'settings.staffExpenses',
+  'settings.staffAttendance', 'employee.add', 'employee.edit', 'employee.pay', 'employee.left',
 ]
 
 export type AuditGroup = 'money' | 'patients' | 'staff'
@@ -42,6 +48,11 @@ export const AUDIT_GROUP: Record<AuditAction, AuditGroup> = {
   'settings.clinic': 'staff',
   'settings.service': 'staff',
   'settings.staffExpenses': 'staff',
+  'settings.staffAttendance': 'staff',
+  'employee.add': 'staff',
+  'employee.edit': 'staff',
+  'employee.pay': 'staff',
+  'employee.left': 'staff',
 }
 
 export const AUDIT_TITLE: Record<AuditAction, string> = {
@@ -57,6 +68,11 @@ export const AUDIT_TITLE: Record<AuditAction, string> = {
   'settings.clinic': 'Clinic details changed',
   'settings.service': 'Fee list changed',
   'settings.staffExpenses': 'Staff expense entry changed',
+  'settings.staffAttendance': 'Desk attendance marking changed',
+  'employee.add': 'Added to staff register',
+  'employee.edit': 'Staff details changed',
+  'employee.pay': 'Salary changed',
+  'employee.left': 'Staff left or rejoined',
 }
 
 /** What the screens pass in; who and when are added by the data layer. */

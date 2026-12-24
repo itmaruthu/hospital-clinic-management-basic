@@ -31,7 +31,14 @@ const TITLES: [pattern: string, title: string][] = [
   ['/settings/clinic', 'Clinic details'],
   ['/settings/services', 'Services & fees'],
   ['/settings/backup', 'Backup'],
-  ['/settings/staff', 'Staff'],
+  ['/settings/staff', 'App logins'],
+  ['/staff', 'Staff & attendance'],
+  ['/staff/attendance', 'Mark attendance'],
+  ['/staff/new', 'Add staff'],
+  ['/staff/:id/edit', 'Change staff details'],
+  ['/staff/:id', 'Staff member'],
+  ['/payroll', 'Payroll'],
+  ['/payslips/:id', 'Payslip'],
   ['/settings/doctors', 'Doctors'],
 ]
 

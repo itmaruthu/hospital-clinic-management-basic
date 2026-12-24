@@ -73,8 +73,8 @@ Offer the pilot free for 3 months, in return for 4 weeks of feedback.
 1. **Install** on the reception phone (Chrome → ⋮ → *Install app* / *Add to Home screen*) and on the doctor's phone. On a desk PC use Chrome → *Install*.
 2. The **doctor signs up** with their own mobile number: clinic name, doctor, specialty, and when the evening session starts (e.g. 2 PM).
 3. **Fee list**: More → Services & fees. Set the real consultation fee and the common procedures.
-4. **Staff**: More → Staff → invite each staff member by mobile number; they sign in on their phone and tap *Join*.
-5. Decide who records expenses (More → Staff → *Staff can record expenses*).
+4. **Staff**: More → App logins → invite each staff member by mobile number; they sign in on their phone and tap *Join*.
+5. Decide who records expenses (More → App logins → *Staff can record expenses*).
 6. Give each staff member the printed **[staff guide](STAFF-GUIDE.md)**, and walk through 3 practice patients together. Cancel the practice bills afterwards with the reason "Practice".
 7. Stick the **daily check sheet** ([pilot-daily-check.csv](pilot-daily-check.csv), print it) next to the notebook.
 8. Tell them: *if anything is confusing, tap More → Help & feedback and write it — or WhatsApp me.*

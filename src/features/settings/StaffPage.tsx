@@ -87,7 +87,7 @@ export function StaffPage() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Staff" subtitle="People who can use this clinic's app" />
+      <PageHeader title="App logins" subtitle="People who can use this clinic's app" />
       {message && (
         <div className="mb-4">
           <Notice tone={message.tone}>{message.text}</Notice>

@@ -21,9 +21,23 @@ export interface TierInfo {
 }
 
 export const TIER_INFO: Record<Tier, TierInfo> = {
-  basic: { name: 'Basic', monthly: 499, yearly: 4990, staff: 1, stock: false, tagline: 'OP register and money, for a doctor with one helper' },
-  plus: { name: 'Plus', monthly: 799, yearly: 7990, staff: 3, stock: true, tagline: 'Adds medicine stock, prescriptions and review reminders' },
-  pro: { name: 'Pro', monthly: 999, yearly: 9990, staff: null, stock: true, tagline: 'Everything, with reports, backups and the doctor’s tools' },
+  basic: {
+    name: 'Basic',
+    monthly: 499,
+    yearly: 4990,
+    staff: 1,
+    stock: false,
+    tagline: 'OP register and money, for a doctor with one helper',
+  },
+  plus: {
+    name: 'Plus',
+    monthly: 799,
+    yearly: 7990,
+    staff: 3,
+    stock: true,
+    tagline: 'Adds medicine stock, prescriptions and review reminders',
+  },
+  pro: { name: 'Pro', monthly: 999, yearly: 9990, staff: null, stock: true, tagline: 'Everything, with lab, payroll, reports and backups' },
 }
 
 /** Rows of the comparison table: what each plan has. `true`/`false` or a short text. */
@@ -42,6 +56,8 @@ export const COMPARISON: { label: string; values: Record<Tier, boolean | string>
   { label: 'Full backup download any time', values: { basic: false, plus: false, pro: true } },
   { label: 'More than one doctor, each with own queue', values: { basic: false, plus: false, pro: true } },
   { label: 'Patients take their own token by QR', values: { basic: false, plus: false, pro: true } },
+  { label: 'Lab: tests, results, reports on WhatsApp', values: { basic: false, plus: false, pro: true } },
+  { label: 'Staff attendance and payroll with payslips', values: { basic: false, plus: false, pro: true } },
   { label: 'Help moving old notebook records in', values: { basic: false, plus: false, pro: true } },
   { label: 'Priority WhatsApp support', values: { basic: false, plus: false, pro: true } },
 ]
@@ -53,7 +69,7 @@ export interface Features {
   staff: number | null
   /** Plus features: prescriptions, follow-up reminders, medicine expiry, batches and price paid. */
   plus: boolean
-  /** Pro features: reports for any period, backups, more doctors, QR self-token. */
+  /** Pro features: reports for any period, backups, more doctors, QR self-token, lab, staff and payroll. */
   pro: boolean
 }
 
