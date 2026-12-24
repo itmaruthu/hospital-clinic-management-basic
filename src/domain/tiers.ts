@@ -22,7 +22,7 @@ export interface TierInfo {
 
 export const TIER_INFO: Record<Tier, TierInfo> = {
   basic: { name: 'Basic', monthly: 499, yearly: 4990, staff: 1, stock: false, tagline: 'OP register and money, for a doctor with one helper' },
-  plus: { name: 'Plus', monthly: 799, yearly: 7990, staff: 3, stock: true, tagline: 'Adds medicine stock for clinics with their own pharmacy' },
+  plus: { name: 'Plus', monthly: 799, yearly: 7990, staff: 3, stock: true, tagline: 'Adds medicine stock, prescriptions and review reminders' },
   pro: { name: 'Pro', monthly: 999, yearly: 9990, staff: null, stock: true, tagline: 'Everything, with reports, backups and the doctor’s tools' },
 }
 
@@ -35,9 +35,9 @@ export const COMPARISON: { label: string; values: Record<Tier, boolean | string>
   { label: 'Works offline, on phone and computer', values: { basic: true, plus: true, pro: true } },
   { label: 'Staff logins (besides the owner)', values: { basic: '1', plus: 'Up to 3', pro: 'Any number' } },
   { label: 'Medicine stock: counts, low-stock alerts, history', values: { basic: false, plus: true, pro: true } },
-  { label: 'Prescriptions: print, WhatsApp, to pharmacy', values: { basic: false, plus: false, pro: true } },
-  { label: 'Medicine expiry, batches, price paid, profit', values: { basic: false, plus: false, pro: true } },
-  { label: 'Review-visit reminders on WhatsApp', values: { basic: false, plus: false, pro: true } },
+  { label: 'Prescriptions: print, WhatsApp, to pharmacy', values: { basic: false, plus: true, pro: true } },
+  { label: 'Medicine expiry, batches, price paid, profit', values: { basic: false, plus: true, pro: true } },
+  { label: 'Review-visit reminders on WhatsApp', values: { basic: false, plus: true, pro: true } },
   { label: 'Profit report, any period, Excel for accountant', values: { basic: false, plus: false, pro: true } },
   { label: 'Full backup download any time', values: { basic: false, plus: false, pro: true } },
   { label: 'More than one doctor, each with own queue', values: { basic: false, plus: false, pro: true } },
@@ -51,16 +51,18 @@ export interface Features {
   tier: Tier | 'trial'
   stock: boolean
   staff: number | null
-  /** Pro features: reports for any period, backups, prescriptions, follow-ups… */
+  /** Plus features: prescriptions, follow-up reminders, medicine expiry, batches and price paid. */
+  plus: boolean
+  /** Pro features: reports for any period, backups, more doctors, QR self-token. */
   pro: boolean
 }
 
 /** What this clinic can use now. A paid plan with no tier recorded counts as Basic. */
 export function featuresOf(plan: Pick<Plan, 'status' | 'trialEndsAt' | 'paidUntil' | 'tier'>, now: number): Features {
   const access = planAccess(plan, now)
-  if (access.state !== 'locked' && access.kind === 'trial') return { tier: 'trial', stock: true, staff: null, pro: true }
+  if (access.state !== 'locked' && access.kind === 'trial') return { tier: 'trial', stock: true, staff: null, plus: true, pro: true }
   const tier = plan.tier ?? 'basic'
-  return { tier, stock: TIER_INFO[tier].stock, staff: TIER_INFO[tier].staff, pro: tier === 'pro' }
+  return { tier, stock: TIER_INFO[tier].stock, staff: TIER_INFO[tier].staff, plus: tier !== 'basic', pro: tier === 'pro' }
 }
 
 /** The cheapest plan that has stock tracking. */

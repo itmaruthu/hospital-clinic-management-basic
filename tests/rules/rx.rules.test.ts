@@ -90,11 +90,13 @@ describe('prescriptions', () => {
     await assertFails(createRx(dbFor(OTHER), clinicId, { uid: OTHER.uid, name: 'Dr. B' }, 'Dr. B', visit, { items: ITEMS, advice: '' }))
   })
 
-  it('is a Pro feature after the trial', async () => {
+  it('is a Plus and Pro feature after the trial, not Basic', async () => {
     const { ownerDb, clinicId, visit } = await setup()
-    await setPlan(clinicId, 'plus')
+    await setPlan(clinicId, 'basic')
     await assertFails(createRx(ownerDb, clinicId, OWNER_BY, 'Dr. A', visit, { items: ITEMS, advice: '' }))
-    await setPlan(clinicId, 'pro')
+    await setPlan(clinicId, 'plus')
     await assertSucceeds(createRx(ownerDb, clinicId, OWNER_BY, 'Dr. A', visit, { items: ITEMS, advice: '' }))
+    await setPlan(clinicId, 'pro')
+    await assertSucceeds(updateRx(ownerDb, clinicId, OWNER_BY, visit.id, { items: ITEMS, advice: 'Rest' }))
   })
 })

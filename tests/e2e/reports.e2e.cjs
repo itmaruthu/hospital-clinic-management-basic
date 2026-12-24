@@ -55,7 +55,7 @@ let page
   await openNav(page, 'More')
   await page.getByRole('link', { name: /^Expenses/ }).click()
   await page.getByRole('link', { name: 'Add expense' }).click()
-  await page.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: 'Supplies' }).click()
+  await page.getByLabel('Spent on').selectOption('supplies')
   await page.getByLabel('Amount', { exact: true }).fill('100')
   await page.getByRole('button', { name: /Save expense/ }).click()
   await page.getByText(/Expense of ₹100 saved/).waitFor({ timeout: 15000 })

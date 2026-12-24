@@ -51,8 +51,7 @@ export function TokenSearch({ sessionVisits, busyPatientId, onGive }: Props) {
       )}
       {list && list.length === 0 && (
         <p className="mt-2 text-sm text-stone-600">
-          No patient found.{' '}
-          {!online && 'You are offline, so only patients already opened on this device can be found. '}
+          No patient found. {!online && 'You are offline, so only patients already opened on this device can be found. '}
           <Link to={newHref} className="font-medium text-brand-700 underline">
             Register “{text.trim()}” and give a token
           </Link>

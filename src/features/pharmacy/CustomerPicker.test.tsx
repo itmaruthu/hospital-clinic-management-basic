@@ -6,8 +6,17 @@ import { FakeAuth, readyState } from '../../test/fakeAuth'
 import { recentFromVisits, WALK_IN_CUSTOMER } from './customer'
 
 const ravi: Patient = {
-  id: '1', code: 'P-0001', name: 'Ravi Kumar', phone: '9944556677', address: '', gender: null, dob: null, keywords: [],
-  createdAt: Timestamp.now(), createdBy: 'u', updatedAt: Timestamp.now(),
+  id: '1',
+  code: 'P-0001',
+  name: 'Ravi Kumar',
+  phone: '9944556677',
+  address: '',
+  gender: null,
+  dob: null,
+  keywords: [],
+  createdAt: Timestamp.now(),
+  createdBy: 'u',
+  updatedAt: Timestamp.now(),
 }
 vi.mock('../../lib/firebase', () => ({ db: {}, isFirebaseConfigured: true }))
 vi.mock('../../data/patientRepo', () => ({

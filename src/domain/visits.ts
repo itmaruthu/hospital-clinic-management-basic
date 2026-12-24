@@ -1,6 +1,7 @@
 import type { Timestamp } from 'firebase/firestore'
 import type { OpSession } from '../lib/session'
 import type { Gender } from './patients'
+import type { Vitals } from './vitals'
 
 export type VisitStatus = 'waiting' | 'with_doctor' | 'done' | 'cancelled'
 
@@ -29,8 +30,14 @@ export interface Visit {
   status: VisitStatus
   /** Reason for visit, e.g. "fever 3 days". */
   complaint: string
+  /** Temperature, BP, sugar, height and weight taken at the desk (optional). */
+  vitals?: Vitals
   /** An added doctor's id (Pro); missing means the clinic's main doctor. */
   doctorId?: string
+  /** When the doctor marked the consultation done (cleared if undone). */
+  doneAt?: Timestamp
+  /** 'skipped' when the pharmacy noted the patient is not buying medicines here. */
+  pharmacy?: 'skipped'
   /** 'self' when the patient took the token by scanning the waiting-room QR. */
   source?: 'self'
   createdAt: Timestamp

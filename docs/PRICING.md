@@ -12,9 +12,9 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 | Today's day close, shared on WhatsApp | ✓ | ✓ | ✓ |
 | Staff logins besides the owner | 1 | Up to 3 | Any number |
 | Medicine stock: counts, low-stock alerts, history | — | ✓ | ✓ |
-| Prescriptions: print, WhatsApp, repeat last, turn into a pharmacy sale | — | — | ✓ |
-| Medicine batch, expiry, supplier and price paid; expiring list; profit per medicine | — | — | ✓ |
-| Review-visit reminders on Today, one-tap WhatsApp | — | — | ✓ |
+| Prescriptions: print, WhatsApp, repeat last, turn into a pharmacy sale | — | ✓ | ✓ |
+| Medicine batch, expiry, supplier and price paid; expiring list; profit per medicine | — | ✓ | ✓ |
+| Review-visit reminders on Today, one-tap WhatsApp | — | ✓ | ✓ |
 | Reports for any period; profit and loss with the period before; bills register and P&L for the accountant (Excel) | — | — | ✓ |
 | Full backup download any time | — | — | ✓ |
 | More than one doctor: own queue and token numbers, split in reports | — | — | ✓ |
@@ -28,11 +28,11 @@ state it on the plans page.
 
 ## How it is enforced
 
-- **Prescriptions:** the security rules allow writing them only in the trial or on Pro
-  (`proAllowed`). A prescription can be changed for 24 hours, then it stays as given. Old ones stay
+- **Prescriptions:** the security rules allow writing them only in the trial, on Plus or on Pro
+  (`plusAllowed`). A prescription can be changed for 24 hours, then it stays as given. Old ones stay
   readable on every plan.
-- **Purchase details (batch, expiry, supplier, price paid):** the rules allow them only in the trial
-  or on Pro (`hasPurchase` / `proAllowed`), only on deliveries (opening stock or stock added), and the
+- **Purchase details (batch, expiry, supplier, price paid):** the rules allow them only in the trial,
+  on Plus or on Pro (`hasPurchase` / `plusAllowed`), only on deliveries (opening stock or stock added), and the
   medicine's price paid must match the delivery saved with it. What is left of each batch is an
   estimate: the count filled from the newest delivery back (oldest sold first). Medicine profit uses
   the latest price paid.

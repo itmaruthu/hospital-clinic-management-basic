@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatPaise } from '../../domain/billing'
-import { batchesLeft, monthLabel, MOVE_LABEL, unitMargin, type StockMove } from '../../domain/stock'
+import { batchesLeft, expiryDay, expiryLabel, MOVE_LABEL, unitMargin, type StockMove } from '../../domain/stock'
 import { sessionKeyFor } from '../../lib/session'
 import { useNow } from '../../lib/useNow'
 import { friendlyError } from '../../lib/writes'
@@ -22,9 +22,9 @@ type Panel = 'add' | 'correct' | 'edit' | null
 export function MedicinePage() {
   const { id } = useParams()
   const { clinic, isOwner } = useClinic()
-  const { pro } = useFeatures()
+  const { plus } = useFeatures()
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
-  const deliveries = useDeliveries(pro)
+  const deliveries = useDeliveries(plus)
   const medicines = useMedicines()
   const moves = useMoves(id)
   const actions = useStockActions()
@@ -46,8 +46,13 @@ export function MedicinePage() {
   }
 
   const margin = unitMargin(m)
-  const shelf = pro && moves ? batchesLeft(m.stock, moves.filter((x) => x.kind === 'open' || x.kind === 'add')) : []
-  const thisMonth = today.slice(0, 7)
+  const shelf =
+    plus && moves
+      ? batchesLeft(
+          m.stock,
+          moves.filter((x) => x.kind === 'open' || x.kind === 'add'),
+        )
+      : []
 
   async function run(work: () => Promise<unknown>, success: string) {
     setBusy(true)
@@ -75,9 +80,12 @@ export function MedicinePage() {
             {formatPaise(m.price)} each{m.lowAt > 0 ? ` · warn at ${m.lowAt}` : ''}
             {m.active ? '' : ' · not sold any more'}
           </p>
-          {pro && margin && (
+          {plus && margin && (
             <p className="text-sm text-stone-600">
-              Bought at {formatPaise(m.cost!)} · <span className={margin.amount < 0 ? 'font-medium text-red-700' : 'text-emerald-800'}>{formatPaise(margin.amount)} profit each ({margin.percent}%)</span>
+              Bought at {formatPaise(m.cost!)} ·{' '}
+              <span className={margin.amount < 0 ? 'font-medium text-red-700' : 'text-emerald-800'}>
+                {formatPaise(margin.amount)} profit each ({margin.percent}%)
+              </span>
             </p>
           )}
         </div>
@@ -115,7 +123,16 @@ export function MedicinePage() {
                   <Button variant="secondary" onClick={() => setPanel('edit')}>
                     Edit
                   </Button>
-                  <Button variant="ghost" busy={busy && panel === null} onClick={() => void run(() => actions.update(m.id, { active: !m.active }), m.active ? `${m.name} removed from sales.` : `${m.name} is back on sale.`)}>
+                  <Button
+                    variant="ghost"
+                    busy={busy && panel === null}
+                    onClick={() =>
+                      void run(
+                        () => actions.update(m.id, { active: !m.active }),
+                        m.active ? `${m.name} removed from sales.` : `${m.name} is back on sale.`,
+                      )
+                    }
+                  >
                     {m.active ? 'Stop selling' : 'Sell again'}
                   </Button>
                 </>
@@ -126,7 +143,7 @@ export function MedicinePage() {
                 label="Units received"
                 submitLabel="Add to stock"
                 busy={busy}
-                purchase={pro ? { today, suppliers: suppliersOf(deliveries) } : undefined}
+                purchase={plus ? { today, suppliers: suppliersOf(deliveries) } : undefined}
                 onSubmit={(u, _r, purchase) => void run(() => actions.addStock(m, u, purchase), `${u} added.`)}
                 onCancel={() => setPanel(null)}
               />
@@ -139,7 +156,9 @@ export function MedicinePage() {
                 needReason
                 busy={busy}
                 onSubmit={(u, reason) =>
-                  u === m.stock ? setMessage({ tone: 'success', text: 'The count is already right.' }) : void run(() => actions.correct(m, u, reason), `Count set to ${u}.`)
+                  u === m.stock
+                    ? setMessage({ tone: 'success', text: 'The count is already right.' })
+                    : void run(() => actions.correct(m, u, reason), `Count set to ${u}.`)
                 }
                 onCancel={() => setPanel(null)}
               />
@@ -152,15 +171,17 @@ export function MedicinePage() {
         <Card title="On the shelf, by expiry" className="mb-4">
           <ul className="divide-y divide-stone-100 text-sm">
             {shelf.map((b) => {
-              const expired = b.move.expiry! < thisMonth
+              const expired = expiryDay(b.move.expiry!) < today
               return (
                 <li key={b.move.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0">
                     <span className={`font-medium ${expired ? 'text-red-700' : ''}`}>
                       {expired ? 'Expired ' : 'Expires '}
-                      {monthLabel(b.move.expiry!)}
+                      {expiryLabel(b.move.expiry!)}
                     </span>
-                    <span className="text-stone-600">{[b.move.batch && ` · Batch ${b.move.batch}`, b.move.supplier && ` · ${b.move.supplier}`].filter(Boolean).join('')}</span>
+                    <span className="text-stone-600">
+                      {[b.move.batch && ` · Batch ${b.move.batch}`, b.move.supplier && ` · ${b.move.supplier}`].filter(Boolean).join('')}
+                    </span>
                   </span>
                   <span className="shrink-0 tabular-nums">about {b.left}</span>
                 </li>
@@ -212,7 +233,7 @@ function MoveRow({ move: mv }: { move: StockMove }) {
           <p className="text-stone-700">
             {[
               mv.batch && `Batch ${mv.batch}`,
-              mv.expiry && `Exp ${monthLabel(mv.expiry)}`,
+              mv.expiry && `Exp ${expiryLabel(mv.expiry)}`,
               mv.supplier,
               mv.cost !== undefined && `${formatPaise(mv.cost)} each`,
             ]

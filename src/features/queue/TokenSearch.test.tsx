@@ -8,7 +8,19 @@ import { FakeAuth, readyState } from '../../test/fakeAuth'
 const patients: Record<string, Patient[]> = {}
 function p(id: string, name: string): Patient {
   const t = Timestamp.now()
-  return { id, code: `P-000${id}`, name, phone: '', address: '', gender: null, dob: null, keywords: [], createdAt: t, createdBy: 'u', updatedAt: t }
+  return {
+    id,
+    code: `P-000${id}`,
+    name,
+    phone: '',
+    address: '',
+    gender: null,
+    dob: null,
+    keywords: [],
+    createdAt: t,
+    createdBy: 'u',
+    updatedAt: t,
+  }
 }
 patients.ravi = [p('1', 'Ravi Kumar')]
 patients.lakshmi = [p('2', 'Lakshmi Devi')]

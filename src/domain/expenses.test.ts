@@ -19,7 +19,7 @@ describe('validateExpense', () => {
   })
 
   it('asks what an "Other" expense was for', () => {
-    expect(validateExpense(draft({ category: 'other' }), '2026-12-21').errors.note).toBe('Write what this was for')
+    expect(validateExpense(draft({ category: 'other' }), '2026-12-21').errors.note).toBe('Write what the other expense was for')
     expect(validateExpense(draft({ category: 'other', note: 'Courier' }), '2026-12-21').value).not.toBeNull()
   })
 })

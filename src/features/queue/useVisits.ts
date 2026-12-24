@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { giveToken, watchDayVisits, watchPatientVisits } from '../../data/visitRepo'
 import type { TokenPatient } from '../../data/patientRepo'
 import type { Visit } from '../../domain/visits'
+import type { Vitals } from '../../domain/vitals'
 import { db } from '../../lib/firebase'
 import type { SessionKey } from '../../lib/session'
 import { useOnlineStatus } from '../../lib/useOnlineStatus'
@@ -41,9 +42,9 @@ export function useGiveToken() {
   const { clinic, user } = useClinic()
   const online = useOnlineStatus()
   return useCallback(
-    async (patient: TokenPatient, key: SessionKey, doctorId?: string): Promise<TokenResult> => {
+    async (patient: TokenPatient, key: SessionKey, doctorId?: string, complaint = '', vitals?: Vitals): Promise<TokenResult> => {
       if (!db) throw new Error('Not connected')
-      const given = await giveToken(db, clinic.id, user.uid, patient, key, online, '', doctorId)
+      const given = await giveToken(db, clinic.id, user.uid, patient, key, online, complaint, doctorId, vitals)
       const result = await runWrite(given.committed, online)
       return { token: given.token, patientName: patient.name, queued: result === 'queued' }
     },

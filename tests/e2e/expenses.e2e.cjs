@@ -27,11 +27,11 @@ async function addExpense(page, { category, amount, mode, paidTo, note, date }) 
   await openExpenses(page)
   await page.getByRole('link', { name: 'Add expense' }).click()
   await page.getByRole('heading', { name: 'Add expense' }).waitFor()
-  await page.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: category }).click()
+  await page.getByLabel('Spent on').selectOption({ label: category })
   await page.getByLabel('Amount', { exact: true }).fill(amount)
   if (mode) await page.getByRole('radiogroup', { name: 'Paid by' }).getByRole('radio', { name: mode }).click()
   if (paidTo) await page.getByLabel('Paid to (optional)').fill(paidTo)
-  if (note) await page.getByLabel(/Note|What was it for/).fill(note)
+  if (note) await page.getByLabel(/Note|Details of the other expense/).fill(note)
   if (date) await page.getByLabel('Date').fill(date)
   await page.getByRole('button', { name: /Save expense/ }).click()
   await page.getByText(/Expense of ₹[\d,]+ saved/).waitFor({ timeout: 15000 })
@@ -70,7 +70,7 @@ let page
   check((await stat(owner, 'Spent', '₹0')) === '₹23,200', 'owner: spent today ₹23,200')
   check(/Cash ₹8,200 · UPI ₹15,000/.test(await owner.locator('main [data-stat="Spent"]').innerText()), 'split by payment mode')
 
-  await addExpense(staff, { category: 'Supplies', amount: '450', paidTo: 'Medplus', note: 'Gloves, cotton' })
+  await addExpense(staff, { category: 'Supplies (gloves, syringes, cotton)', amount: '450', paidTo: 'Medplus', note: 'Gloves, cotton' })
   check((await stat(staff, 'Spent', '₹0')) === '₹450', 'staff: sees only own ₹450, not rent or salary')
   check((await staff.locator('main').getByText('Rent', { exact: true }).count()) === 0, 'staff cannot see the owner’s rent entry')
 
@@ -80,13 +80,13 @@ let page
   // "Other" needs a note.
   await openExpenses(owner)
   await owner.getByRole('link', { name: 'Add expense' }).click()
-  await owner.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: 'Other' }).click()
+  await owner.getByLabel('Spent on').selectOption({ label: 'Other' })
   await owner.getByLabel('Amount', { exact: true }).fill('120')
   await owner.getByRole('button', { name: /Save expense/ }).click()
-  await owner.getByText('Write what this was for').waitFor()
+  await owner.getByText('Write what the other expense was for').waitFor()
   check(true, '“Other” asks what it was for')
 
-  await owner.getByLabel('What was it for?').fill('Courier')
+  await owner.getByLabel('Details of the other expense').fill('Courier')
   await owner.getByRole('button', { name: /Save expense/ }).click()
   await owner.getByText(/Expense of ₹120 saved/).waitFor()
   const yesterday = await owner.evaluate(() => {
@@ -132,7 +132,7 @@ let page
   // Offline expense on the staff phone.
   await staffCtx.setOffline(true)
   page = staff
-  await addExpense(staff, { category: 'Supplies', amount: '60', note: 'Tea for patients' })
+  await addExpense(staff, { category: 'Supplies (gloves, syringes, cotton)', amount: '60', note: 'Tea for patients' })
   check(await staff.getByText(/will sync when online/).isVisible(), 'offline expense saved on the device')
   await staffCtx.setOffline(false)
   await owner.waitForTimeout(500)

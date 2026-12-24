@@ -56,7 +56,10 @@ export function AppShell() {
             }`}
           >
             {/* Quiet while all is well; coloured only when the clinic needs to notice. */}
-            <span className={`h-2 w-2 rounded-full ${!online ? 'bg-amber-600' : syncing ? 'animate-pulse bg-sky-600' : 'bg-emerald-600'}`} aria-hidden />
+            <span
+              className={`h-2 w-2 rounded-full ${!online ? 'bg-amber-600' : syncing ? 'animate-pulse bg-sky-600' : 'bg-emerald-600'}`}
+              aria-hidden
+            />
             {!online ? 'Offline – saving on this device' : syncing ? 'Syncing…' : 'Online'}
           </span>
         </header>
@@ -68,7 +71,7 @@ export function AppShell() {
 
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
         >
           {NAV_ITEMS.map(({ to, label, Icon }) => (
             <NavLink

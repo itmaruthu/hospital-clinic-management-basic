@@ -1,19 +1,63 @@
 import type { Timestamp } from 'firebase/firestore'
 import { parseRupees, type Paise, type PaymentMode } from './billing'
 
-export type ExpenseCategory = 'medicines' | 'supplies' | 'salary' | 'rent' | 'utilities' | 'lab' | 'maintenance' | 'other'
+export type ExpenseCategory =
+  | 'medicines'
+  | 'supplies'
+  | 'salary'
+  | 'rent'
+  | 'utilities'
+  | 'phone'
+  | 'lab'
+  | 'maintenance'
+  | 'equipment'
+  | 'cleaning'
+  | 'tea'
+  | 'transport'
+  | 'printing'
+  | 'marketing'
+  | 'fees'
+  | 'bank'
+  | 'other'
 
-/** In the order shown on the screen: most frequent first. */
-export const EXPENSE_CATEGORIES: ExpenseCategory[] = ['medicines', 'supplies', 'salary', 'rent', 'utilities', 'lab', 'maintenance', 'other']
+/** In the order shown in the dropdown: most frequent first, Other last. */
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  'medicines',
+  'supplies',
+  'salary',
+  'rent',
+  'utilities',
+  'phone',
+  'lab',
+  'maintenance',
+  'equipment',
+  'cleaning',
+  'tea',
+  'transport',
+  'printing',
+  'marketing',
+  'fees',
+  'bank',
+  'other',
+]
 
 export const CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   medicines: 'Medicine purchase',
-  supplies: 'Supplies',
+  supplies: 'Supplies (gloves, syringes, cotton)',
   salary: 'Salary',
   rent: 'Rent',
   utilities: 'Electricity / water',
+  phone: 'Phone / internet',
   lab: 'Lab / outside tests',
   maintenance: 'Repairs & maintenance',
+  equipment: 'Equipment purchase',
+  cleaning: 'Cleaning / housekeeping',
+  tea: 'Tea / snacks',
+  transport: 'Travel / courier',
+  printing: 'Printing / stationery',
+  marketing: 'Advertising / signboard',
+  fees: 'Licence / council / professional fees',
+  bank: 'Bank / UPI charges',
   other: 'Other',
 }
 
@@ -46,7 +90,10 @@ export interface ExpenseDraft {
 
 export type ExpenseInput = Pick<Expense, 'date' | 'category' | 'amount' | 'mode' | 'paidTo' | 'note'>
 
-export function validateExpense(d: ExpenseDraft, today: string): { value: ExpenseInput | null; errors: Partial<Record<keyof ExpenseDraft, string>> } {
+export function validateExpense(
+  d: ExpenseDraft,
+  today: string,
+): { value: ExpenseInput | null; errors: Partial<Record<keyof ExpenseDraft, string>> } {
   const errors: Partial<Record<keyof ExpenseDraft, string>> = {}
   if (!d.category) errors.category = 'Choose what the money was spent on'
   const amount = parseRupees(d.amount)
@@ -55,7 +102,7 @@ export function validateExpense(d: ExpenseDraft, today: string): { value: Expens
   else if (amount === 0) errors.amount = 'Amount must be more than ₹0'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) errors.date = 'Choose the date'
   else if (d.date > today) errors.date = 'Date cannot be in the future'
-  if (d.category === 'other' && !d.note.trim()) errors.note = 'Write what this was for'
+  if (d.category === 'other' && !d.note.trim()) errors.note = 'Write what the other expense was for'
   if (d.paidTo.trim().length > 80) errors.paidTo = 'Keep it under 80 characters'
   if (d.note.trim().length > 200) errors.note = 'Keep the note under 200 characters'
   const ok = Object.keys(errors).length === 0

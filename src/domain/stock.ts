@@ -92,7 +92,11 @@ export interface MedicineValues {
 }
 
 /** Checks the add/edit medicine form; `existing` are other medicines' names, to avoid duplicates. */
-export function validateMedicine(f: MedicineForm, existing: string[], withStock: boolean): { values: MedicineValues | null; errors: MedicineErrors } {
+export function validateMedicine(
+  f: MedicineForm,
+  existing: string[],
+  withStock: boolean,
+): { values: MedicineValues | null; errors: MedicineErrors } {
   const errors: MedicineErrors = {}
   const name = f.name.trim().replace(/\s+/g, ' ')
   if (!name) errors.name = 'Enter the medicine name'
@@ -117,7 +121,10 @@ export function unitsByMedicine(items: { medicineId?: string | null; qty: number
 }
 
 /** Lines asking for more than is in stock: medicineId → units in stock. */
-export function shortfalls(items: { medicineId?: string | null; qty: number }[], medicines: Pick<Medicine, 'id' | 'stock'>[]): Map<string, number> {
+export function shortfalls(
+  items: { medicineId?: string | null; qty: number }[],
+  medicines: Pick<Medicine, 'id' | 'stock'>[],
+): Map<string, number> {
   const out = new Map<string, number>()
   for (const [id, units] of unitsByMedicine(items)) {
     const m = medicines.find((x) => x.id === id)
@@ -126,7 +133,7 @@ export function shortfalls(items: { medicineId?: string | null; qty: number }[],
   return out
 }
 
-// ---------- purchase details and expiry (Pro) ----------
+// ---------- purchase details and expiry (Plus) ----------
 
 export interface Purchase {
   batch?: string
@@ -145,15 +152,19 @@ export interface PurchaseForm {
 export const EMPTY_PURCHASE: PurchaseForm = { batch: '', expiry: '', supplier: '', cost: '' }
 
 /** Checks the optional purchase details; `today` (YYYY-MM-DD) catches an expiry typed long ago by mistake. */
-export function validatePurchase(f: PurchaseForm, today: string): { value: Purchase | null; errors: Partial<Record<keyof PurchaseForm, string>> } {
+export function validatePurchase(
+  f: PurchaseForm,
+  today: string,
+): { value: Purchase | null; errors: Partial<Record<keyof PurchaseForm, string>> } {
   const errors: Partial<Record<keyof PurchaseForm, string>> = {}
   const value: Purchase = {}
   const batch = f.batch.trim()
   if (batch.length > 30) errors.batch = 'Keep the batch number under 30 letters'
   else if (batch) value.batch = batch
   if (f.expiry) {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(f.expiry)) errors.expiry = 'Choose the month and year'
-    else if (f.expiry < addMonths(today.slice(0, 7), -12) || f.expiry > addMonths(today.slice(0, 7), 120)) errors.expiry = 'Check the expiry year'
+    const range = expiryRange(today)
+    if (!isRealDate(f.expiry)) errors.expiry = 'Choose the expiry date'
+    else if (f.expiry < range.min || f.expiry > range.max) errors.expiry = 'Check the expiry year'
     else value.expiry = f.expiry
   }
   const supplier = f.supplier.trim().replace(/\s+/g, ' ')
@@ -165,6 +176,39 @@ export function validatePurchase(f: PurchaseForm, today: string): { value: Purch
     else value.cost = cost
   }
   return { value: Object.keys(errors).length ? null : value, errors }
+}
+
+/** A real calendar date written YYYY-MM-DD (no 31 June). */
+export function isRealDate(s: string): boolean {
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s)) return false
+  const [y, m, d] = s.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
+
+/** Dates the expiry picker allows: a year back (old stock being entered) to ten years ahead. */
+export function expiryRange(today: string): { min: string; max: string } {
+  return { min: addMonths(today.slice(0, 7), -12) + '-01', max: addMonths(today.slice(0, 7), 121) + '-01' }
+}
+
+/** The day a batch expires. Older records kept only the month: those last to the month's end. */
+export function expiryDay(expiry: string): string {
+  if (expiry.length !== 7) return expiry
+  const [y, m] = expiry.split('-').map(Number)
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+}
+
+/** "15 Jun 2027", or "Jun 2027" for an old month-only record. */
+export function expiryLabel(expiry: string): string {
+  if (expiry.length === 7) return monthLabel(expiry)
+  const [y, m, d] = expiry.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** YYYY-MM-DD plus n days. */
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
 /** YYYY-MM plus n months. */
@@ -192,7 +236,9 @@ export interface BatchLeft {
  * oldest units are sold first. `deliveries` are one medicine's open/add moves.
  */
 export function batchesLeft(stock: number, deliveries: StockMove[]): BatchLeft[] {
-  const newestFirst = [...deliveries].filter((m) => m.change > 0).sort((a, b) => (b.at?.toMillis() ?? Infinity) - (a.at?.toMillis() ?? Infinity))
+  const newestFirst = [...deliveries]
+    .filter((m) => m.change > 0)
+    .sort((a, b) => (b.at?.toMillis() ?? Infinity) - (a.at?.toMillis() ?? Infinity))
   let remaining = Math.max(0, stock)
   const out: BatchLeft[] = []
   for (const move of newestFirst) {
@@ -200,30 +246,33 @@ export function batchesLeft(stock: number, deliveries: StockMove[]): BatchLeft[]
     remaining -= left
     if (move.expiry && left > 0) out.push({ move, left })
   }
-  return out.sort((a, b) => a.move.expiry!.localeCompare(b.move.expiry!))
+  return out.sort((a, b) => expiryDay(a.move.expiry!).localeCompare(expiryDay(b.move.expiry!)))
 }
 
 export interface ExpiryAlert {
   medicine: Medicine
   batch: BatchLeft
-  /** Expired already (the expiry month has ended). */
+  /** Expired already (the expiry day has passed). */
   expired: boolean
 }
 
-/** Stock on the shelf that has expired or expires within `months` months (this month counts). */
+/** Stock on the shelf that has expired or expires within about `months` months (60 days for 2). */
 export function expiryAlerts(medicines: Medicine[], deliveries: StockMove[], today: string, months = 2): ExpiryAlert[] {
-  const now = today.slice(0, 7)
-  const until = addMonths(now, months)
+  const until = addDays(today, months * 30)
   const byMed = new Map<string, StockMove[]>()
   for (const d of deliveries) byMed.set(d.medicineId, [...(byMed.get(d.medicineId) ?? []), d])
   const out: ExpiryAlert[] = []
   for (const m of medicines) {
     if (!m.active || m.stock <= 0) continue
     for (const b of batchesLeft(m.stock, byMed.get(m.id) ?? [])) {
-      if (b.move.expiry! <= until) out.push({ medicine: m, batch: b, expired: b.move.expiry! < now })
+      const day = expiryDay(b.move.expiry!)
+      if (day <= until) out.push({ medicine: m, batch: b, expired: day < today })
     }
   }
-  return out.sort((a, b) => a.batch.move.expiry!.localeCompare(b.batch.move.expiry!) || a.medicine.name.localeCompare(b.medicine.name))
+  return out.sort(
+    (a, b) =>
+      expiryDay(a.batch.move.expiry!).localeCompare(expiryDay(b.batch.move.expiry!)) || a.medicine.name.localeCompare(b.medicine.name),
+  )
 }
 
 /** Margin on one unit at the last purchase price, or null if the price paid is not known. */

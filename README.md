@@ -274,6 +274,8 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 | `node tests/e2e/expenses.e2e.cjs` | End-to-end run of the expense book with an owner and a staff phone |
 | `node tests/e2e/reports.e2e.cjs` | End-to-end run of the day close, WhatsApp text, Excel downloads and print layout |
 | `node tests/e2e/admin.e2e.cjs` | End-to-end run of the activity log, backup download, admin panel and plan lock |
+| `node tests/e2e/rx.e2e.cjs` | End-to-end run of prescriptions: write, history, staff entry, pharmacy |
+| `node tests/e2e/doctor.e2e.cjs` | End-to-end run of new-patient readings and BMI, the Doctor screen, the pharmacy queue, expiry date, expense Other, specialisations and Plus/Basic access |
 | `E2E_BASE_URL=http://localhost:4173 DIST_SW=dist/sw.js node tests/e2e/offline.e2e.cjs` | Offline use of the installed app and the "new version" prompt (run `npx vite build --mode emulator && npx vite preview --port 4173` first) |
 | `npm run set-admin -- --project ID PHONE` | Make a login the platform admin (`--emulator` for local, `--remove` to undo) |
 | `npm run lint` | Lint |

@@ -163,7 +163,7 @@ describe('medicine stock and plans', () => {
     await assertSucceeds(setStockTracking(ownerDb, clinicId, false))
   })
 
-  it('keeps purchase details (batch, expiry, supplier, price paid) to the trial and Pro, and to deliveries', async () => {
+  it('keeps purchase details (batch, expiry, supplier, price paid) to the trial, Plus and Pro, and to deliveries', async () => {
     const { ownerDb, staffDb, clinicId, paraId } = await setup()
     const med = { id: paraId, name: 'Paracetamol 500' }
     const buy = { batch: 'B12', expiry: '2027-06', supplier: 'Sri Balaji', cost: 120 }
@@ -179,16 +179,19 @@ describe('medicine stock and plans', () => {
     await assertFails(batch.commit())
     // Bad expiry, and details on a correction, are refused.
     await assertFails(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY, { expiry: '2027-13' }))
+    // A full expiry date is accepted; an impossible day is refused.
+    await assertSucceeds(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY, { expiry: '2027-06-15' }))
+    await assertFails(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY, { expiry: '2027-06-32' }))
     const fix = writeBatch(ownerDb)
     const fixRef = doc(ownerDb, 'clinics', clinicId, 'stockMoves', 'm-y')
     fix.set(fixRef, { medicineId: paraId, medicineName: 'Paracetamol 500', change: -1, kind: 'correct', reason: 'Broken', batch: 'B1', date: TODAY, by: OWNER.uid, byName: 'Dr. A', at: serverTimestamp() })
     fix.update(doc(ownerDb, 'clinics', clinicId, 'medicines', paraId), { stock: increment(-1), lastMoveId: 'm-y', updatedAt: serverTimestamp() })
     await assertFails(fix.commit())
-    // Plus: stock yes, purchase details no.
+    // Plus: stock and purchase details both allowed.
     await setPlan(clinicId, paid('plus'))
     await assertSucceeds(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY))
-    await assertFails(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY, { expiry: '2027-06' }))
-    await assertFails(updateMedicine(ownerDb, clinicId, paraId, { cost: 110 }))
+    await assertSucceeds(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY, { expiry: '2027-06' }))
+    await assertSucceeds(updateMedicine(ownerDb, clinicId, paraId, { cost: 105 }))
     await setPlan(clinicId, paid('pro'))
     await assertSucceeds(addStock(staffDb, clinicId, STAFF_A, med, 1, TODAY, { expiry: '2027-06' }))
     await assertSucceeds(updateMedicine(ownerDb, clinicId, paraId, { cost: 110 }))

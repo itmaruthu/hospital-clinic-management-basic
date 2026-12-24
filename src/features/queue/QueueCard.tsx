@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import type { Bill } from '../../domain/billing'
 import { patientSummary } from '../../domain/patients'
 import type { Visit, VisitStatus } from '../../domain/visits'
+import { hasVitals, validateVitals, vitalsParts, vitalsToForm, type Vitals, type VitalsForm } from '../../domain/vitals'
+import { ageFromDob } from '../../domain/patients'
+import { VisitDetailsFields } from './VisitDetailsFields'
 import { formatLocalPhone } from '../../lib/format'
 import { Button } from '../../ui/Button'
 import { BillStateBadge } from '../billing/BillStateBadge'
@@ -16,16 +19,31 @@ const TOKEN_STYLE: Record<VisitStatus, string> = {
 
 interface Props {
   visit: Visit
-  /** Show the prescription button (Pro). */
+  /** Show the prescription button (Plus). */
   rx?: boolean
   /** The visit's active bill, if one has been made. */
   bill?: Bill
   onStatus: (status: VisitStatus) => void
   onComplaint: (complaint: string) => void
+  /** Save the desk readings; leave out to hide the readings editor. */
+  onVitals?: (vitals: Vitals) => void
 }
 
-export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
+export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: Props) {
   const [editing, setEditing] = useState(false)
+  const [readings, setReadings] = useState<VitalsForm | null>(null)
+  const [readingErrors, setReadingErrors] = useState<Partial<Record<keyof VitalsForm, string>>>({})
+  const adult = !visit.patientDob || ageFromDob(visit.patientDob).years >= 18
+  const vitalsLine = hasVitals(visit.vitals) ? vitalsParts(visit.vitals, adult).join(' · ') : ''
+
+  function saveReadings() {
+    if (!readings || !onVitals) return
+    const checked = validateVitals(readings)
+    setReadingErrors(checked.errors)
+    if (!checked.value) return
+    onVitals(checked.value)
+    setReadings(null)
+  }
   const [reason, setReason] = useState(visit.complaint)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const summary = patientSummary({ dob: visit.patientDob, gender: visit.patientGender })
@@ -52,7 +70,11 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
               {summary && <span className="ml-1.5 text-sm font-normal text-stone-600">{summary}</span>}
             </Link>
             {visit.status === 'waiting' && !confirmCancel && (
-              <button type="button" onClick={() => setConfirmCancel(true)} className="-my-2.5 -mr-2 min-h-11 shrink-0 px-2 text-sm text-stone-600 hover:text-red-700">
+              <button
+                type="button"
+                onClick={() => setConfirmCancel(true)}
+                className="-my-2.5 -mr-2 min-h-11 shrink-0 px-2 text-sm text-stone-600 hover:text-red-700"
+              >
                 Cancel
               </button>
             )}
@@ -60,10 +82,15 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
           <p className="truncate text-sm text-stone-600">
             {visit.patientCode}
             {visit.patientPhone && ` · ${formatLocalPhone(visit.patientPhone)}`}
-            {visit.source === 'self' && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">Self, by QR</span>}
+            {visit.source === 'self' && (
+              <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">Self, by QR</span>
+            )}
           </p>
           {bill && (
-            <Link to={`/bills/${bill.id}`} className="mt-1 flex min-h-8 w-fit items-center gap-2 text-sm font-medium text-brand-700 hover:underline">
+            <Link
+              to={`/bills/${bill.id}`}
+              className="mt-1 flex min-h-8 w-fit items-center gap-2 text-sm font-medium text-brand-700 hover:underline"
+            >
               {bill.billNo} <BillStateBadge bill={bill} />
             </Link>
           )}
@@ -99,10 +126,50 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
             </button>
           ) : (
             !muted && (
-              <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-8 text-sm font-medium text-brand-700 hover:underline">
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="mt-1 min-h-8 text-sm font-medium text-brand-700 hover:underline"
+              >
                 + Add reason for visit
               </button>
             )
+          )}
+
+          {vitalsLine && !readings && (
+            <p className="mt-1 text-sm text-stone-800" aria-label={`Readings: ${vitalsLine}`}>
+              {vitalsLine}
+            </p>
+          )}
+          {onVitals && !readings && visit.status !== 'cancelled' && (
+            <button
+              type="button"
+              onClick={() => {
+                setReadings(vitalsToForm(visit.vitals))
+                setReadingErrors({})
+              }}
+              className="mt-1 block min-h-8 text-sm font-medium text-brand-700 hover:underline"
+              aria-label={`${vitalsLine ? 'Change' : 'Add'} readings for ${visit.patientName}`}
+            >
+              {vitalsLine ? 'Change readings' : '+ Add temperature, BP, sugar, height, weight'}
+            </button>
+          )}
+          {readings && (
+            <div className="mt-3 rounded-lg border border-stone-200 p-3">
+              <VisitDetailsFields
+                value={{ complaint: visit.complaint, vitals: readings }}
+                errors={readingErrors}
+                adult={adult}
+                hideReason
+                onChange={(next) => setReadings(next.vitals)}
+              />
+              <div className="mt-3 flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => setReadings(null)}>
+                  Close
+                </Button>
+                <Button onClick={saveReadings}>Save readings</Button>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -130,7 +197,9 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
               <Link
                 to={`/bill/new?visit=${visit.id}`}
                 className={`mr-auto inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${
-                  visit.status === 'done' ? 'bg-brand-700 text-white hover:bg-brand-800' : 'border border-stone-300 bg-white text-brand-700 hover:bg-stone-50'
+                  visit.status === 'done'
+                    ? 'bg-brand-700 text-white hover:bg-brand-800'
+                    : 'border border-stone-300 bg-white text-brand-700 hover:bg-stone-50'
                 }`}
               >
                 Bill

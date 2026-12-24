@@ -17,8 +17,8 @@ export function PatientPage() {
   const { clinic } = useClinic()
   const location = useLocation()
   const patient = usePatient(clinic.id, id)
-  const { pro } = useFeatures()
-  const rxList = usePatientRx(id, pro)
+  const { plus } = useFeatures()
+  const rxList = usePatientRx(id, plus)
   const flash = location.state as { registered?: string; queued?: boolean; saved?: boolean } | null
 
   if (patient === undefined) return <LoadingScreen />
@@ -38,7 +38,12 @@ export function PatientPage() {
     ['Age', formatAge(patient.dob) || 'Not given'],
     ['Gender', patient.gender ? GENDER_LABEL[patient.gender] : 'Not given'],
     ['Address', patient.address || 'Not given'],
-    ['Registered', patient.createdAt ? patient.createdAt.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Just now'],
+    [
+      'Registered',
+      patient.createdAt
+        ? patient.createdAt.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        : 'Just now',
+    ],
   ]
 
   return (
@@ -84,7 +89,7 @@ export function PatientPage() {
         </dl>
       </Card>
 
-      {pro && <RxHistory list={rxList ?? []} empty={rxList === undefined ? 'Loading…' : undefined} />}
+      {plus && <RxHistory list={rxList ?? []} empty={rxList === undefined ? 'Loading…' : undefined} />}
 
       <PatientBills patientId={patient.id} />
 

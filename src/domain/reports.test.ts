@@ -85,7 +85,7 @@ describe('sharing and export', () => {
     expect(rows.at(-1)!.slice(0, 2)).toEqual(['Total', '2'])
     const entries = entryRowsCsv(input.payments, input.expenses, '2026-12-21', '2026-12-21')
     expect(entries).toHaveLength(1 + 4 + 3)
-    expect(entries.find((e) => e[3] === 'Expense: Supplies')![7]).toBe('-450.00')
+    expect(entries.find((e) => e[3] === 'Expense: Supplies (gloves, syringes, cotton)')![7]).toBe('-450.00')
   })
 
   it('makes CSV that Excel reads safely', () => {

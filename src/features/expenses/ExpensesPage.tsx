@@ -42,7 +42,12 @@ export function ExpensesPage() {
   const navigate = useNavigate()
   const [flash, setFlash] = useState<{ tone: 'success' | 'error'; text: string } | null>(() => {
     const saved = (location.state as { expenseSaved?: { amount: number; queued: boolean } } | null)?.expenseSaved
-    return saved ? { tone: 'success', text: `Expense of ${formatPaise(saved.amount)} saved.${saved.queued ? ' Saved on this device; will sync when online.' : ''}` } : null
+    return saved
+      ? {
+          tone: 'success',
+          text: `Expense of ${formatPaise(saved.amount)} saved.${saved.queued ? ' Saved on this device; will sync when online.' : ''}`,
+        }
+      : null
   })
   const [cancelling, setCancelling] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -63,7 +68,10 @@ export function ExpensesPage() {
     setBusy(true)
     try {
       const r = await cancel(e, reason)
-      setFlash({ tone: 'success', text: `Expense of ${formatPaise(e.amount)} cancelled.${r === 'queued' ? ' Will sync when online.' : ''}` })
+      setFlash({
+        tone: 'success',
+        text: `Expense of ${formatPaise(e.amount)} cancelled.${r === 'queued' ? ' Will sync when online.' : ''}`,
+      })
       setCancelling(null)
     } catch (err) {
       setFlash({ tone: 'error', text: friendlyError(err) })
@@ -72,7 +80,8 @@ export function ExpensesPage() {
     }
   }
 
-  const ownCancelWindow = (e: Expense) => isOwner || (e.createdBy === user.uid && (e.createdAt ? now.getTime() - e.createdAt.toMillis() < 12 * 3_600_000 : true))
+  const ownCancelWindow = (e: Expense) =>
+    isOwner || (e.createdBy === user.uid && (e.createdAt ? now.getTime() - e.createdAt.toMillis() < 12 * 3_600_000 : true))
 
   return (
     <div className="max-w-2xl">
@@ -81,7 +90,10 @@ export function ExpensesPage() {
         subtitle={isOwner ? 'Money spent by the clinic' : 'Expenses you have recorded'}
         action={
           canAdd ? (
-            <Link to="/expenses/new" className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">
+            <Link
+              to="/expenses/new"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+            >
               Add expense
             </Link>
           ) : undefined
@@ -100,7 +112,12 @@ export function ExpensesPage() {
       )}
 
       <div className="mb-4 flex items-center justify-between gap-2 rounded-lg bg-white p-1 border border-stone-200">
-        <button type="button" aria-label="Previous day" className="h-11 w-11 rounded-lg text-xl hover:bg-stone-100" onClick={() => go(addDays(date, -1))}>
+        <button
+          type="button"
+          aria-label="Previous day"
+          className="h-11 w-11 rounded-lg text-xl hover:bg-stone-100"
+          onClick={() => go(addDays(date, -1))}
+        >
           ‹
         </button>
         <p className="font-semibold" aria-live="polite">
@@ -144,9 +161,15 @@ export function ExpensesPage() {
                         {isOwner && e.createdBy !== user.uid && ` · by ${e.createdByName}`}
                       </p>
                     </div>
-                    <span className={`font-semibold tabular-nums ${e.status === 'cancelled' ? 'text-stone-600 line-through' : ''}`}>{formatPaise(e.amount)}</span>
+                    <span className={`font-semibold tabular-nums ${e.status === 'cancelled' ? 'text-stone-600 line-through' : ''}`}>
+                      {formatPaise(e.amount)}
+                    </span>
                     {e.status === 'active' && ownCancelWindow(e) && cancelling !== e.id && (
-                      <Button variant="ghost" aria-label={`Cancel ${CATEGORY_LABEL[e.category]} ${formatPaise(e.amount)}`} onClick={() => setCancelling(e.id)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Cancel ${CATEGORY_LABEL[e.category]} ${formatPaise(e.amount)}`}
+                        onClick={() => setCancelling(e.id)}
+                      >
                         Cancel
                       </Button>
                     )}
@@ -180,7 +203,10 @@ export function ExpensesPage() {
                     <span className="tabular-nums">{formatPaise(amount)}</span>
                   </div>
                   <div className="mt-1 h-1.5 rounded-full bg-stone-100">
-                    <div className="h-1.5 rounded-full bg-brand-600" style={{ width: `${Math.max(2, (amount / monthTotals.total) * 100)}%` }} />
+                    <div
+                      className="h-1.5 rounded-full bg-brand-600"
+                      style={{ width: `${Math.max(2, (amount / monthTotals.total) * 100)}%` }}
+                    />
                   </div>
                 </li>
               )

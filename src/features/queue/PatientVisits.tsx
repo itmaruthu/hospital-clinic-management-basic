@@ -9,6 +9,7 @@ import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
+import { hasVitals, vitalsParts } from '../../domain/vitals'
 import { useFeatures } from '../plan/useFeatures'
 import { doctorIdOf } from '../../domain/doctors'
 import { SelectField } from '../../ui/Field'
@@ -28,13 +29,18 @@ export function PatientVisits({ patient }: { patient: Patient }) {
   const today = useDayVisits(key.date)
   const history = usePatientVisits(patient.id)
   const giveToken = useGiveToken()
-  const { pro } = useFeatures()
+  const { plus } = useFeatures()
   const [doctorId, setDoctorId, doctors] = useDoctorChoice()
   const [busy, setBusy] = useState(false)
   const [given, setGiven] = useState<TokenResult | null>(null)
   const [error, setError] = useState('')
 
-  const open = today ? openVisitFor(today.filter((v) => v.session === key.session && doctorIdOf(v) === doctorId), patient.id) : undefined
+  const open = today
+    ? openVisitFor(
+        today.filter((v) => v.session === key.session && doctorIdOf(v) === doctorId),
+        patient.id,
+      )
+    : undefined
 
   async function give() {
     setBusy(true)
@@ -103,9 +109,10 @@ export function PatientVisits({ patient }: { patient: Patient }) {
                     {formatDate(v.date)} · {SESSION_LABEL[v.session]}
                   </p>
                   {v.complaint && <p className="text-stone-600">{v.complaint}</p>}
+                  {hasVitals(v.vitals) && <p className="text-stone-600">{vitalsParts(v.vitals).join(' · ')}</p>}
                 </div>
                 <p className="shrink-0 text-right text-stone-600">
-                  {pro && v.status !== 'cancelled' && (
+                  {plus && v.status !== 'cancelled' && (
                     <>
                       <Link to={`/visits/${v.id}/rx`} className="font-semibold text-brand-700 underline">
                         Rx
