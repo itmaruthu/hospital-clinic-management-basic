@@ -14,7 +14,7 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 | Medicine stock: counts, low-stock alerts, history | — | ✓ | ✓ |
 | Prescriptions: print, WhatsApp, repeat last, turn into a pharmacy sale | — | — | ✓ |
 | Review-visit reminders on Today, one-tap WhatsApp | — | — | ✓ |
-| Reports for any period, Excel downloads | — | — | ✓ |
+| Reports for any period; profit and loss with the period before; bills register and P&L for the accountant (Excel) | — | — | ✓ |
 | Full backup download any time | — | — | ✓ |
 | Help moving notebook records in | — | — | ✓ |
 | Priority WhatsApp support | — | — | ✓ |

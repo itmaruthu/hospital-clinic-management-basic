@@ -2,6 +2,7 @@ import { watchBillsBetween, watchPaymentsBetween } from '../../data/billingRepo'
 import { watchVisitsBetween } from '../../data/visitRepo'
 import type { Bill, Payment } from '../../domain/billing'
 import { buildReport } from '../../domain/reports'
+import { periodNet } from '../../domain/profit'
 import type { Visit } from '../../domain/visits'
 import { db } from '../../lib/firebase'
 import { useLive } from '../../lib/useLive'
@@ -18,5 +19,14 @@ export function useReport(from: string, to: string, enabled: boolean) {
   const expenses = useExpensesBetween(from, to, enabled)
 
   if (!enabled || !visits || !bills || !payments || !expenses) return undefined
-  return { report: buildReport({ from, to, visits, bills, payments, expenses }), payments, expenses }
+  return { report: buildReport({ from, to, visits, bills, payments, expenses }), bills, payments, expenses }
+}
+
+/** Money in and out for a period (payments and expenses only), for comparisons. */
+export function usePeriodNet(from: string, to: string, enabled: boolean) {
+  const { clinic } = useClinic()
+  const payments = useLive<Payment[]>(db && enabled ? `${clinic.id}/r-payments/${from}/${to}` : null, (set) => watchPaymentsBetween(db!, clinic.id, from, to, set))
+  const expenses = useExpensesBetween(from, to, enabled)
+  if (!enabled || !payments || !expenses) return undefined
+  return periodNet(payments, expenses, from, to)
 }

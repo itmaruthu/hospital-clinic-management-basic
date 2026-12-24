@@ -24,6 +24,7 @@ import { TextField } from '../../ui/Field'
 import { Notice } from '../../ui/Notice'
 import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
+import { ProfitCard } from './ProfitCard'
 import { useReport } from './useReport'
 import { useFeatures } from '../plan/useFeatures'
 import { ProUpsell } from '../plan/ProUpsell'
@@ -200,6 +201,17 @@ export function ReportsPage() {
                 </Card>
               </div>
 
+              {pro && !single && (
+                <ProfitCard
+                  clinicName={clinic.name}
+                  report={data.report}
+                  bills={data.bills}
+                  payments={data.payments}
+                  expenses={data.expenses}
+                  fileBase={fileBase}
+                />
+              )}
+
               <Card className="mb-4">
                 <dl className="text-sm">
                   <Row label="Old dues collected (included above)" value={formatPaise(data.report.totals.duesCollected)} />
@@ -232,7 +244,7 @@ export function ReportsPage() {
 
               {!single && (
                 <Card title="Day by day" className="mb-4">
-                  <div className="-mx-4 overflow-x-auto px-4 md:-mx-5 md:px-5">
+                  <div className="-mx-4 overflow-x-auto px-4 md:-mx-5 md:px-5" tabIndex={0} role="region" aria-label="Day by day table">
                     <table className="w-full min-w-[34rem] text-sm tabular-nums">
                       <thead>
                         <tr className="border-b border-stone-200 text-left text-xs text-stone-600">
