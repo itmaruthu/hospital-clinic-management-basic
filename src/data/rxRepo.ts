@@ -1,6 +1,7 @@
 import { collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Firestore, type Unsubscribe } from 'firebase/firestore'
 import type { Prescription, RxItem } from '../domain/rx'
 import type { Visit } from '../domain/visits'
+import type { Actor } from './audit'
 
 const rxCol = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'prescriptions')
 
@@ -11,7 +12,7 @@ export interface RxInput {
 }
 
 /** First save of a visit's prescription. */
-export function createRx(db: Firestore, clinicId: string, uid: string, doctorName: string, visit: Visit, input: RxInput): Promise<void> {
+export function createRx(db: Firestore, clinicId: string, by: Actor, doctorName: string, visit: Visit, input: RxInput): Promise<void> {
   return setDoc(doc(rxCol(db, clinicId), visit.id), {
     visitId: visit.id,
     patientId: visit.patientId,
@@ -25,14 +26,16 @@ export function createRx(db: Firestore, clinicId: string, uid: string, doctorNam
     ...(input.followUp ? { followUp: input.followUp } : {}),
     doctorName,
     createdAt: serverTimestamp(),
-    createdBy: uid,
+    createdBy: by.uid,
+    createdByName: by.name,
     updatedAt: serverTimestamp(),
   })
 }
 
 /** Changes on the day (allowed for 24 hours). */
-export function updateRx(db: Firestore, clinicId: string, visitId: string, input: RxInput): Promise<void> {
+export function updateRx(db: Firestore, clinicId: string, by: Actor, visitId: string, input: RxInput): Promise<void> {
   return updateDoc(doc(rxCol(db, clinicId), visitId), {
+    updatedByName: by.name,
     items: input.items,
     advice: input.advice.trim(),
     followUp: input.followUp ?? '',
@@ -47,6 +50,11 @@ export function watchRx(db: Firestore, clinicId: string, visitId: string, cb: (r
 }
 
 /** Prescriptions with a review date between two dates (both included). */
+/** All prescriptions written on a day (for the pharmacy's waiting list). */
+export function watchDayRx(db: Firestore, clinicId: string, date: string, cb: (rx: Prescription[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(query(rxCol(db, clinicId), where('date', '==', date), limit(200)), (s) => cb(s.docs.map((d) => toRx(d.id, d.data()))), onError)
+}
+
 export function watchFollowUps(db: Firestore, clinicId: string, from: string, to: string, cb: (rx: Prescription[]) => void, onError?: (e: Error) => void): Unsubscribe {
   return onSnapshot(
     query(rxCol(db, clinicId), where('followUp', '>=', from), where('followUp', '<=', to), limit(300)),

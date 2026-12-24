@@ -10,12 +10,15 @@ export function useDoctors(): Doctor[] {
   return clinicDoctors(clinic, pro)
 }
 
-/** Which doctor's queue this device is looking at, remembered on the device. */
+/**
+ * Which doctor's queue this device is looking at, remembered on the device.
+ * A doctor's own login starts on their own queue.
+ */
 export function useDoctorChoice(): [string, (id: string) => void, Doctor[]] {
-  const { clinic } = useClinic()
+  const { clinic, member } = useClinic()
   const doctors = useDoctors()
   const storageKey = `doctor:${clinic.id}`
-  const [picked, setPicked] = useState<string>(() => localStorage.getItem(storageKey) ?? MAIN_DOCTOR)
+  const [picked, setPicked] = useState<string>(() => member.doctorId || localStorage.getItem(storageKey) || MAIN_DOCTOR)
   const id = doctors.some((d) => d.id === picked) ? picked : MAIN_DOCTOR
   const set = (next: string) => {
     localStorage.setItem(storageKey, next)

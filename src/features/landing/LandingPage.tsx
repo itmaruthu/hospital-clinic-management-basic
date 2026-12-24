@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ContactDetails, Copyright } from '../../components/CompanyInfo'
-import { APP_NAME, COMPANY, PRICE_NOTE, SUPPORT_PHONE, supportWhatsAppLink } from '../../config/app'
+import { Copyright } from '../../components/CompanyInfo'
+import { APP_NAME, PRICE_NOTE, SUPPORT_PHONE, supportWhatsAppLink } from '../../config/app'
 
 /*
  * The public page a clinic sees before signing up. It answers, in order:
@@ -199,17 +199,6 @@ export function LandingPage() {
               Start the 30-day free trial
             </Link>
           </div>
-        </section>
-
-        <section aria-labelledby="contact" className="mx-auto max-w-5xl px-4 py-12 md:px-8">
-          <h2 id="contact" className="text-2xl font-semibold tracking-tight">
-            Contact us
-          </h2>
-          <p className="mt-1 text-stone-700">Questions, a demo at your clinic, or help moving your notebook records in: call or write to us.</p>
-          <ContactDetails className="mt-4" />
-          <p className="mt-2 text-sm text-stone-600">
-            {COMPANY.name}, {COMPANY.place}
-          </p>
         </section>
       </main>
 

@@ -46,6 +46,8 @@ export interface Member {
   role: Role
   active: boolean
   joinedAt: Timestamp
+  /** Set when this login is one of the clinic's doctors: their Today opens on their own queue. */
+  doctorId?: string
 }
 
 /** Pointer from a login to its clinic: userClinics/{uid}. */

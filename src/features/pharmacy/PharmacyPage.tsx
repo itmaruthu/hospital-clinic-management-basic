@@ -14,16 +14,20 @@ import { StockTrackingCard } from '../stock/StockTrackingCard'
 import { useMedicines } from '../stock/useStock'
 import { useFeatures } from '../plan/useFeatures'
 import type { SaleSaved } from './NewSalePage'
+import { FromDoctorCard } from './FromDoctorCard'
+import { waitingForPharmacy } from '../../domain/rx'
+import { useDayRx } from '../rx/useRx'
 
 /** Today's pharmacy sales, kept apart from OP money. */
 export function PharmacyPage() {
   const { clinic, isOwner } = useClinic()
-  const tracking = useFeatures().stockOn
+  const { stockOn: tracking, pro } = useFeatures()
   const medicines = useMedicines(tracking)
   const low = (medicines ?? []).filter((m) => m.active && stockLevel(m) !== 'ok')
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const bills = useDayBills(today)
   const payments = useDayPayments(today)
+  const dayRx = useDayRx(today, pro)
   const location = useLocation()
   const navigate = useNavigate()
   const [saved, setSaved] = useState<SaleSaved | null>((location.state as { saleSaved?: SaleSaved } | null)?.saleSaved ?? null)
@@ -57,6 +61,8 @@ export function PharmacyPage() {
           </div>
         }
       />
+
+      {pro && <FromDoctorCard waiting={waitingForPharmacy(dayRx ?? [], bills ?? [])} />}
 
       {low.length > 0 && (
         <Link to="/pharmacy/stock" className="mb-4 flex min-h-11 items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">

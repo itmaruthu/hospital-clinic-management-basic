@@ -18,6 +18,7 @@ const TITLES: [pattern: string, title: string][] = [
   ['/plans', 'Plans'],
   ['/visits/:id/rx', 'Prescription'],
   ['/self-token', 'Patient self-token'],
+  ['/contact', 'Contact us'],
   ['/pharmacy/stock/:id', 'Medicine'],
   ['/dues', 'Dues'],
   ['/expenses', 'Expenses'],

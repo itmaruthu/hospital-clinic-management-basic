@@ -8,12 +8,17 @@ import { useClinic } from '../auth/AuthContext'
 import { PatientBills } from '../billing/PatientBills'
 import { PatientVisits } from '../queue/PatientVisits'
 import { usePatient } from './usePatient'
+import { useFeatures } from '../plan/useFeatures'
+import { RxHistory } from '../rx/RxHistory'
+import { usePatientRx } from '../rx/useRx'
 
 export function PatientPage() {
   const { id } = useParams()
   const { clinic } = useClinic()
   const location = useLocation()
   const patient = usePatient(clinic.id, id)
+  const { pro } = useFeatures()
+  const rxList = usePatientRx(id, pro)
   const flash = location.state as { registered?: string; queued?: boolean; saved?: boolean } | null
 
   if (patient === undefined) return <LoadingScreen />
@@ -78,6 +83,8 @@ export function PatientPage() {
           ))}
         </dl>
       </Card>
+
+      {pro && <RxHistory list={rxList ?? []} empty={rxList === undefined ? 'Loading…' : undefined} />}
 
       <PatientBills patientId={patient.id} />
 

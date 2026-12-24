@@ -206,7 +206,9 @@ service cloud.firestore {
 
     function validRx(d) {
       return d.keys().hasOnly(['visitId', 'patientId', 'patientName', 'patientCode', 'patientPhone', 'date', 'session', 'items', 'advice',
-                               'followUp', 'doctorName', 'createdAt', 'createdBy', 'updatedAt'])
+                               'followUp', 'doctorName', 'createdAt', 'createdBy', 'createdByName', 'updatedByName', 'updatedAt'])
+        && (!('createdByName' in d) || isShortText(d.createdByName, 80))
+        && (!('updatedByName' in d) || isShortText(d.updatedByName, 80))
         && d.visitId is string
         && d.patientId is string
         && isShortText(d.patientName, 80)
@@ -483,8 +485,10 @@ service cloud.firestore {
         // (so a clinic can never lose its last owner by accident).
         allow update: if isOwner(clinicId)
           && uid != request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'active'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'active', 'doctorId'])
           && request.resource.data.role in ['owner', 'staff']
+          // Which of the clinic's doctors this login is ('' for reception and other staff).
+          && isOptionalText(request.resource.data, 'doctorId', 20)
           && request.resource.data.active is bool
           && isShortText(request.resource.data.name, 80);
 
@@ -731,12 +735,16 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/visits/$(visitId))
           && get(/databases/$(database)/documents/clinics/$(clinicId)/visits/$(visitId)).data.patientId == request.resource.data.patientId
           && request.resource.data.createdBy == request.auth.uid
+          // Who wrote it (the doctor, or staff writing it for the doctor), as the clinic knows them.
+          && (!('createdByName' in request.resource.data) || request.resource.data.createdByName == get(memberPath(clinicId)).data.name)
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
         // Changed on the day only (24 hours), so an old prescription stays as it was given.
         allow update: if canWrite(clinicId) && proAllowed(clinicId)
           && validRx(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'advice', 'followUp', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'advice', 'followUp', 'updatedByName', 'updatedAt'])
+          // Every change is signed by whoever makes it.
+          && request.resource.data.get('updatedByName', '') == get(memberPath(clinicId)).data.name
           && request.resource.data.updatedAt == request.time
           && request.time < resource.data.createdAt + duration.value(24, 'h');
         allow delete: if false;

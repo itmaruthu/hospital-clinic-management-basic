@@ -13,6 +13,7 @@ import { useFeatures } from '../plan/useFeatures'
 import { useMedicines } from '../stock/useStock'
 import { RxForm } from './RxForm'
 import { RxView } from './RxView'
+import { RxHistory } from './RxHistory'
 import { doctorByName, fullCredentials } from '../../domain/doctors'
 import { usePatientRx, useRx, useSaveRx, useVisit } from './useRx'
 
@@ -47,6 +48,7 @@ export function RxPage() {
 
   const patientLine = patientSummary({ dob: visit.patientDob, gender: visit.patientGender })
   const previous = history?.find((p) => p.visitId !== visit.id)
+  const earlier = (history ?? []).filter((p) => p.visitId !== visit.id)
   const editable = !rx || !rx.createdAt || now < rx.createdAt.toMillis() + 24 * 3600_000
   const showForm = !rx || editing
 
@@ -67,6 +69,18 @@ export function RxPage() {
       {message && (
         <div className="mb-4 print:hidden">
           <Notice tone={message.tone}>{message.text}</Notice>
+        </div>
+      )}
+
+      {/* While writing: what this patient was given before, so the doctor doesn't have to remember. */}
+      {showForm && history && (
+        <div className="print:hidden">
+          <RxHistory
+            title={`Earlier prescriptions for ${visit.patientName}`}
+            list={earlier}
+            open={1}
+            empty="First prescription for this patient here."
+          />
         </div>
       )}
 
@@ -118,6 +132,12 @@ export function RxPage() {
             )}
           </div>
         </>
+      )}
+      {/* After the prescription: what this patient was given before. */}
+      {history && !showForm && earlier.length > 0 && (
+        <div className="mt-6 print:hidden">
+          <RxHistory title={`Earlier prescriptions for ${visit.patientName}`} list={earlier} open={0} />
+        </div>
       )}
     </div>
   )

@@ -66,6 +66,12 @@ export function RxView({ clinic, rx, patientLine }: { clinic: Clinic; rx: Prescr
         <p>{rx.doctorName}</p>
         {reg && <p className="text-xs">{reg}</p>}
       </div>
+      {rx.createdByName && rx.createdByName !== rx.doctorName && (
+        <p className="mt-3 text-xs text-stone-600 print:hidden">
+          Entered by {rx.createdByName} for {rx.doctorName}
+          {rx.updatedByName && rx.updatedByName !== rx.createdByName ? `, changed by ${rx.updatedByName}` : ''}
+        </p>
+      )}
     </article>
   )
 }

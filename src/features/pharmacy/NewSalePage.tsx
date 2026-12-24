@@ -62,7 +62,9 @@ export function NewSalePage() {
     setError('')
     try {
       const { patientId, patientName, patientCode } = customer // only these go on the bill
-      const saved = await create({ kind: 'pharmacy', visitId: null, patientId, patientName, patientCode }, totals, receive.amount > 0 ? receive : null)
+      // A sale made from a prescription keeps its token, so the pharmacy's "From the doctor" list clears.
+      const visitId = fromRx && fromRx.patientId === patientId ? fromRx.visitId : null
+      const saved = await create({ kind: 'pharmacy', visitId, patientId, patientName, patientCode }, totals, receive.amount > 0 ? receive : null)
       const saleSaved: SaleSaved = { id: saved.id, billNo: saved.billNo, patientName: customer.patientName, total: totals.total, paid: receive.amount, queued: saved.queued }
       navigate('/pharmacy', { replace: true, state: { saleSaved } })
     } catch (err) {

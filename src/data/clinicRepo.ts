@@ -161,7 +161,9 @@ export async function updateMember(
   clinicId: string,
   by: Actor,
   member: Pick<Member, 'uid' | 'name'>,
-  changes: Partial<Pick<Member, 'name' | 'role' | 'active'>>,
+  changes: Partial<Pick<Member, 'name' | 'role' | 'active' | 'doctorId'>>,
+  /** The doctor's name, for the activity log, when doctorId changes. */
+  doctorLabel?: string,
 ): Promise<void> {
   const batch = writeBatch(db)
   batch.update(memberRef(db, clinicId, member.uid), changes)
@@ -170,6 +172,7 @@ export async function updateMember(
     changes.active === true && 'access turned on',
     changes.role && `role → ${changes.role}`,
     changes.name && changes.name !== member.name && `renamed to ${changes.name}`,
+    changes.doctorId !== undefined && (changes.doctorId ? `signs in as ${doctorLabel ?? 'a doctor'}` : 'not a doctor login'),
   ].filter(Boolean)
   if (what.length) logInBatch(batch, db, clinicId, by, { action: 'staff.access', refId: member.uid, summary: `${member.name}: ${what.join(', ')}` })
   await batch.commit()

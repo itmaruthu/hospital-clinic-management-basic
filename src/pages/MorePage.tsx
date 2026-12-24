@@ -1,4 +1,4 @@
-import { ContactDetails, Copyright } from '../components/CompanyInfo'
+import { Copyright } from '../components/CompanyInfo'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { useClinic } from '../features/auth/AuthContext'
@@ -32,7 +32,10 @@ const moneyLinks: NavLinkItem[] = [
   { to: '/expenses', label: 'Expenses', hint: 'Rent, salary, medicine purchase, supplies' },
 ]
 
-const helpLinks: NavLinkItem[] = [{ to: '/help', label: 'Help & feedback', hint: 'How-to guide, and tell us what to improve' }]
+const helpLinks: NavLinkItem[] = [
+  { to: '/help', label: 'Help & feedback', hint: 'How-to guide, and tell us what to improve' },
+  { to: '/contact', label: 'Contact us', hint: 'Call or email the ClinicDesk team' },
+]
 
 function LinkList({ items }: { items: NavLinkItem[] }) {
   return (
@@ -99,9 +102,6 @@ export function MorePage() {
         <Button variant="secondary" onClick={() => void signOut()}>
           Sign out
         </Button>
-      </Card>
-      <Card title="Contact us">
-        <ContactDetails />
       </Card>
       <Copyright />
       <p className="text-center text-xs text-stone-600">

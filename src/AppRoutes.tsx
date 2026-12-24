@@ -26,6 +26,7 @@ import { ClinicSettingsPage } from './features/settings/ClinicSettingsPage'
 import { ServicesPage } from './features/settings/ServicesPage'
 import { StaffPage } from './features/settings/StaffPage'
 import { MorePage } from './pages/MorePage'
+import { ContactPage } from './pages/ContactPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { TodayPage } from './features/queue/TodayPage'
 
@@ -42,6 +43,7 @@ export function AppRoutes() {
         <Route path="bills/:id" element={<BillPage />} />
         <Route path="visits/:id/rx" element={<RxPage />} />
         <Route path="self-token" element={<SelfTokenQrPage />} />
+        <Route path="contact" element={<ContactPage />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="pharmacy/new" element={<NewSalePage />} />
         <Route path="pharmacy/stock" element={<StockPage />} />

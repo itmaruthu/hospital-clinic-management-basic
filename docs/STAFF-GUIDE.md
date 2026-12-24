@@ -23,6 +23,15 @@
 ## Expense (if the doctor allows it)
 **More → Expenses → Add expense** → category, amount, paid by → save.
 
+## Prescriptions (Pro)
+- The doctor can write it on their own phone, or you can enter it for them when they are busy. The app records who entered it.
+- Every prescription is saved on the patient. Open the patient to see all earlier ones, even if the paper is lost.
+- Family members can share one mobile number. Each person still gets their own number (P-0001, P-0002…), so always pick the right person.
+- Prescriptions written today appear under **Pharmacy → From the doctor**. Tap **Give medicines** to fill the sale; it leaves the list once sold.
+
+## Doctor's own login
+The owner invites the doctor under **More → Staff**, then picks the doctor's name under "Who is …?". When that doctor signs in, Today opens on their own patients.
+
 ## Made a mistake?
 Open the bill → **Cancel** next to the payment or bill → write **why** → make a fresh entry.
 You can cancel your own entries for **12 hours**. After that, ask the doctor. The doctor sees every cancellation.

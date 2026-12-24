@@ -10,7 +10,9 @@ import { useOnlineStatus } from '../../lib/useOnlineStatus'
 import { friendlyError, runWrite } from '../../lib/writes'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
-import { TextField } from '../../ui/Field'
+import { SelectField, TextField } from '../../ui/Field'
+import { useDoctors } from '../queue/useDoctors'
+import { doctorName } from '../../domain/doctors'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 import { Link } from 'react-router-dom'
@@ -30,6 +32,7 @@ export function StaffPage() {
   // Shown at once; the clinic record catches up when the server confirms.
   const [staffExpenses, setStaffExpenses] = useState<boolean | null>(null)
   const { staff: staffLimit, tier } = useFeatures()
+  const doctors = useDoctors()
 
   useEffect(() => {
     if (!db) return
@@ -103,16 +106,40 @@ export function StaffPage() {
                   </p>
                   <p className="text-xs text-stone-600">
                     {formatPhone(m.phone)} · {m.role === 'owner' ? 'Owner' : 'Staff'}
+                    {m.doctorId && doctors.some((d) => d.id === m.doctorId) && ` · Doctor login: ${doctorName(doctors, m.doctorId, '')}`}
                     {!m.active && ' · Access off'}
                   </p>
                 </div>
+                {!isSelf && m.active && (
+                  <SelectField
+                    label={`Who is ${m.name}?`}
+                    className="!min-h-10 py-1 text-sm"
+                    value={doctors.some((d) => d.id === m.doctorId) ? m.doctorId : ''}
+                    options={[{ value: '', label: 'Reception / other staff' }, ...doctors.map((d) => ({ value: d.id, label: d.name }))]}
+                    onChange={(e) => {
+                      const id = e.target.value
+                      const label = doctorName(doctors, id, '')
+                      if (db)
+                        void write(
+                          updateMember(db, clinic.id, actor, m, { doctorId: id }, label),
+                          id
+                            ? `When ${m.name} signs in, the app opens on ${label === m.name ? 'their own' : `${label}'s`} queue.`
+                            : `${m.name} is now reception / other staff.`,
+                        )
+                    }}
+                  />
+                )}
                 {!isSelf && (
                   <Button
                     variant={m.active ? 'danger' : 'secondary'}
                     disabled={!m.active && full}
                     title={!m.active && full ? 'Your plan has no free staff login' : undefined}
                     onClick={() =>
-                      db && void write(updateMember(db, clinic.id, actor, m, { active: !m.active }), m.active ? `${m.name} can no longer use the app.` : `${m.name} can use the app again.`)
+                      db &&
+                      void write(
+                        updateMember(db, clinic.id, actor, m, { active: !m.active }),
+                        m.active ? `${m.name} can no longer use the app.` : `${m.name} can use the app again.`,
+                      )
                     }
                   >
                     {m.active ? 'Turn off access' : 'Turn on access'}
@@ -137,8 +164,9 @@ export function StaffPage() {
 
       <Card title="Invite staff">
         <p className="mb-3 text-sm text-stone-600">
-          They sign in with this mobile number and join your clinic automatically. Staff can register patients and take payments,
-          but cannot change settings.
+          They sign in with this mobile number and join your clinic automatically. Staff can register patients and take payments, but cannot
+          change settings. A doctor can have their own login too: invite them here, then choose their name under “Who is …?” so the app
+          opens on their own queue.
         </p>
         {limitText && <p className="mb-3 text-sm text-stone-700">{limitText}</p>}
         {full && (
@@ -186,7 +214,9 @@ export function StaffPage() {
           />
           <span>
             <span className="block font-medium">Staff can record expenses</span>
-            <span className="block text-sm text-stone-600">They see only the expenses they entered; salaries and rent stay private to you.</span>
+            <span className="block text-sm text-stone-600">
+              They see only the expenses they entered; salaries and rent stay private to you.
+            </span>
           </span>
         </label>
       </Card>

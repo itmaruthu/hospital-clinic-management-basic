@@ -41,7 +41,7 @@ export function NewBillPage() {
   }
 
   // One active bill per visit: open it instead of making a duplicate.
-  const existing = dayBills?.find((b) => b.visitId === visit.id && b.status === 'active')
+  const existing = dayBills?.find((b) => b.kind === 'op' && b.visitId === visit.id && b.status === 'active')
   if (existing && !busy) return <Navigate to={`/bills/${existing.id}`} replace />
 
   const consultation = services.find((s) => /consult/i.test(s.name)) ?? services[0]

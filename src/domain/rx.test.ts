@@ -1,4 +1,15 @@
-import { checkRx, courseQty, daysBetween, dosesPerDay, dueFollowUps, reminderText, rxText, type Prescription, type RxDraftItem } from './rx'
+import {
+  checkRx,
+  courseQty,
+  daysBetween,
+  dosesPerDay,
+  dueFollowUps,
+  reminderText,
+  rxText,
+  waitingForPharmacy,
+  type Prescription,
+  type RxDraftItem,
+} from './rx'
 
 const row = (o: Partial<RxDraftItem>): RxDraftItem => ({ key: 'a', name: '', dose: '', timing: 'after', days: '', qty: '', ...o })
 
@@ -22,7 +33,13 @@ describe('prescriptions', () => {
   it('writes the WhatsApp text', () => {
     const text = rxText(
       { name: 'Sri Clinic', doctorName: 'Dr. Priya', phone: '9876543210' },
-      { patientName: 'Lakshmi', date: '2026-12-24', items: [{ name: 'Paracetamol 500', dose: '1-0-1', timing: 'after', days: 3, qty: 6 }], advice: 'Rest', followUp: '2026-12-29' },
+      {
+        patientName: 'Lakshmi',
+        date: '2026-12-24',
+        items: [{ name: 'Paracetamol 500', dose: '1-0-1', timing: 'after', days: 3, qty: 6 }],
+        advice: 'Rest',
+        followUp: '2026-12-29',
+      },
       'MBBS · Reg. No. TNMC 1',
     )
     expect(text).toContain('Dr. Priya, MBBS · Reg. No. TNMC 1')
@@ -58,7 +75,26 @@ describe('review visits', () => {
   })
 
   it('writes the reminder', () => {
-    const text = reminderText({ name: 'Sri Clinic', doctorName: 'Dr. Priya', phone: '9876543210' }, { rx: rx('Asha', '2026-12-19', '2026-12-24'), inDays: 0 }, '24 Dec')
-    expect(text).toBe('Hello Asha,\nThis is a reminder from Sri Clinic. Dr. Priya asked you to come back for a review visit today.\nFor any questions, call 9876543210.')
+    const text = reminderText(
+      { name: 'Sri Clinic', doctorName: 'Dr. Priya', phone: '9876543210' },
+      { rx: rx('Asha', '2026-12-19', '2026-12-24'), inDays: 0 },
+      '24 Dec',
+    )
+    expect(text).toBe(
+      'Hello Asha,\nThis is a reminder from Sri Clinic. Dr. Priya asked you to come back for a review visit today.\nFor any questions, call 9876543210.',
+    )
+  })
+})
+
+describe('pharmacy waiting list', () => {
+  it('keeps a prescription until a pharmacy sale is made from it', () => {
+    const rx = (visitId: string) => ({ id: visitId, visitId, items: [] }) as unknown as Prescription
+    const bill = (visitId: string | null, kind = 'pharmacy', status = 'active') => ({ kind, status, visitId })
+    expect(
+      waitingForPharmacy(
+        [rx('v1'), rx('v2'), rx('v3')],
+        [bill('v1'), bill('v2', 'op'), bill('v3', 'pharmacy', 'cancelled'), bill(null)],
+      ).map((r) => r.id),
+    ).toEqual(['v2', 'v3'])
   })
 })

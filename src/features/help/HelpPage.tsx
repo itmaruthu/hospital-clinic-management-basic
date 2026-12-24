@@ -1,4 +1,3 @@
-import { ContactDetails } from '../../components/CompanyInfo'
 import { useState, type FormEvent } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { APP_NAME, APP_VERSION, SUPPORT_PHONE, supportWhatsAppLink } from '../../config/app'
@@ -117,11 +116,6 @@ export function HelpPage() {
             </details>
           ))}
         </div>
-      </Card>
-
-      <Card title="Contact us" className="mb-4">
-        <p className="mb-1 text-sm text-stone-700">Stuck, or want someone to show your staff? Call or write to us.</p>
-        <ContactDetails />
       </Card>
 
       <Card title="Tell us what to improve" className="mb-4">

@@ -34,6 +34,10 @@ export interface Prescription {
   /** Review visit date (YYYY-MM-DD), if the doctor asked the patient to come back. */
   followUp?: string
   doctorName: string
+  /** Who typed it in: the doctor, or staff writing it for a busy doctor. */
+  createdByName?: string
+  /** Who last changed it (same day only). */
+  updatedByName?: string
   createdAt?: Timestamp
   createdBy: string
   updatedAt?: Timestamp
@@ -165,4 +169,15 @@ export function rxText(
   if (rx.followUp) lines.push('', `Review visit: ${rx.followUp}`)
   if (clinic.phone) lines.push('', `Clinic: ${clinic.phone}`)
   return lines.join('\n')
+}
+
+/** Prescriptions written today whose medicines haven't been sold yet (a sale from a prescription carries its visitId). */
+export function waitingForPharmacy(
+  dayRx: Prescription[],
+  dayBills: { kind: string; status: string; visitId: string | null }[],
+): Prescription[] {
+  const given = new Set(dayBills.filter((b) => b.kind === 'pharmacy' && b.status === 'active' && b.visitId).map((b) => b.visitId))
+  return dayRx
+    .filter((rx) => !given.has(rx.visitId))
+    .sort((a, b) => (a.createdAt?.toMillis() ?? Infinity) - (b.createdAt?.toMillis() ?? Infinity))
 }
