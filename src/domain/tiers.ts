@@ -41,6 +41,7 @@ export const COMPARISON: { label: string; values: Record<Tier, boolean | string>
   { label: 'Profit report, any period, Excel for accountant', values: { basic: false, plus: false, pro: true } },
   { label: 'Full backup download any time', values: { basic: false, plus: false, pro: true } },
   { label: 'More than one doctor, each with own queue', values: { basic: false, plus: false, pro: true } },
+  { label: 'Patients take their own token by QR', values: { basic: false, plus: false, pro: true } },
   { label: 'Help moving old notebook records in', values: { basic: false, plus: false, pro: true } },
   { label: 'Priority WhatsApp support', values: { basic: false, plus: false, pro: true } },
 ]

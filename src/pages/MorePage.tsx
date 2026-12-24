@@ -21,6 +21,7 @@ const settingsLinks: NavLinkItem[] = [
   { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
   { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
   { to: '/settings/doctors', label: 'Doctors', hint: 'More than one doctor, each with their own queue' },
+  { to: '/self-token', label: 'Patient self-token', hint: 'Waiting-room QR: patients take their own token' },
   { to: '/activity', label: 'Activity log', hint: 'Who cancelled or changed what, and why' },
   { to: '/settings/backup', label: 'Backup', hint: 'Download all clinic data as a file' },
 ]

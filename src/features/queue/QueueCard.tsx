@@ -60,6 +60,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
           <p className="truncate text-sm text-stone-600">
             {visit.patientCode}
             {visit.patientPhone && ` · ${formatLocalPhone(visit.patientPhone)}`}
+            {visit.source === 'self' && <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">Self, by QR</span>}
           </p>
           {bill && (
             <Link to={`/bills/${bill.id}`} className="mt-1 flex min-h-8 w-fit items-center gap-2 text-sm font-medium text-brand-700 hover:underline">

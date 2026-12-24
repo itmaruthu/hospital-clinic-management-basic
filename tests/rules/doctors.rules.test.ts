@@ -15,8 +15,17 @@ let env: RulesTestEnvironment
 const OWNER = { uid: 'owner-1', phone: '+919800000001' }
 const STAFF = { uid: 'staff-1', phone: '+919800000003' }
 const KEY = { date: TODAY, session: 'morning' as const }
-const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
-const dbFor = (u: { uid: string; phone: string }) => env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore
+const profile: ClinicProfile = {
+  name: 'Clinic',
+  doctorName: 'Dr. A',
+  specialty: 'general',
+  address: '',
+  phone: '',
+  upiId: '',
+  sessionSplitHour: 14,
+}
+const dbFor = (u: { uid: string; phone: string }) =>
+  env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore
 const ARUN = { id: 'd1', name: 'Dr. Arun', active: true }
 const totals = computeBill([{ key: 'a', serviceId: null, name: 'Consultation', qty: 1, price: '300' }], '').totals!
 
@@ -35,7 +44,13 @@ async function setup() {
 async function setPlan(clinicId: string, tier: string) {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await updateDoc(doc(ctx.firestore() as unknown as Firestore, 'clinics', clinicId), {
-      plan: { status: 'active', tier, trialEndsAt: Timestamp.fromMillis(Date.now() - 40 * 864e5), paidUntil: Timestamp.fromMillis(Date.now() + 30 * 864e5), changedAt: Timestamp.now() },
+      plan: {
+        status: 'active',
+        tier,
+        trialEndsAt: Timestamp.fromMillis(Date.now() - 40 * 864e5),
+        paidUntil: Timestamp.fromMillis(Date.now() + 30 * 864e5),
+        changedAt: Timestamp.now(),
+      },
     })
   })
 }
@@ -60,7 +75,14 @@ describe('more than one doctor', () => {
     await b2.committed
     expect(b2.token).toBe(2)
 
-    const target: BillFor = { kind: 'op', visitId: b1.id, patientId: patient.id, patientName: 'Lakshmi', patientCode: patient.code, doctorId: 'd1' }
+    const target: BillFor = {
+      kind: 'op',
+      visitId: b1.id,
+      patientId: patient.id,
+      patientName: 'Lakshmi',
+      patientCode: patient.code,
+      doctorId: 'd1',
+    }
     const saved = await createBill(staffDb, clinicId, STAFF.uid, target, totals, { amount: 10000, mode: 'cash' }, KEY, true)
     await assertSucceeds(saved.committed)
     const bill = { id: saved.id, ...(await getDoc(doc(staffDb, 'clinics', clinicId, 'bills', saved.id))).data() } as Bill
@@ -71,9 +93,27 @@ describe('more than one doctor', () => {
     const after = { id: saved.id, ...(await getDoc(doc(staffDb, 'clinics', clinicId, 'bills', saved.id))).data() } as Bill
     const batch = writeBatch(staffDb)
     const pay = doc(staffDb, 'clinics', clinicId, 'payments', 'p-x')
-    batch.set(pay, { billId: saved.id, billNo: bill.billNo, billKind: 'op', patientId: patient.id, patientName: 'Lakshmi', doctorId: 'd9', amount: 1000, mode: 'cash',
-      date: TODAY, session: 'morning', status: 'active', createdAt: serverTimestamp(), createdBy: STAFF.uid })
-    batch.update(doc(staffDb, 'clinics', clinicId, 'bills', saved.id), { paid: after.paid + 1000, open: true, lastPaymentId: 'p-x', updatedAt: serverTimestamp() })
+    batch.set(pay, {
+      billId: saved.id,
+      billNo: bill.billNo,
+      billKind: 'op',
+      patientId: patient.id,
+      patientName: 'Lakshmi',
+      doctorId: 'd9',
+      amount: 1000,
+      mode: 'cash',
+      date: TODAY,
+      session: 'morning',
+      status: 'active',
+      createdAt: serverTimestamp(),
+      createdBy: STAFF.uid,
+    })
+    batch.update(doc(staffDb, 'clinics', clinicId, 'bills', saved.id), {
+      paid: after.paid + 1000,
+      open: true,
+      lastPaymentId: 'p-x',
+      updatedAt: serverTimestamp(),
+    })
     await assertFails(batch.commit())
   })
 

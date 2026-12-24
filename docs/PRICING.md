@@ -18,6 +18,7 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 | Reports for any period; profit and loss with the period before; bills register and P&L for the accountant (Excel) | — | — | ✓ |
 | Full backup download any time | — | — | ✓ |
 | More than one doctor: own queue and token numbers, split in reports | — | — | ✓ |
+| Patient self-token: waiting-room QR, token on the patient's phone | — | — | ✓ |
 | Help moving notebook records in | — | — | ✓ |
 | Priority WhatsApp support | — | — | ✓ |
 
@@ -39,6 +40,9 @@ state it on the plans page.
   in the trial or on Pro; a payment must carry its bill's doctor. After moving off Pro, the extra
   doctors are hidden and their past tokens and bills are kept. Data from before the feature reads as
   the main doctor's.
+- **Patient self-token:** enforced on the server. The Cloud Function refuses unless the clinic is
+  in the trial or on Pro and the owner turned it on; the rules let the owner turn it on only then.
+  It needs the functions deployed once (README, "Patient self-token").
 - **Reports for other periods and backups:** checked in the app only. The rules can't tell a report
   read from the reads the app needs every day, so a modified app could still read the data. The
   backup page is always open on the locked screen, so a clinic that stops paying can take its records.

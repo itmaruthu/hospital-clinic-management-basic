@@ -118,9 +118,11 @@ service cloud.firestore {
 
     function validVisit(d) {
       return d.keys().hasOnly(['patientId', 'patientName', 'patientCode', 'patientPhone', 'patientDob',
-                               'patientGender', 'date', 'session', 'token', 'status', 'complaint', 'doctorId',
+                               'patientGender', 'date', 'session', 'token', 'status', 'complaint', 'doctorId', 'source',
                                'createdAt', 'createdBy', 'updatedAt'])
         && isOptionalText(d, 'doctorId', 20)
+        // Tokens patients took themselves (written by the self-token Cloud Function).
+        && (!('source' in d) || d.source == 'self')
         && d.patientId is string
         && isShortText(d.patientName, 80)
         && d.patientCode is string
@@ -516,6 +518,7 @@ service cloud.firestore {
         allow create: if canWrite(clinicId)
           && validVisit(request.resource.data)
           && (!('doctorId' in request.resource.data) || proAllowed(clinicId))
+          && !('source' in request.resource.data)
           && request.resource.data.status == 'waiting'
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
           && request.resource.data.createdBy == request.auth.uid
@@ -698,6 +701,20 @@ service cloud.firestore {
               && request.resource.data.change == -get(movePath(clinicId, 'sale-' + request.resource.data.billId + '-' + request.resource.data.medicineId)).data.change)
           );
         allow update, delete: if false;
+      }
+
+      // ---------- patient self-token (Pro) ----------
+      // The secret behind the daily waiting-room QR. Staff read it to show the QR;
+      // the owner turns self-token on or off and can change the secret.
+      // Self tokens themselves are written only by the Cloud Function (admin), and
+      // its limit records (selfTokens/…) have no client access at all.
+      match /private/selfToken {
+        allow read: if isMember(clinicId);
+        allow write: if isOwner(clinicId)
+          && request.resource.data.keys().hasOnly(['on', 'secret'])
+          && request.resource.data.on is bool
+          && request.resource.data.secret is string && request.resource.data.secret.size() >= 24 && request.resource.data.secret.size() <= 64
+          && (request.resource.data.on == false || proAllowed(clinicId));
       }
 
       // ---------- prescriptions (Pro) ----------

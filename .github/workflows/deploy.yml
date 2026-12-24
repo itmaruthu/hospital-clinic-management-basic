@@ -23,6 +23,7 @@ on:
           - everything
           - app only
           - rules and indexes only
+          - self-token functions
 
 concurrency: deploy
 
@@ -40,9 +41,11 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: npm ci
+      - run: npm ci --prefix functions
       - run: npm run lint
       - run: npm test
       - run: npm run test:rules
+      - run: npm run test:functions
       - name: Build
         run: npm run build
         env:
@@ -69,6 +72,8 @@ jobs:
           case "$WHAT" in
             "app only") ONLY=hosting ;;
             "rules and indexes only") ONLY=firestore ;;
+            # Patient self-token (Pro). Kept separate: the first deploy needs extra Google Cloud setup (README, "Patient self-token").
+            "self-token functions") ONLY=functions ;;
             *) ONLY=hosting,firestore ;;
           esac
           npx firebase deploy --only "$ONLY" --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive

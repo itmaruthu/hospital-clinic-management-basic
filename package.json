@@ -9,10 +9,11 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && tsc -p functions",
     "preview": "vite preview",
     "test:rules": "firebase emulators:exec --only firestore --project demo-clinicdesk \"vitest run --config vitest.rules.config.ts\"",
-    "emulators": "firebase emulators:start --only auth,firestore --project demo-clinicdesk",
+    "test:functions": "npm --prefix functions run build && firebase emulators:exec --only firestore,functions --project demo-clinicdesk \"vitest run --config vitest.functions.config.ts\"",
+    "emulators": "firebase emulators:start --only auth,firestore,functions --project demo-clinicdesk",
     "dev:local": "vite --mode emulator",
     "set-admin": "node scripts/set-admin.cjs"
   },

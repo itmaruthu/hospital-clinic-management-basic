@@ -31,6 +31,8 @@ export interface Visit {
   complaint: string
   /** An added doctor's id (Pro); missing means the clinic's main doctor. */
   doctorId?: string
+  /** 'self' when the patient took the token by scanning the waiting-room QR. */
+  source?: 'self'
   createdAt: Timestamp
   createdBy: string
   updatedAt: Timestamp

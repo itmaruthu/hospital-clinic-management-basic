@@ -10,6 +10,7 @@ import {
   waitForPendingWrites,
   type Firestore,
 } from 'firebase/firestore'
+import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions'
 
 /**
  * Local development can run fully offline against the Firebase emulators
@@ -40,6 +41,7 @@ const config = usingEmulators && !envConfig.apiKey ? demoConfig : envConfig
 export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId && config.appId)
 
 let app: FirebaseApp | undefined
+let functions: Functions | undefined
 let auth: Auth | undefined
 let db: Firestore | undefined
 
@@ -51,17 +53,20 @@ if (isFirebaseConfigured) {
   db = initializeFirestore(app, {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   })
+  // Cloud Functions (patient self-token) run in Mumbai, near the clinics.
+  functions = getFunctions(app, 'asia-south1')
 
   if (usingEmulators) {
     const host = import.meta.env.VITE_EMULATOR_HOST || '127.0.0.1'
     connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true })
     connectFirestoreEmulator(db, host, 8080)
+    connectFunctionsEmulator(functions, host, 5001)
     // The emulator accepts test phone numbers without a real reCAPTCHA.
     auth.settings.appVerificationDisabledForTesting = true
   }
 }
 
-export { app, auth, db }
+export { app, auth, db, functions }
 
 /**
  * Signs out and removes this device's offline copy of the clinic's records, so the
