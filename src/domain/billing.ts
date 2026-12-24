@@ -38,6 +38,8 @@ export type BillKind = 'op' | 'pharmacy'
 
 export interface BillItem {
   serviceId: string | null
+  /** A medicine from the clinic's stock list: selling it takes the units off stock. */
+  medicineId?: string
   name: string
   qty: number
   /** Price of one unit, in paise. */
@@ -118,6 +120,8 @@ export interface DraftItem {
   price: string
   /** Put the cursor in this line's amount box when it appears (a service added without a fee). */
   focusPrice?: boolean
+  /** A medicine from the clinic's stock list. */
+  medicineId?: string
 }
 
 export interface BillTotals {
@@ -149,8 +153,8 @@ export function computeBill(draft: DraftItem[], discountText: string, discountRe
     if (!d.name.trim()) errors.lines[d.key] = 'Enter what this charge is for'
     else if (!d.price.trim()) errors.lines[d.key] = 'Enter the amount'
     else if (price === null) errors.lines[d.key] = 'Enter a valid price'
-    else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > 99) errors.lines[d.key] = 'Quantity must be 1–99'
-    else items.push({ serviceId: d.serviceId, name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })
+    else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > (d.medicineId ? 9999 : 99)) errors.lines[d.key] = d.medicineId ? 'Enter how many units (1–9999)' : 'Quantity must be 1–99'
+    else items.push({ serviceId: d.serviceId, ...(d.medicineId ? { medicineId: d.medicineId } : {}), name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })
   }
   if (draft.length === 0) errors.items = 'Add at least one item'
   if (draft.length > 30) errors.items = 'A bill can have at most 30 lines'

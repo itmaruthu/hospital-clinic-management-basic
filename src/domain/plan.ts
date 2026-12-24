@@ -12,6 +12,8 @@ export interface Plan {
   trialEndsAt: Timestamp
   /** For paid clinics: access is paid up to this moment. */
   paidUntil?: Timestamp
+  /** Paid plan: Basic, Plus or Pro. Missing on a paid plan means Basic. */
+  tier?: 'basic' | 'plus' | 'pro'
   /** Admin's note, e.g. "Paid ₹3,000 by UPI for 1 year". */
   note?: string
   changedAt?: Timestamp
@@ -52,12 +54,12 @@ export function planAccess(plan: Pick<Plan, 'status' | 'trialEndsAt' | 'paidUnti
 export const isLocked = (a: PlanAccess) => a.state === 'locked'
 
 /** One line for the admin list and the More page. */
-export function planLabel(a: PlanAccess): string {
+export function planLabel(a: PlanAccess, tierName?: string): string {
   const date = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
   switch (a.state) {
     case 'ok':
     case 'ending':
-      return a.kind === 'trial' ? `Free trial · ${a.daysLeft} ${a.daysLeft === 1 ? 'day' : 'days'} left` : `Paid until ${date(a.endsAt)}`
+      return a.kind === 'trial' ? `Free trial · ${a.daysLeft} ${a.daysLeft === 1 ? 'day' : 'days'} left` : `${tierName ? `${tierName} · ` : ''}Paid until ${date(a.endsAt)}`
     case 'grace':
       return `Payment due · locks in ${a.lockDaysLeft} ${a.lockDaysLeft === 1 ? 'day' : 'days'}`
     case 'locked':

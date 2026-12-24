@@ -3,6 +3,8 @@ import { PageHeader } from '../components/PageHeader'
 import { useClinic } from '../features/auth/AuthContext'
 import { usePlanAccess } from '../features/plan/usePlanAccess'
 import { planLabel } from '../domain/plan'
+import { TIER_INFO } from '../domain/tiers'
+import { useFeatures } from '../features/plan/useFeatures'
 import { APP_NAME, APP_VERSION } from '../config/app'
 import { formatPhone } from '../lib/format'
 import { Button } from '../ui/Button'
@@ -52,6 +54,7 @@ function LinkList({ items }: { items: NavLinkItem[] }) {
 export function MorePage() {
   const { clinic, member, isOwner, signOut } = useClinic()
   const access = usePlanAccess()
+  const { tier } = useFeatures()
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -59,9 +62,14 @@ export function MorePage() {
 
       {isOwner && (
         <Card>
-          <p className="font-medium" data-plan>
-            {planLabel(access)}
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-medium" data-plan>
+              {planLabel(access, tier === 'trial' ? undefined : TIER_INFO[tier].name)}
+            </p>
+            <Link to="/plans" className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-brand-700 underline">
+              {tier === 'trial' ? 'See plans' : 'Change plan'}
+            </Link>
+          </div>
           <p className="mt-0.5 text-xs break-all text-stone-600">Clinic ID: {clinic.id}</p>
         </Card>
       )}

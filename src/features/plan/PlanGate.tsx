@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { APP_NAME, SUPPORT_PHONE, supportWhatsAppLink } from '../../config/app'
 import { Button } from '../../ui/Button'
 import { useClinic } from '../auth/AuthContext'
 import { BackupPage } from '../settings/BackupPage'
+import { PlanComparison } from './PlanComparison'
 import { usePlanAccess } from './usePlanAccess'
 
 const LOCKED_TEXT = {
@@ -20,7 +22,7 @@ export function PlanGate({ children }: { children: ReactNode }) {
   const text = LOCKED_TEXT[access.reason]
   return (
     <div className="min-h-full bg-stone-50 px-4 py-8">
-      <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-4xl">
         <div className="mb-6 rounded-lg bg-white p-5 border border-stone-200" role="alert">
           <p className="text-sm text-stone-600">{clinic.name}</p>
           <h1 className="mt-1 text-xl font-semibold">{text.title}</h1>
@@ -42,6 +44,11 @@ export function PlanGate({ children }: { children: ReactNode }) {
           </div>
           {isOwner && <p className="mt-3 text-xs text-stone-600">Clinic ID: {clinic.id}</p>}
         </div>
+        {isOwner && access.reason !== 'suspended' && (
+          <div className="mb-6">
+            <PlanComparison />
+          </div>
+        )}
         {isOwner && <BackupPage />}
       </div>
     </div>
@@ -50,7 +57,7 @@ export function PlanGate({ children }: { children: ReactNode }) {
 
 /** A strip above every screen in the last week of a trial or plan, and during the grace week. */
 export function PlanBanner() {
-  const { clinic, isOwner } = useClinic()
+  const { isOwner } = useClinic()
   const access = usePlanAccess()
   if (access.state !== 'ending' && access.state !== 'grace') return null
 
@@ -71,15 +78,10 @@ export function PlanBanner() {
       className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm print:hidden md:px-8 ${urgent ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900'}`}
     >
       <span>{text}</span>
-      {isOwner && SUPPORT_PHONE && (
-        <a
-          href={supportWhatsAppLink(`Hello, I want to renew ${APP_NAME} for ${clinic.name} (clinic ID ${clinic.id}).`)}
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium underline"
-        >
-          Renew
-        </a>
+      {isOwner && (
+        <Link to="/plans" className="font-medium underline">
+          {access.kind === 'trial' ? 'See plans' : 'Renew'}
+        </Link>
       )}
     </div>
   )

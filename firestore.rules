@@ -34,7 +34,8 @@ service cloud.firestore {
     function validPlan(p) {
       return p is map
         && p.keys().hasAll(['status', 'trialEndsAt', 'changedAt'])
-        && p.keys().hasOnly(['status', 'trialEndsAt', 'paidUntil', 'note', 'changedAt'])
+        && p.keys().hasOnly(['status', 'trialEndsAt', 'paidUntil', 'tier', 'note', 'changedAt'])
+        && (!('tier' in p) || p.tier in ['basic', 'plus', 'pro'])
         && p.status in ['trial', 'active', 'suspended']
         && p.trialEndsAt is timestamp
         && (!('paidUntil' in p) || p.paidUntil is timestamp)
@@ -181,6 +182,13 @@ service cloud.firestore {
           : false;
     }
     // A member who can make changes: active in the clinic, and the plan is not locked.
+    // Medicine stock is in the free trial and the Plus and Pro plans.
+    function stockAllowed(clinicId) {
+      let plan = get(clinicPath(clinicId)).data.plan;
+      return planOpen(clinicId)
+        && (plan.status == 'trial' || plan.get('tier', 'basic') in ['plus', 'pro']);
+    }
+
     function canWrite(clinicId) {
       return isMember(clinicId) && planOpen(clinicId);
     }
@@ -316,6 +324,43 @@ service cloud.firestore {
         && loggedCancel(clinicId, 'bill', billId);
     }
 
+    // ---------- medicine stock ----------
+    function medicinePath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/medicines/$(id);
+    }
+    function movePath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/stockMoves/$(id);
+    }
+    function validMedicine(d) {
+      return d.keys().hasOnly(['name', 'price', 'stock', 'lowAt', 'active', 'lastMoveId', 'createdAt', 'createdBy', 'updatedAt'])
+        && isShortText(d.name, 80)
+        && isPaise(d.price)
+        // Can go below 0: sales made on two phones offline both count.
+        && d.stock is int && d.stock >= -100000 && d.stock <= 100000
+        && d.lowAt is int && d.lowAt >= 0 && d.lowAt <= 100000
+        && d.active is bool
+        && d.lastMoveId is string;
+    }
+    // A change to the count is explained by a new stock move saved in the same batch.
+    function moveExplains(clinicId, medicineId, stockBefore, after) {
+      let move = movePath(clinicId, after.lastMoveId);
+      return !exists(move)
+        && existsAfter(move)
+        && getAfter(move).data.medicineId == medicineId
+        && getAfter(move).data.change == after.stock - stockBefore;
+    }
+    function validMove(d) {
+      return d.keys().hasOnly(['medicineId', 'medicineName', 'change', 'kind', 'billId', 'billNo', 'reason', 'date', 'by', 'byName', 'at'])
+        && d.medicineId is string
+        && isShortText(d.medicineName, 80)
+        && d.change is int && d.change >= -200000 && d.change <= 200000
+        && d.kind in ['open', 'add', 'sale', 'return', 'correct']
+        && isDate(d.date)
+        && isOptionalText(d, 'billId', 40)
+        && isOptionalText(d, 'billNo', 20)
+        && isOptionalText(d, 'reason', 200);
+    }
+
     // ---------- userClinics ----------
     match /userClinics/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -350,7 +395,11 @@ service cloud.firestore {
       allow update: if (isOwner(clinicId)
           && !request.resource.data.diff(resource.data).affectedKeys()
                .hasAny(['ownerUid', 'plan', 'createdAt'])
-          && validClinicProfile(request.resource.data))
+          && validClinicProfile(request.resource.data)
+          // Turning on medicine stock needs a plan that has it.
+          && (request.resource.data.get('stockTracking', false) != true
+              || resource.data.get('stockTracking', false) == true
+              || stockAllowed(clinicId)))
         || (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan'])
           && validPlan(request.resource.data.plan));
@@ -539,6 +588,64 @@ service cloud.firestore {
           && loggedCancel(clinicId, 'expense', expenseId);
 
         allow delete: if false;
+      }
+
+      // ---------- medicine stock (optional) ----------
+      match /medicines/{medicineId} {
+        allow read: if isMember(clinicId);
+        allow create: if canWrite(clinicId) && stockAllowed(clinicId)
+          && validMedicine(request.resource.data)
+          && request.resource.data.active == true
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && moveExplains(clinicId, medicineId, 0, request.resource.data)
+          && getAfter(movePath(clinicId, request.resource.data.lastMoveId)).data.kind == 'open';
+        allow update: if canWrite(clinicId) && stockAllowed(clinicId)
+          && validMedicine(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && (
+            // stock in or out, with its move
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'lastMoveId', 'updatedAt'])
+              && moveExplains(clinicId, medicineId, resource.data.stock, request.resource.data))
+            ||
+            // name, price and alert level are the owner's
+            (isOwner(clinicId)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'price', 'lowAt', 'active', 'updatedAt']))
+          );
+        allow delete: if false; // stop selling instead, so its history stays
+      }
+
+      // Append-only history of every change to a medicine's count.
+      match /stockMoves/{moveId} {
+        allow read: if isMember(clinicId);
+        allow create: if canWrite(clinicId) && stockAllowed(clinicId)
+          && validMove(request.resource.data)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.byName == get(memberPath(clinicId)).data.name
+          && request.resource.data.at == request.time
+          && existsAfter(medicinePath(clinicId, request.resource.data.medicineId))
+          && getAfter(medicinePath(clinicId, request.resource.data.medicineId)).data.lastMoveId == moveId
+          && (
+            (request.resource.data.kind == 'open' && request.resource.data.change >= 0
+              && !exists(medicinePath(clinicId, request.resource.data.medicineId)))
+            || (request.resource.data.kind == 'add' && request.resource.data.change > 0)
+            // Lowering or raising the count by hand: owner only, with why.
+            || (request.resource.data.kind == 'correct' && request.resource.data.change != 0
+              && isOwner(clinicId) && isShortText(request.resource.data.get('reason', ''), 200))
+            // Sold: saved together with the new sale it belongs to.
+            || (request.resource.data.kind == 'sale' && request.resource.data.change < 0
+              && moveId == 'sale-' + request.resource.data.billId + '-' + request.resource.data.medicineId
+              && !exists(billPath(clinicId, request.resource.data.billId))
+              && existsAfter(billPath(clinicId, request.resource.data.billId)))
+            // Back in stock: only when that sale is cancelled, and exactly what it took out.
+            || (request.resource.data.kind == 'return'
+              && moveId == 'return-' + request.resource.data.billId + '-' + request.resource.data.medicineId
+              && get(billPath(clinicId, request.resource.data.billId)).data.status == 'active'
+              && getAfter(billPath(clinicId, request.resource.data.billId)).data.status == 'cancelled'
+              && request.resource.data.change == -get(movePath(clinicId, 'sale-' + request.resource.data.billId + '-' + request.resource.data.medicineId)).data.change)
+          );
+        allow update, delete: if false;
       }
 
       // ---------- activity log ----------

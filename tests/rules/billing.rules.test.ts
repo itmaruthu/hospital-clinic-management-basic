@@ -16,7 +16,7 @@ const STAFF = { uid: 'staff-1', phone: '+919800000003' }
 const OTHER = { uid: 'owner-2', phone: '+919800000002' }
 const OWNER_A = { uid: OWNER.uid, name: 'Dr. A' }
 const STAFF_A = { uid: STAFF.uid, name: 'Ravi' }
-const OLD = { id: 'old', billNo: 'B-0099', total: 40000, patientName: 'Lakshmi' }
+const OLD = { id: 'old', billNo: 'B-0099', total: 40000, patientName: 'Lakshmi', items: [] }
 const KEY = { date: TODAY, session: 'morning' as const }
 const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
 
@@ -138,10 +138,10 @@ describe('bills and payments', () => {
     const { staffDb, clinicId, target } = await setup()
     const saved = await createBill(staffDb, clinicId, STAFF.uid, target, totals, { amount: 10000, mode: 'cash' }, KEY, true)
     await saved.committed
-    await assertFails(cancelBill(staffDb, clinicId, STAFF_A, { id: saved.id, billNo: saved.billNo, total: 40000, patientName: 'Lakshmi' }, 'Duplicate'))
+    await assertFails(cancelBill(staffDb, clinicId, STAFF_A, { id: saved.id, billNo: saved.billNo, total: 40000, patientName: 'Lakshmi', items: [] }, 'Duplicate', TODAY))
     const bill = await readBill(staffDb, clinicId, saved.id)
     await cancelPayment(staffDb, clinicId, STAFF_A, await readPayment(staffDb, clinicId, bill.lastPaymentId!), 'Duplicate')
-    await assertSucceeds(cancelBill(staffDb, clinicId, STAFF_A, { id: saved.id, billNo: saved.billNo, total: 40000, patientName: 'Lakshmi' }, 'Duplicate'))
+    await assertSucceeds(cancelBill(staffDb, clinicId, STAFF_A, { id: saved.id, billNo: saved.billNo, total: 40000, patientName: 'Lakshmi', items: [] }, 'Duplicate', TODAY))
     await assertFails(addPayment(staffDb, clinicId, STAFF.uid, { ...bill, paid: 0 }, { amount: 100, mode: 'cash' }, KEY))
     await assertFails(deleteDoc(doc(staffDb, 'clinics', clinicId, 'bills', saved.id)))
     await assertFails(deleteDoc(doc(staffDb, 'clinics', clinicId, 'payments', bill.lastPaymentId!)))
@@ -159,8 +159,8 @@ describe('bills and payments', () => {
         status: 'active', createdAt: old, createdBy: STAFF.uid, updatedAt: old,
       })
     })
-    await assertFails(cancelBill(staffDb, clinicId, STAFF_A, OLD, 'Mistake'))
-    await assertSucceeds(cancelBill(ownerDb, clinicId, OWNER_A, OLD, 'Mistake'))
+    await assertFails(cancelBill(staffDb, clinicId, STAFF_A, OLD, 'Mistake', TODAY))
+    await assertSucceeds(cancelBill(ownerDb, clinicId, OWNER_A, OLD, 'Mistake', TODAY))
   })
 
   it("keeps a clinic's bills and payments private", async () => {

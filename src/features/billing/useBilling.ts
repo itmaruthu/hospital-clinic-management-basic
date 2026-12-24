@@ -22,6 +22,7 @@ import { useLive } from '../../lib/useLive'
 import { useOnlineStatus } from '../../lib/useOnlineStatus'
 import { runWrite, type WriteResult } from '../../lib/writes'
 import { useClinic } from '../auth/AuthContext'
+import { useFeatures } from '../plan/useFeatures'
 
 export function useDayBills(date: string) {
   const { clinic } = useClinic()
@@ -62,18 +63,20 @@ export function useActiveServices() {
 /** All money actions, each working offline ("queued") as well as online. */
 export function useBillingActions() {
   const { clinic, user, actor } = useClinic()
+  const { stockOn } = useFeatures()
   const online = useOnlineStatus()
   const key = () => sessionKeyFor(new Date(), clinic.sessionSplitHour)
 
   const create = useCallback(
     async (target: BillFor, totals: BillTotals, receive: Receive | null) => {
       if (!db) throw new Error('Not connected')
-      const saved = await createBill(db, clinic.id, user.uid, target, totals, receive, key(), online)
+      const fromStock = stockOn && totals.items.some((i) => i.medicineId)
+      const saved = await createBill(db, clinic.id, user.uid, target, totals, receive, key(), online, fromStock ? actor : undefined)
       const result = await runWrite(saved.committed, online)
       return { ...saved, queued: result === 'queued' }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [clinic.id, clinic.sessionSplitHour, user.uid, online],
+    [clinic.id, clinic.sessionSplitHour, stockOn, user.uid, actor, online],
   )
 
   const receive = useCallback(
@@ -88,8 +91,9 @@ export function useBillingActions() {
   )
 
   const voidBill = useCallback(
-    (bill: Bill, reason: string): Promise<WriteResult> => runWrite(cancelBill(db!, clinic.id, actor, bill, reason), online),
-    [clinic.id, actor, online],
+    (bill: Bill, reason: string): Promise<WriteResult> => runWrite(cancelBill(db!, clinic.id, actor, bill, reason, key().date, stockOn), online),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [clinic.id, clinic.sessionSplitHour, actor, online, stockOn],
   )
 
   return { create, receive, voidPayment, voidBill }

@@ -5,6 +5,7 @@
  */
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, Timestamp, updateDoc, type Firestore } from 'firebase/firestore'
 import type { Plan } from '../domain/plan'
+import type { Tier } from '../domain/tiers'
 import type { Clinic, Member } from '../domain/types'
 import { tokenCounterId } from '../domain/visits'
 import { sessionKeyFor } from '../lib/session'
@@ -43,7 +44,7 @@ export async function listClinics(db: Firestore, max = 500): Promise<ClinicSumma
 
 export type PlanChange =
   | { kind: 'extendTrial'; days: number }
-  | { kind: 'paidUntil'; until: Date; note: string }
+  | { kind: 'paidUntil'; until: Date; note: string; tier: Tier }
   | { kind: 'suspend'; note: string }
   | { kind: 'reactivate' }
 
@@ -53,6 +54,7 @@ export function nextPlan(current: Plan, change: PlanChange, now: number): Record
   const base: Record<string, unknown> = { status: current.status, trialEndsAt: current.trialEndsAt }
   if (current.paidUntil) base.paidUntil = current.paidUntil
   if (current.note) base.note = current.note
+  if (current.tier) base.tier = current.tier
   switch (change.kind) {
     case 'extendTrial': {
       const from = Math.max(now, current.trialEndsAt.toMillis())
@@ -61,7 +63,7 @@ export function nextPlan(current: Plan, change: PlanChange, now: number): Record
     case 'paidUntil': {
       const end = new Date(change.until)
       end.setHours(23, 59, 59, 0)
-      return { ...base, status: 'active', paidUntil: Timestamp.fromDate(end), note: change.note.trim().slice(0, 200) }
+      return { ...base, status: 'active', tier: change.tier, paidUntil: Timestamp.fromDate(end), note: change.note.trim().slice(0, 200) }
     }
     case 'suspend':
       return { ...base, status: 'suspended', note: change.note.trim().slice(0, 200) }

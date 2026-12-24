@@ -9,6 +9,8 @@ import { LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
 import { clinicPayee } from '../../domain/upi'
 import { useClinic } from '../auth/AuthContext'
+import { useMedicines } from '../stock/useStock'
+import { useFeatures } from '../plan/useFeatures'
 import { BillForm } from '../billing/BillForm'
 import { newLineKey } from '../billing/draft'
 import { useBillingActions } from '../billing/useBilling'
@@ -39,10 +41,12 @@ export function NewSalePage() {
   const [picked, setPicked] = useState<Customer | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  // Most sales are one line: "Medicines" and the amount from the pharmacy's own bill.
-  const [initialItems] = useState(() => [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }])
+  const tracking = useFeatures().stockOn
+  const medicines = useMedicines(tracking)
+  // Without a stock list, most sales are one line: "Medicines" and the amount from the pharmacy's own bill.
+  const [initialItems] = useState(() => (tracking ? [] : [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }]))
 
-  if (patientId && fromProfile === undefined) return <LoadingScreen />
+  if ((patientId && fromProfile === undefined) || (tracking && medicines === undefined)) return <LoadingScreen />
   const preset: Customer | null = fromProfile ? { patientId: fromProfile.id, patientName: fromProfile.name, patientCode: fromProfile.code } : null
   const customer = picked ?? preset
 
@@ -101,6 +105,7 @@ export function NewSalePage() {
             title="Items"
             noun="sale"
             fullPaymentOnly={isWalkIn(customer)}
+            medicines={tracking ? medicines!.filter((m) => m.active) : undefined}
             upi={clinicPayee(clinic)}
             upiNote={`${clinic.name} pharmacy`}
             busy={busy}

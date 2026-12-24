@@ -24,6 +24,7 @@ import type { SessionKey } from '../lib/session'
 import { cancelAuditId, moneySummary } from '../domain/audit'
 import { logInBatch, type Actor } from './audit'
 import { bumpCounter, nextCounterValue } from './counters'
+import { stockBackInBatch, stockOutInBatch } from './stockRepo'
 
 const billsCol = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'bills')
 const paymentsCol = (db: Firestore, clinicId: string) => collection(db, 'clinics', clinicId, 'payments')
@@ -57,6 +58,8 @@ export async function createBill(
   receive: Receive | null,
   key: SessionKey,
   online: boolean,
+  /** Who is selling, when sold medicines come off the stock list. */
+  stockBy?: Actor,
 ): Promise<SavedBill> {
   const counter = billCounterId(target.kind)
   const billNo = formatBillNo(await nextCounterValue(db, clinicId, counter, online), target.kind)
@@ -86,6 +89,7 @@ export async function createBill(
     batch.set(payRef, paymentDoc(billRef.id, billNo, target, receive, key, uid))
   }
   bumpCounter(batch, db, clinicId, counter)
+  if (stockBy) stockOutInBatch(batch, db, clinicId, stockBy, { id: billRef.id, billNo, items: totals.items }, key.date)
   return { id: billRef.id, billNo, committed: batch.commit() }
 }
 
@@ -150,8 +154,17 @@ export function cancelPayment(db: Firestore, clinicId: string, by: Actor, paymen
   return batch.commit()
 }
 
-/** Cancels a bill. Its payments must be cancelled first (the rules require paid = 0). */
-export function cancelBill(db: Firestore, clinicId: string, by: Actor, bill: Pick<Bill, 'id' | 'billNo' | 'total' | 'patientName'>, reason: string): Promise<void> {
+/** Cancels a bill. Its payments must be cancelled first (the rules require paid = 0). Medicines sold from stock go back. */
+export function cancelBill(
+  db: Firestore,
+  clinicId: string,
+  by: Actor,
+  bill: Pick<Bill, 'id' | 'billNo' | 'total' | 'patientName' | 'items'>,
+  reason: string,
+  date: string,
+  /** Put sold medicines back in stock (only while the plan has stock tracking). */
+  restock = true,
+): Promise<void> {
   const batch = writeBatch(db)
   batch.update(doc(billsCol(db, clinicId), bill.id), {
     status: 'cancelled',
@@ -166,6 +179,7 @@ export function cancelBill(db: Firestore, clinicId: string, by: Actor, bill: Pic
     { action: 'bill.cancel', refId: bill.id, amount: bill.total, reason: reason.trim(), summary: moneySummary(bill.billNo, bill.patientName) },
     cancelAuditId('bill', bill.id),
   )
+  if (restock) stockBackInBatch(batch, db, clinicId, by, bill, date)
   return batch.commit()
 }
 

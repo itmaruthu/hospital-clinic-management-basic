@@ -141,4 +141,24 @@ describe('BillForm', () => {
     expect(screen.getByRole('img', { name: 'UPI QR code for ₹300 to clinic@okaxis' })).toBeInTheDocument()
     expect(screen.getByText(/only after the payment shows/)).toBeInTheDocument()
   })
+
+  it('sells medicines from the stock list, and not more than is in stock', async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    const para = { id: 'm1', name: 'Paracetamol 500', price: 200, stock: 30, lowAt: 10, active: true, lastMoveId: 'x' }
+    render(<BillForm services={[]} initialItems={[]} title="Items" noun="sale" medicines={[para]} onSave={onSave} />)
+    await user.selectOptions(screen.getByLabelText('Add a medicine'), 'Paracetamol 500 · ₹2 · 30 left')
+    expect(screen.getByText('30 in stock')).toBeInTheDocument()
+    const units = screen.getByLabelText('Units of Paracetamol 500')
+    await user.clear(units)
+    await user.type(units, '40')
+    expect(screen.getByText(/Only 30 in stock/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Save sale/ }))
+    expect(onSave).not.toHaveBeenCalled()
+
+    await user.clear(units)
+    await user.type(units, '15')
+    await user.click(screen.getByRole('button', { name: /Save sale · received ₹30/ }))
+    expect(onSave.mock.calls[0][0].items[0]).toMatchObject({ medicineId: 'm1', name: 'Paracetamol 500', qty: 15, price: 200, amount: 3000 })
+  })
 })
