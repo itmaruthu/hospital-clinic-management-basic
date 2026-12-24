@@ -71,7 +71,12 @@ export function PlanComparison() {
               <ul className="mt-3 flex-1 space-y-1 text-sm">
                 <li>{info.staff === null ? 'Any number of staff logins' : `${info.staff === 1 ? '1 staff login' : `Up to ${info.staff} staff logins`} besides you`}</li>
                 <li>{info.stock ? 'Medicine stock and low-stock alerts' : 'Pharmacy sales by amount (no stock counts)'}</li>
-                {t === 'pro' && <li>We help move your notebook records in</li>}
+                {t === 'pro' && (
+                  <>
+                    <li>Reports for any period and full backups</li>
+                    <li>We help move your notebook records in</li>
+                  </>
+                )}
               </ul>
               {SUPPORT_PHONE && (
                 <a

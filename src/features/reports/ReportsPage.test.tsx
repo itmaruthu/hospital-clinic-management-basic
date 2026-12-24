@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { buildReport } from '../../domain/reports'
+import { MemoryRouter } from 'react-router-dom'
+import { Timestamp } from 'firebase/firestore'
 import { FakeAuth, readyState } from '../../test/fakeAuth'
 
 const calls: { from: string; to: string; enabled: boolean }[] = []
@@ -12,11 +14,21 @@ vi.mock('./useReport', () => ({
 }))
 const { ReportsPage } = await import('./ReportsPage')
 
-function renderAs(role: 'owner' | 'staff') {
+function renderAs(role: 'owner' | 'staff', tier?: 'basic' | 'pro') {
+  const state = readyState(role)
+  if (tier && state.status === 'ready') {
+    const day = 86_400_000
+    state.clinic = {
+      ...state.clinic,
+      plan: { status: 'active', tier, trialEndsAt: Timestamp.fromMillis(Date.now() - 40 * day), paidUntil: Timestamp.fromMillis(Date.now() + 30 * day) },
+    }
+  }
   render(
-    <FakeAuth state={readyState(role)}>
-      <ReportsPage />
-    </FakeAuth>,
+    <MemoryRouter>
+      <FakeAuth state={state}>
+        <ReportsPage />
+      </FakeAuth>
+    </MemoryRouter>,
   )
 }
 
@@ -50,5 +62,14 @@ describe('ReportsPage', () => {
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-01' } })
     expect(screen.getByRole('heading', { name: /Summary:/ })).toBeInTheDocument()
     expect(screen.getByRole('table')).toBeInTheDocument()
+  })
+
+  it("gives Basic and Plus today's day close only; other periods and downloads are Pro", () => {
+    renderAs('owner', 'basic')
+    expect(screen.getByRole('heading', { name: /Day close:/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Share on WhatsApp' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download day-wise (Excel)' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Choose dates' })).toBeNull()
+    expect(screen.getByRole('link', { name: /See Pro/ })).toBeInTheDocument()
   })
 })

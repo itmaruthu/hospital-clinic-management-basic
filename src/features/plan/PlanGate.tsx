@@ -49,7 +49,7 @@ export function PlanGate({ children }: { children: ReactNode }) {
             <PlanComparison />
           </div>
         )}
-        {isOwner && <BackupPage />}
+        {isOwner && <BackupPage always />}
       </div>
     </div>
   )
