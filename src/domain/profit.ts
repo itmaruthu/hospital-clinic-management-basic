@@ -6,6 +6,7 @@
 import { MODE_LABEL, type Bill, type Paise, type Payment } from './billing'
 import { addDays, CATEGORY_LABEL, EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from './expenses'
 import { datesBetween, type Report } from './reports'
+import type { Medicine } from './stock'
 
 export interface EarnerLine {
   name: string
@@ -140,4 +141,46 @@ export function billsRegisterCsv(bills: Bill[], payments: Payment[], from: strin
       b.cancelReason ?? b.discountReason ?? '',
     ])
   return [['Date', 'Bill no.', 'Type', 'Patient no.', 'Patient', 'Items', 'Subtotal (₹)', 'Discount (₹)', 'Total (₹)', 'Paid (₹)', 'Due (₹)', 'Paid by', 'Status', 'Note'], ...rows]
+}
+
+export interface MedicineProfit {
+  medicineId: string
+  name: string
+  units: number
+  sales: Paise
+  cost: Paise
+  profit: Paise
+}
+
+/**
+ * Profit on stock medicines sold in the period, at each medicine's last price
+ * paid. Medicines with no price paid recorded are counted in `unpricedSales`.
+ */
+export function medicineProfit(bills: Bill[], medicines: Pick<Medicine, 'id' | 'name' | 'cost'>[], from: string, to: string) {
+  const byId = new Map(medicines.map((m) => [m.id, m]))
+  const lines = new Map<string, MedicineProfit>()
+  let unpricedSales = 0
+  for (const b of bills) {
+    if (b.status !== 'active' || b.kind !== 'pharmacy' || b.date < from || b.date > to) continue
+    // A bill discount is shared across its lines by value.
+    const share = b.subtotal > 0 ? b.total / b.subtotal : 1
+    for (const i of b.items) {
+      if (!i.medicineId) continue
+      const m = byId.get(i.medicineId)
+      const sales = Math.round(i.amount * share)
+      if (!m || m.cost === undefined) {
+        unpricedSales += sales
+        continue
+      }
+      const line = lines.get(m.id) ?? { medicineId: m.id, name: m.name, units: 0, sales: 0, cost: 0, profit: 0 }
+      line.units += i.qty
+      line.sales += sales
+      line.cost += i.qty * m.cost
+      line.profit = line.sales - line.cost
+      lines.set(m.id, line)
+    }
+  }
+  const list = [...lines.values()].sort((a, b) => b.profit - a.profit)
+  const sum = (k: 'sales' | 'cost' | 'profit') => list.reduce((s, l) => s + l[k], 0)
+  return { lines: list, sales: sum('sales'), cost: sum('cost'), profit: sum('profit'), unpricedSales }
 }

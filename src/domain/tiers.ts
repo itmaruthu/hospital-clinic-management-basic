@@ -36,6 +36,7 @@ export const COMPARISON: { label: string; values: Record<Tier, boolean | string>
   { label: 'Staff logins (besides the owner)', values: { basic: '1', plus: 'Up to 3', pro: 'Any number' } },
   { label: 'Medicine stock: counts, low-stock alerts, history', values: { basic: false, plus: true, pro: true } },
   { label: 'Prescriptions: print, WhatsApp, to pharmacy', values: { basic: false, plus: false, pro: true } },
+  { label: 'Medicine expiry, batches, price paid, profit', values: { basic: false, plus: false, pro: true } },
   { label: 'Review-visit reminders on WhatsApp', values: { basic: false, plus: false, pro: true } },
   { label: 'Profit report, any period, Excel for accountant', values: { basic: false, plus: false, pro: true } },
   { label: 'Full backup download any time', values: { basic: false, plus: false, pro: true } },

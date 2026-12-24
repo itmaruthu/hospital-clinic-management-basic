@@ -23,11 +23,12 @@ export function parseRupees(input: string): Paise | null {
   return toPaise(Number(clean))
 }
 
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 })
+const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-/** ₹1,250 / ₹12.50 */
+/** ₹1,250 / ₹12.50 (paise shown only when there are some) */
 export function formatPaise(p: Paise): string {
-  return inr.format(p / 100)
+  return (p % 100 === 0 ? inr : inrPaise).format(p / 100)
 }
 
 export type PaymentMode = 'cash' | 'upi' | 'card' | 'other'

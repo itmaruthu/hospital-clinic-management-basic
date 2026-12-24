@@ -1,6 +1,6 @@
 import type { Bill, Payment } from './billing'
 import type { Expense } from './expenses'
-import { billsRegisterCsv, buildProfit, change, periodNet, previousPeriod } from './profit'
+import { billsRegisterCsv, buildProfit, change, medicineProfit, periodNet, previousPeriod } from './profit'
 import { buildReport } from './reports'
 
 const bill = (o: Partial<Bill>): Bill =>
@@ -56,5 +56,20 @@ describe('profit report', () => {
     expect(rows).toHaveLength(5)
     expect(rows[2]).toEqual(['2026-12-02', 'B-0002', 'OP', 'P-0001', 'Asha', 'consultation; Injection × 2', '400.00', '0.00', '400.00', '200.00', '200.00', 'UPI', 'Active', ''])
     expect(rows[3].slice(10)).toEqual(['0.00', '', 'Cancelled', 'Wrong patient'])
+  })
+})
+
+describe('medicine profit', () => {
+  it('uses the price paid, shares the bill discount, and leaves out unpriced medicines', () => {
+    const bills = [
+      bill({ id: 's1', kind: 'pharmacy', billNo: 'PH-0001', subtotal: 1000, discount: 100, total: 900, items: [
+        { serviceId: null, medicineId: 'm1', name: 'Paracetamol', qty: 5, price: 100, amount: 500 },
+        { serviceId: null, medicineId: 'm2', name: 'Syrup', qty: 1, price: 500, amount: 500 },
+      ] }),
+      bill({ id: 's2', kind: 'pharmacy', billNo: 'PH-0002', status: 'cancelled', subtotal: 100, total: 100, items: [{ serviceId: null, medicineId: 'm1', name: 'Paracetamol', qty: 1, price: 100, amount: 100 }] }),
+    ]
+    const r = medicineProfit(bills, [{ id: 'm1', name: 'Paracetamol', cost: 60 }, { id: 'm2', name: 'Syrup' }], '2026-12-01', '2026-12-31')
+    expect(r.lines).toEqual([{ medicineId: 'm1', name: 'Paracetamol', units: 5, sales: 450, cost: 300, profit: 150 }])
+    expect(r.unpricedSales).toBe(450)
   })
 })

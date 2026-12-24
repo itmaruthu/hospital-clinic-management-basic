@@ -1,21 +1,35 @@
 import { useState, type FormEvent } from 'react'
 import { rupeesText } from '../../domain/billing'
-import { validateMedicine, type Medicine, type MedicineErrors, type MedicineForm as Form, type MedicineValues } from '../../domain/stock'
+import {
+  EMPTY_PURCHASE,
+  validateMedicine,
+  validatePurchase,
+  type Medicine,
+  type MedicineErrors,
+  type MedicineForm as Form,
+  type MedicineValues,
+  type Purchase,
+  type PurchaseForm,
+} from '../../domain/stock'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/Field'
+import { PurchaseFields } from './PurchaseFields'
 
 /** Add a medicine (with opening stock), or edit one's name, price and alert level. */
 export function MedicineForm({
   medicine,
   otherNames,
   busy,
+  purchase,
   onSave,
   onCancel,
 }: {
   medicine?: Medicine
+  /** New medicine: ask for the opening stock's batch, expiry, supplier and price paid (Pro). */
+  purchase?: { today: string; suppliers: string[] }
   otherNames: string[]
   busy?: boolean
-  onSave: (v: MedicineValues) => void
+  onSave: (v: MedicineValues, purchase: Purchase) => void
   onCancel: () => void
 }) {
   const [form, setForm] = useState<Form>({
@@ -25,6 +39,8 @@ export function MedicineForm({
     lowAt: medicine ? String(medicine.lowAt) : '',
   })
   const [errors, setErrors] = useState<MedicineErrors>({})
+  const [buy, setBuy] = useState<PurchaseForm>(EMPTY_PURCHASE)
+  const [buyErrors, setBuyErrors] = useState<Partial<Record<keyof PurchaseForm, string>>>({})
   const isNew = !medicine
 
   function set(key: keyof Form, value: string) {
@@ -36,7 +52,10 @@ export function MedicineForm({
     e.preventDefault()
     const { values, errors } = validateMedicine(form, otherNames, isNew)
     setErrors(errors)
-    if (values) onSave(values)
+    const asked = purchase && !medicine
+    const checked = asked ? validatePurchase(buy, purchase.today) : { value: {}, errors: {} }
+    setBuyErrors(checked.errors)
+    if (values && checked.value) onSave(values, checked.value)
   }
 
   const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
@@ -74,6 +93,19 @@ export function MedicineForm({
         error={errors.lowAt}
         placeholder="10"
       />
+      {purchase && isNew && (
+        <div className="sm:col-span-2">
+          <PurchaseFields
+            value={buy}
+            errors={buyErrors}
+            suppliers={purchase.suppliers}
+            onChange={(k, v) => {
+              setBuy((b) => ({ ...b, [k]: v }))
+              setBuyErrors((e) => ({ ...e, [k]: undefined }))
+            }}
+          />
+        </div>
+      )}
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" busy={busy}>
           {isNew ? 'Add medicine' : 'Save changes'}

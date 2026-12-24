@@ -38,7 +38,8 @@ describe('money', () => {
 
   it('formats with Indian grouping', () => {
     expect(formatPaise(12500000)).toBe('₹1,25,000')
-    expect(formatPaise(1250)).toBe('₹12.5')
+    expect(formatPaise(1250)).toBe('₹12.50')
+    expect(formatPaise(-30)).toBe('-₹0.30')
     expect(rupeesText(1250)).toBe('12.50')
     expect(rupeesText(30000)).toBe('300')
   })

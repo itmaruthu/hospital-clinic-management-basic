@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatPaise } from '../../domain/billing'
-import { MOVE_LABEL, type StockMove } from '../../domain/stock'
+import { batchesLeft, monthLabel, MOVE_LABEL, unitMargin, type StockMove } from '../../domain/stock'
+import { sessionKeyFor } from '../../lib/session'
+import { useNow } from '../../lib/useNow'
 import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
@@ -11,14 +13,18 @@ import { useClinic } from '../auth/AuthContext'
 import { MedicineForm } from './MedicineForm'
 import { StockCount } from './StockBadge'
 import { UnitsForm } from './UnitsForm'
-import { useMedicines, useMoves, useStockActions } from './useStock'
+import { suppliersOf, useDeliveries, useMedicines, useMoves, useStockActions } from './useStock'
+import { useFeatures } from '../plan/useFeatures'
 
 type Panel = 'add' | 'correct' | 'edit' | null
 
 /** /pharmacy/stock/:id: one medicine, its count, and every change to it. */
 export function MedicinePage() {
   const { id } = useParams()
-  const { isOwner } = useClinic()
+  const { clinic, isOwner } = useClinic()
+  const { pro } = useFeatures()
+  const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
+  const deliveries = useDeliveries(pro)
   const medicines = useMedicines()
   const moves = useMoves(id)
   const actions = useStockActions()
@@ -38,6 +44,10 @@ export function MedicinePage() {
       </div>
     )
   }
+
+  const margin = unitMargin(m)
+  const shelf = pro && moves ? batchesLeft(m.stock, moves.filter((x) => x.kind === 'open' || x.kind === 'add')) : []
+  const thisMonth = today.slice(0, 7)
 
   async function run(work: () => Promise<unknown>, success: string) {
     setBusy(true)
@@ -65,6 +75,11 @@ export function MedicinePage() {
             {formatPaise(m.price)} each{m.lowAt > 0 ? ` · warn at ${m.lowAt}` : ''}
             {m.active ? '' : ' · not sold any more'}
           </p>
+          {pro && margin && (
+            <p className="text-sm text-stone-600">
+              Bought at {formatPaise(m.cost!)} · <span className={margin.amount < 0 ? 'font-medium text-red-700' : 'text-emerald-800'}>{formatPaise(margin.amount)} profit each ({margin.percent}%)</span>
+            </p>
+          )}
         </div>
         <StockCount medicine={m} className="text-base" />
       </div>
@@ -107,7 +122,14 @@ export function MedicinePage() {
               )}
             </div>
             {panel === 'add' && (
-              <UnitsForm label="Units received" submitLabel="Add to stock" busy={busy} onSubmit={(u) => void run(() => actions.addStock(m, u), `${u} added.`)} onCancel={() => setPanel(null)} />
+              <UnitsForm
+                label="Units received"
+                submitLabel="Add to stock"
+                busy={busy}
+                purchase={pro ? { today, suppliers: suppliersOf(deliveries) } : undefined}
+                onSubmit={(u, _r, purchase) => void run(() => actions.addStock(m, u, purchase), `${u} added.`)}
+                onCancel={() => setPanel(null)}
+              />
             )}
             {panel === 'correct' && (
               <UnitsForm
@@ -125,6 +147,29 @@ export function MedicinePage() {
           </>
         )}
       </Card>
+
+      {shelf.length > 0 && (
+        <Card title="On the shelf, by expiry" className="mb-4">
+          <ul className="divide-y divide-stone-100 text-sm">
+            {shelf.map((b) => {
+              const expired = b.move.expiry! < thisMonth
+              return (
+                <li key={b.move.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <span className={`font-medium ${expired ? 'text-red-700' : ''}`}>
+                      {expired ? 'Expired ' : 'Expires '}
+                      {monthLabel(b.move.expiry!)}
+                    </span>
+                    <span className="text-stone-600">{[b.move.batch && ` · Batch ${b.move.batch}`, b.move.supplier && ` · ${b.move.supplier}`].filter(Boolean).join('')}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">about {b.left}</span>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="mt-2 text-xs text-stone-600">Worked out from the count, assuming the oldest units are sold first.</p>
+        </Card>
+      )}
 
       <Card title="History">
         {moves === undefined ? (
@@ -163,6 +208,18 @@ function MoveRow({ move: mv }: { move: StockMove }) {
           {when} · {mv.byName}
         </p>
         {mv.reason && <p className="text-stone-700">“{mv.reason}”</p>}
+        {(mv.batch || mv.expiry || mv.supplier || mv.cost !== undefined) && (
+          <p className="text-stone-700">
+            {[
+              mv.batch && `Batch ${mv.batch}`,
+              mv.expiry && `Exp ${monthLabel(mv.expiry)}`,
+              mv.supplier,
+              mv.cost !== undefined && `${formatPaise(mv.cost)} each`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
       </div>
       <span className={`shrink-0 font-semibold tabular-nums ${mv.change < 0 ? 'text-red-700' : 'text-emerald-800'}`}>
         {mv.change > 0 ? `+${mv.change}` : mv.change}

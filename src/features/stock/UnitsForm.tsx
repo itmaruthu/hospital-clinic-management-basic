@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
-import { parseUnits } from '../../domain/stock'
+import { EMPTY_PURCHASE, parseUnits, validatePurchase, type Purchase, type PurchaseForm } from '../../domain/stock'
 import { Button } from '../../ui/Button'
+import { PurchaseFields } from './PurchaseFields'
 
 /** Small inline form: "how many units?" (and why, for corrections). */
 export function UnitsForm({
@@ -9,21 +10,26 @@ export function UnitsForm({
   allowZero,
   needReason,
   busy,
+  purchase,
   onSubmit,
   onCancel,
 }: {
+  /** Ask for batch, expiry, supplier and price paid (deliveries, Pro). */
+  purchase?: { today: string; suppliers: string[] }
   label: string
   submitLabel: string
   allowZero?: boolean
   needReason?: boolean
   busy?: boolean
-  onSubmit: (units: number, reason: string) => void
+  onSubmit: (units: number, reason: string, purchase: Purchase) => void
   onCancel: () => void
 }) {
   const id = useId()
   const [units, setUnits] = useState('')
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<{ units?: string; reason?: string }>({})
+  const [buy, setBuy] = useState<PurchaseForm>(EMPTY_PURCHASE)
+  const [buyErrors, setBuyErrors] = useState<Partial<Record<keyof PurchaseForm, string>>>({})
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,8 +39,10 @@ export function UnitsForm({
       reason: needReason && !reason.trim() ? 'Enter why the count is different' : undefined,
     }
     setErrors(errs)
-    if (errs.units || errs.reason || n === null) return
-    onSubmit(n, reason.trim())
+    const checked = purchase ? validatePurchase(buy, purchase.today) : { value: {}, errors: {} }
+    setBuyErrors(checked.errors)
+    if (errs.units || errs.reason || n === null || !checked.value) return
+    onSubmit(n, reason.trim(), checked.value)
   }
 
   return (
@@ -80,6 +88,17 @@ export function UnitsForm({
             </p>
           )}
         </div>
+      )}
+      {purchase && (
+        <PurchaseFields
+          value={buy}
+          errors={buyErrors}
+          suppliers={purchase.suppliers}
+          onChange={(k, v) => {
+            setBuy((b) => ({ ...b, [k]: v }))
+            setBuyErrors((e) => ({ ...e, [k]: undefined }))
+          }}
+        />
       )}
       <div className="flex gap-2">
         <Button type="submit" busy={busy}>

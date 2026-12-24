@@ -355,9 +355,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/clinics/$(clinicId)/stockMoves/$(id);
     }
     function validMedicine(d) {
-      return d.keys().hasOnly(['name', 'price', 'stock', 'lowAt', 'active', 'lastMoveId', 'createdAt', 'createdBy', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'price', 'stock', 'lowAt', 'active', 'lastMoveId', 'cost', 'createdAt', 'createdBy', 'updatedAt'])
         && isShortText(d.name, 80)
         && isPaise(d.price)
+        && (!('cost' in d) || isPaise(d.cost))
         // Can go below 0: sales made on two phones offline both count.
         && d.stock is int && d.stock >= -100000 && d.stock <= 100000
         && d.lowAt is int && d.lowAt >= 0 && d.lowAt <= 100000
@@ -373,7 +374,8 @@ service cloud.firestore {
         && getAfter(move).data.change == after.stock - stockBefore;
     }
     function validMove(d) {
-      return d.keys().hasOnly(['medicineId', 'medicineName', 'change', 'kind', 'billId', 'billNo', 'reason', 'date', 'by', 'byName', 'at'])
+      return d.keys().hasOnly(['medicineId', 'medicineName', 'change', 'kind', 'billId', 'billNo', 'reason',
+                               'batch', 'expiry', 'supplier', 'cost', 'date', 'by', 'byName', 'at'])
         && d.medicineId is string
         && isShortText(d.medicineName, 80)
         && d.change is int && d.change >= -200000 && d.change <= 200000
@@ -381,7 +383,17 @@ service cloud.firestore {
         && isDate(d.date)
         && isOptionalText(d, 'billId', 40)
         && isOptionalText(d, 'billNo', 20)
-        && isOptionalText(d, 'reason', 200);
+        && isOptionalText(d, 'reason', 200)
+        // Purchase details belong to deliveries only.
+        && (!d.keys().hasAny(['batch', 'expiry', 'supplier', 'cost']) || d.kind in ['open', 'add'])
+        && isOptionalText(d, 'batch', 30)
+        && (!('expiry' in d) || (d.expiry is string && d.expiry.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')))
+        && isOptionalText(d, 'supplier', 80)
+        && (!('cost' in d) || isPaise(d.cost));
+    }
+    // Purchase details (batch, expiry, supplier, price paid) are a Pro feature.
+    function hasPurchase(d) {
+      return d.keys().hasAny(['batch', 'expiry', 'supplier', 'cost']);
     }
 
     // ---------- userClinics ----------
@@ -623,18 +635,24 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time
           && moveExplains(clinicId, medicineId, 0, request.resource.data)
-          && getAfter(movePath(clinicId, request.resource.data.lastMoveId)).data.kind == 'open';
+          && getAfter(movePath(clinicId, request.resource.data.lastMoveId)).data.kind == 'open'
+          && (!('cost' in request.resource.data)
+              || getAfter(movePath(clinicId, request.resource.data.lastMoveId)).data.get('cost', -1) == request.resource.data.cost);
         allow update: if canWrite(clinicId) && stockAllowed(clinicId)
           && validMedicine(request.resource.data)
           && request.resource.data.updatedAt == request.time
           && (
             // stock in or out, with its move
-            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'lastMoveId', 'updatedAt'])
-              && moveExplains(clinicId, medicineId, resource.data.stock, request.resource.data))
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'lastMoveId', 'cost', 'updatedAt'])
+              && moveExplains(clinicId, medicineId, resource.data.stock, request.resource.data)
+              // the price paid comes from the delivery saved with it
+              && (!('cost' in request.resource.data.diff(resource.data).affectedKeys())
+                  || getAfter(movePath(clinicId, request.resource.data.lastMoveId)).data.get('cost', -1) == request.resource.data.cost))
             ||
-            // name, price and alert level are the owner's
+            // name, price, alert level and price paid are the owner's
             (isOwner(clinicId)
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'price', 'lowAt', 'active', 'updatedAt']))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'price', 'lowAt', 'active', 'cost', 'updatedAt'])
+              && (!('cost' in request.resource.data.diff(resource.data).affectedKeys()) || proAllowed(clinicId)))
           );
         allow delete: if false; // stop selling instead, so its history stays
       }
@@ -644,6 +662,7 @@ service cloud.firestore {
         allow read: if isMember(clinicId);
         allow create: if canWrite(clinicId) && stockAllowed(clinicId)
           && validMove(request.resource.data)
+          && (!hasPurchase(request.resource.data) || proAllowed(clinicId))
           && request.resource.data.by == request.auth.uid
           && request.resource.data.byName == get(memberPath(clinicId)).data.name
           && request.resource.data.at == request.time

@@ -13,6 +13,7 @@ vi.mock('./useReport', () => ({
   },
   usePeriodNet: () => ({ income: 0, expenses: 0, profit: 0 }),
 }))
+vi.mock('../stock/useStock', () => ({ useMedicines: () => [] }))
 const { ReportsPage } = await import('./ReportsPage')
 
 function renderAs(role: 'owner' | 'staff', tier?: 'basic' | 'pro') {

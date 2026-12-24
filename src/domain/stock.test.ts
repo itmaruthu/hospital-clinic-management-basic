@@ -1,4 +1,4 @@
-import { parseUnits, shortfalls, stockLevel, unitsByMedicine, validateMedicine } from './stock'
+import { batchesLeft, EMPTY_PURCHASE, expiryAlerts, parseUnits, shortfalls, stockLevel, unitMargin, unitsByMedicine, validateMedicine, validatePurchase, type StockMove } from './stock'
 
 describe('medicine stock', () => {
   it('reads whole units only', () => {
@@ -41,5 +41,55 @@ describe('medicine stock', () => {
       ['b', 1],
     ])
     expect([...shortfalls(items, [{ id: 'a', stock: 10 }, { id: 'b', stock: 3 }])]).toEqual([['a', 10]])
+  })
+})
+
+describe('purchase details and expiry', () => {
+  const at = (ms: number) => ({ toMillis: () => ms }) as unknown as import('firebase/firestore').Timestamp
+  const delivery = (id: string, change: number, ms: number, expiry?: string, medicineId = 'm1') =>
+    ({ id, medicineId, medicineName: 'Paracetamol', change, kind: 'add', date: '2026-12-01', by: 'u', byName: 'A', at: at(ms), ...(expiry ? { expiry } : {}) }) as StockMove
+
+  it('checks the optional purchase fields', () => {
+    expect(validatePurchase(EMPTY_PURCHASE, '2026-12-24')).toEqual({ value: {}, errors: {} })
+    expect(validatePurchase({ batch: ' B12 ', expiry: '2027-06', supplier: ' Sri  Balaji ', cost: '1.25' }, '2026-12-24').value).toEqual({
+      batch: 'B12',
+      expiry: '2027-06',
+      supplier: 'Sri Balaji',
+      cost: 125,
+    })
+    expect(validatePurchase({ ...EMPTY_PURCHASE, expiry: '2002-01' }, '2026-12-24').errors.expiry).toBe('Check the expiry year')
+    expect(validatePurchase({ ...EMPTY_PURCHASE, cost: '1.2.3' }, '2026-12-24').errors.cost).toBe('Enter a valid price')
+  })
+
+  it('works out what is left of each delivery, oldest sold first', () => {
+    // 100 (Mar 2027) then 50 (Sep 2027); 70 left → all 50 new + 20 old.
+    const left = batchesLeft(70, [delivery('a', 100, 1, '2027-03'), delivery('b', 50, 2, '2027-09')])
+    expect(left.map((b) => [b.move.id, b.left])).toEqual([
+      ['a', 20],
+      ['b', 50],
+    ])
+    expect(batchesLeft(40, [delivery('a', 100, 1, '2027-03'), delivery('b', 50, 2, '2027-09')]).map((b) => b.move.id)).toEqual(['b'])
+  })
+
+  it('lists expired and soon-expiring stock', () => {
+    const meds = [
+      { id: 'm1', name: 'Paracetamol', price: 200, stock: 70, lowAt: 0, active: true, lastMoveId: 'b' },
+      { id: 'm2', name: 'Cough syrup', price: 9000, stock: 5, lowAt: 0, active: true, lastMoveId: 'c' },
+      { id: 'm3', name: 'Old', price: 100, stock: 0, lowAt: 0, active: true, lastMoveId: 'd' },
+    ]
+    const alerts = expiryAlerts(
+      meds,
+      [delivery('a', 100, 1, '2026-11'), delivery('b', 50, 2, '2027-09'), delivery('c', 10, 3, '2027-01', 'm2'), delivery('d', 10, 4, '2026-10', 'm3')],
+      '2026-12-24',
+    )
+    expect(alerts.map((a) => [a.medicine.name, a.batch.left, a.expired])).toEqual([
+      ['Paracetamol', 20, true],
+      ['Cough syrup', 5, false],
+    ])
+  })
+
+  it('gives the margin on one unit', () => {
+    expect(unitMargin({ price: 200, cost: 120 })).toEqual({ amount: 80, percent: 40 })
+    expect(unitMargin({ price: 200 })).toBeNull()
   })
 })

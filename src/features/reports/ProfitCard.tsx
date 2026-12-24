@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { formatPaise, type Bill, type Payment } from '../../domain/billing'
 import type { Expense } from '../../domain/expenses'
-import { billsRegisterCsv, buildProfit, change, previousPeriod, profitCsv } from '../../domain/profit'
+import { billsRegisterCsv, buildProfit, change, medicineProfit, previousPeriod, profitCsv } from '../../domain/profit'
+import { useMedicines } from '../stock/useStock'
 import { periodLabel, toCsv, type Report } from '../../domain/reports'
 import { downloadText } from '../../lib/download'
 import { Button } from '../../ui/Button'
@@ -40,6 +41,9 @@ export function ProfitCard({
   const prev = previousPeriod(report.from, report.to)
   const before = usePeriodNet(prev.from, prev.to, true)
   const [allEarners, setAllEarners] = useState(false)
+  const [allMeds, setAllMeds] = useState(false)
+  const medicines = useMedicines()
+  const meds = medicines ? medicineProfit(bills, medicines, report.from, report.to) : null
   const pct = (v: number) => (p.income.total > 0 ? `${Math.round((v / p.income.total) * 100)}%` : '')
   const vsPrev = before ? change(p.profit, before.profit) : null
 
@@ -105,6 +109,37 @@ export function ProfitCard({
             <Button variant="ghost" compact className="-ml-2" onClick={() => setAllEarners((v) => !v)}>
               {allEarners ? 'Show top 5' : `Show all ${p.earners.length}`}
             </Button>
+          )}
+        </div>
+      )}
+
+      {meds && meds.lines.length > 0 && (
+        <div className="mt-4">
+          <p className="pb-1 text-xs font-semibold tracking-wide text-stone-600 uppercase">Profit on medicines (at price paid)</p>
+          <dl className="text-sm">
+            <Line label="Sold for" value={formatPaise(meds.sales)} />
+            <Line label="Bought for" value={formatPaise(meds.cost)} />
+            <Line label="Medicine profit" value={formatPaise(meds.profit)} sub={meds.sales > 0 ? `${Math.round((meds.profit / meds.sales) * 100)}% of sales` : undefined} strong />
+          </dl>
+          <ol className="mt-1 divide-y divide-stone-100 text-sm">
+            {(allMeds ? meds.lines : meds.lines.slice(0, 5)).map((l) => (
+              <li key={l.medicineId} className="flex justify-between gap-3 py-1.5">
+                <span className="min-w-0">
+                  {l.name} <span className="text-stone-600">· {l.units} sold</span>
+                </span>
+                <span className={`tabular-nums ${l.profit < 0 ? 'text-red-700' : ''}`}>{formatPaise(l.profit)}</span>
+              </li>
+            ))}
+          </ol>
+          {meds.lines.length > 5 && (
+            <Button variant="ghost" compact className="-ml-2" onClick={() => setAllMeds((v) => !v)}>
+              {allMeds ? 'Show top 5' : `Show all ${meds.lines.length}`}
+            </Button>
+          )}
+          {meds.unpricedSales > 0 && (
+            <p className="mt-1 text-xs text-stone-600">
+              {formatPaise(meds.unpricedSales)} of medicine sales are left out: add the price paid when you next add their stock.
+            </p>
           )}
         </div>
       )}
