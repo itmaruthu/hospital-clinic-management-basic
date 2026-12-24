@@ -10,6 +10,7 @@ vi.mock('firebase/auth', () => ({
   connectAuthEmulator: vi.fn(),
   signOut: async () => void fb.calls.push('signOut'),
 }))
+vi.mock('firebase/functions', () => ({ getFunctions: () => ({}), connectFunctionsEmulator: vi.fn() }))
 vi.mock('firebase/firestore', () => ({
   initializeFirestore: () => ({}),
   persistentLocalCache: () => ({}),

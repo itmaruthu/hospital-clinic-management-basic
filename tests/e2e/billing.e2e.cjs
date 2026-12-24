@@ -70,9 +70,9 @@ async function saved(page) {
   // 2. Part payment by UPI with an extra charge.
   await card(page, 'Ravi Kumar').getByRole('link', { name: 'Bill' }).click()
   await page.getByRole('heading', { name: 'New bill' }).waitFor()
-  await page.getByRole('button', { name: '+ Other charge' }).click()
-  await page.getByLabel('Charge description').fill('Injection')
-  await page.getByLabel('Price of Injection').fill('100')
+  // A service from the common list has no fee: the amount is typed.
+  await page.getByLabel('Add a service').selectOption({ label: 'IV Cannula' })
+  await page.getByLabel('Price of IV Cannula').fill('100')
   await page.getByRole('radio', { name: 'UPI' }).click()
   await page.getByLabel('Amount received').fill('200')
   await page.getByText('will be recorded as due').waitFor()

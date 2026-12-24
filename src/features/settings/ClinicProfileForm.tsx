@@ -4,6 +4,7 @@ import type { ClinicProfile } from '../../domain/types'
 import { cleanClinicProfile, validateClinicProfile, type FieldErrors } from '../../domain/validation'
 import { Button } from '../../ui/Button'
 import { SelectField, TextField } from '../../ui/Field'
+import { UpiSetup } from './UpiSetup'
 
 const SPLIT_HOURS = Array.from({ length: 9 }, (_, i) => 10 + i).map((h) => ({
   value: h,
@@ -76,13 +77,27 @@ export function ClinicProfileForm({ initial, submitLabel, busy, specialtyHint, f
       <TextField
         label="UPI ID (optional)"
         value={form.upiId}
-        onChange={(e) => set('upiId', e.target.value.trim())}
+        onChange={(e) => {
+          // A UPI ID typed by hand replaces one read from a QR photo.
+          const upiId = e.target.value.trim()
+          setForm((f) => ({ ...f, upiId, upiUri: '' }))
+          if (errors.upiId && !validateClinicProfile({ ...form, upiId }).upiId) setErrors((x) => ({ ...x, upiId: undefined }))
+        }}
         onBlur={() => blur('upiId')}
         error={err('upiId')}
         autoCapitalize="none"
         autoCorrect="off"
         placeholder="clinicname@okaxis"
-        hint="Used later to show a payment QR code"
+        hint="Bills paid by UPI show a QR with the amount for the patient to scan"
+      />
+      <UpiSetup
+        clinicName={form.name}
+        upiId={form.upiId}
+        upiUri={form.upiUri ?? ''}
+        onRead={(upiId, upiUri) => {
+          setForm((f) => ({ ...f, upiId, upiUri }))
+          setErrors((x) => ({ ...x, upiId: undefined }))
+        }}
       />
       <SelectField
         label="Evening session starts at"

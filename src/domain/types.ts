@@ -1,3 +1,4 @@
+import type { Doctor } from './doctors'
 import type { Timestamp } from 'firebase/firestore'
 import type { Gender } from './patients'
 import type { SpecialtyId } from './specialties'
@@ -14,8 +15,15 @@ export interface ClinicProfile {
   address: string
   phone: string
   upiId: string
+  /** The link read from the clinic's own UPI QR stand, if uploaded; keeps merchant details for payment QRs. */
+  upiUri?: string
   /** Hour (24h) when the evening OP session starts. Tokens restart at this hour. */
   sessionSplitHour: number
+  /** The main doctor's details (Doctors page). */
+  doctorQualification?: string
+  doctorSpecialisation?: string
+  doctorRegNo?: string
+  doctorRoom?: string
 }
 
 export interface Clinic extends ClinicProfile {
@@ -25,6 +33,10 @@ export interface Clinic extends ClinicProfile {
   createdAt: Timestamp
   /** May staff record expenses? Missing means yes. */
   staffCanAddExpenses?: boolean
+  /** Pharmacy keeps a medicine stock list, and sales take units off it. Off unless the owner turns it on. */
+  stockTracking?: boolean
+  /** Other doctors seeing patients here, each with their own queue (Pro). */
+  doctors?: Doctor[]
 }
 
 export interface Member {
@@ -34,6 +46,8 @@ export interface Member {
   role: Role
   active: boolean
   joinedAt: Timestamp
+  /** Set when this login is one of the clinic's doctors: their Today opens on their own queue. */
+  doctorId?: string
 }
 
 /** Pointer from a login to its clinic: userClinics/{uid}. */

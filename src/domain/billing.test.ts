@@ -38,7 +38,8 @@ describe('money', () => {
 
   it('formats with Indian grouping', () => {
     expect(formatPaise(12500000)).toBe('₹1,25,000')
-    expect(formatPaise(1250)).toBe('₹12.5')
+    expect(formatPaise(1250)).toBe('₹12.50')
+    expect(formatPaise(-30)).toBe('-₹0.30')
     expect(rupeesText(1250)).toBe('12.50')
     expect(rupeesText(30000)).toBe('300')
   })
@@ -66,6 +67,10 @@ describe('computeBill', () => {
     const none = computeBill([line('a', 'Consultation', '300')], '')
     expect(none.errors.discountReason).toBeUndefined()
     expect(none.totals).not.toHaveProperty('discountReason')
+  })
+
+  it('needs an amount on every line; 0 is allowed for a free item', () => {
+    expect(computeBill([line('a', 'Dressing', '')], '').errors.lines.a).toBe('Enter the amount')
   })
 
   it('allows a free (₹0) bill', () => {

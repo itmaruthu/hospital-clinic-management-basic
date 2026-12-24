@@ -15,8 +15,9 @@ describe('nextPlan', () => {
 
   it('marks paid to the end of the chosen day and keeps the trial date', () => {
     const trialEndsAt = Timestamp.fromMillis(NOW)
-    const p = nextPlan({ status: 'trial', trialEndsAt }, { kind: 'paidUntil', until: new Date(2027, 11, 20), note: ' UPI ' }, NOW)
+    const p = nextPlan({ status: 'trial', trialEndsAt }, { kind: 'paidUntil', until: new Date(2027, 11, 20), note: ' UPI ', tier: 'plus' }, NOW)
     expect(p.status).toBe('active')
+    expect(p.tier).toBe('plus')
     expect(p.trialEndsAt).toBe(trialEndsAt)
     expect(p.note).toBe('UPI')
     const end = (p.paidUntil as Timestamp).toDate()

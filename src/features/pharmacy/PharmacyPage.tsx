@@ -9,14 +9,25 @@ import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
 import { BillStateBadge } from '../billing/BillStateBadge'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
+import { stockLevel } from '../../domain/stock'
+import { StockTrackingCard } from '../stock/StockTrackingCard'
+import { useMedicines } from '../stock/useStock'
+import { useFeatures } from '../plan/useFeatures'
 import type { SaleSaved } from './NewSalePage'
+import { FromDoctorCard } from './FromDoctorCard'
+import { waitingForPharmacy } from '../../domain/rx'
+import { useDayRx } from '../rx/useRx'
 
 /** Today's pharmacy sales, kept apart from OP money. */
 export function PharmacyPage() {
-  const { clinic } = useClinic()
+  const { clinic, isOwner } = useClinic()
+  const { stockOn: tracking, pro } = useFeatures()
+  const medicines = useMedicines(tracking)
+  const low = (medicines ?? []).filter((m) => m.active && stockLevel(m) !== 'ok')
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const bills = useDayBills(today)
   const payments = useDayPayments(today)
+  const dayRx = useDayRx(today, pro)
   const location = useLocation()
   const navigate = useNavigate()
   const [saved, setSaved] = useState<SaleSaved | null>((location.state as { saleSaved?: SaleSaved } | null)?.saleSaved ?? null)
@@ -38,11 +49,32 @@ export function PharmacyPage() {
         title="Pharmacy"
         subtitle="Today's medicine sales, kept separate from OP"
         action={
-          <Link to="/pharmacy/new" className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">
-            New sale
-          </Link>
+          <div className="flex gap-2">
+            {tracking && (
+              <Link to="/pharmacy/stock" className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50">
+                Stock
+              </Link>
+            )}
+            <Link to="/pharmacy/new" className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">
+              New sale
+            </Link>
+          </div>
         }
       />
+
+      {pro && <FromDoctorCard waiting={waitingForPharmacy(dayRx ?? [], bills ?? [])} />}
+
+      {low.length > 0 && (
+        <Link to="/pharmacy/stock" className="mb-4 flex min-h-11 items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
+          <span className="min-w-0 flex-1">
+            <span className="font-semibold">
+              {low.length} medicine{low.length === 1 ? '' : 's'} low or out of stock
+            </span>
+            <span className="block truncate">{low.slice(0, 4).map((m) => m.name).join(', ')}{low.length > 4 ? '…' : ''}</span>
+          </span>
+          <span className="font-medium underline">View</span>
+        </Link>
+      )}
 
       {saved && (
         <div className="mb-4 flex items-center gap-3 rounded-lg bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200" role="status">
@@ -97,6 +129,12 @@ export function PharmacyPage() {
           </ul>
         )}
       </Card>
+
+      {!tracking && isOwner && (
+        <div className="mt-4">
+          <StockTrackingCard />
+        </div>
+      )}
 
       <p className="mt-4 text-sm text-stone-600">
         Patients who owe money (OP and pharmacy) are listed under{' '}

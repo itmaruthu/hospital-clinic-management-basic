@@ -14,6 +14,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  updateDoc,
   where,
   writeBatch,
   type Firestore,
@@ -21,6 +22,7 @@ import {
 } from 'firebase/firestore'
 import { formatPaise, toPaise } from '../domain/billing'
 import { getSpecialty } from '../domain/specialties'
+import { mainDoctorUpdate, type Doctor, type DoctorValue } from '../domain/doctors'
 import type { Clinic, ClinicProfile, Invite, Member, Role, Service, UserClinic } from '../domain/types'
 import { formatLocalPhone } from '../lib/format'
 import { logInBatch, type Actor } from './audit'
@@ -106,13 +108,18 @@ const PROFILE_LABEL: Record<keyof ClinicProfile, string> = {
   address: 'address',
   phone: 'clinic phone',
   upiId: 'UPI ID',
+  upiUri: 'UPI QR',
   sessionSplitHour: 'evening session time',
+  doctorQualification: "doctor's qualification",
+  doctorSpecialisation: "doctor's specialisation",
+  doctorRegNo: "doctor's registration number",
+  doctorRoom: "doctor's room",
 }
 
 export async function updateClinicProfile(db: Firestore, clinicId: string, by: Actor, before: ClinicProfile, profile: ClinicProfile): Promise<void> {
   const batch = writeBatch(db)
   batch.update(clinicRef(db, clinicId), { ...profile })
-  const changed = (Object.keys(PROFILE_LABEL) as (keyof ClinicProfile)[]).filter((k) => before[k] !== profile[k])
+  const changed = (Object.keys(PROFILE_LABEL) as (keyof ClinicProfile)[]).filter((k) => (before[k] ?? '') !== (profile[k] ?? ''))
   if (changed.length) {
     const detail = changed.map((k) => (k === 'upiId' || k === 'name' || k === 'phone' ? `${PROFILE_LABEL[k]} → ${profile[k] || '(none)'}` : PROFILE_LABEL[k]))
     logInBatch(batch, db, clinicId, by, { action: 'settings.clinic', refId: clinicId, summary: `Changed ${detail.join(', ')}` })
@@ -154,7 +161,9 @@ export async function updateMember(
   clinicId: string,
   by: Actor,
   member: Pick<Member, 'uid' | 'name'>,
-  changes: Partial<Pick<Member, 'name' | 'role' | 'active'>>,
+  changes: Partial<Pick<Member, 'name' | 'role' | 'active' | 'doctorId'>>,
+  /** The doctor's name, for the activity log, when doctorId changes. */
+  doctorLabel?: string,
 ): Promise<void> {
   const batch = writeBatch(db)
   batch.update(memberRef(db, clinicId, member.uid), changes)
@@ -163,6 +172,7 @@ export async function updateMember(
     changes.active === true && 'access turned on',
     changes.role && `role → ${changes.role}`,
     changes.name && changes.name !== member.name && `renamed to ${changes.name}`,
+    changes.doctorId !== undefined && (changes.doctorId ? `signs in as ${doctorLabel ?? 'a doctor'}` : 'not a doctor login'),
   ].filter(Boolean)
   if (what.length) logInBatch(batch, db, clinicId, by, { action: 'staff.access', refId: member.uid, summary: `${member.name}: ${what.join(', ')}` })
   await batch.commit()
@@ -250,4 +260,22 @@ export function watchServices(db: Firestore, clinicId: string, cb: Listener<Serv
 export async function getClinic(db: Firestore, clinicId: string): Promise<Clinic | null> {
   const s = await getDoc(clinicRef(db, clinicId))
   return s.exists() ? ({ id: s.id, ...s.data() } as Clinic) : null
+}
+
+/** Owner: the clinic's other doctors (Pro). Removing sets active: false, so old tokens keep their doctor's name. */
+export function setDoctors(db: Firestore, clinicId: string, doctors: Doctor[]): Promise<void> {
+  const keep = (d: Doctor) => {
+    const out: Doctor = { id: d.id, name: d.name, active: d.active }
+    for (const k of ['room', 'qualification', 'specialisation', 'regNo'] as const) if (d[k]) out[k] = d[k]
+    return out
+  }
+  return updateDoc(doc(db, 'clinics', clinicId), { doctors: doctors.map(keep) })
+}
+
+/** The main doctor's name and details, kept on the clinic. */
+export async function saveMainDoctor(db: Firestore, clinicId: string, by: Actor, value: DoctorValue): Promise<void> {
+  const batch = writeBatch(db)
+  batch.update(clinicRef(db, clinicId), mainDoctorUpdate(value))
+  logInBatch(batch, db, clinicId, by, { action: 'settings.clinic', refId: clinicId, summary: `Changed the main doctor's details (${value.name})` })
+  await batch.commit()
 }

@@ -13,8 +13,12 @@ import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
 import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
+import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
+import { FollowUpsCard } from '../rx/FollowUpsCard'
 import { QueueCard } from './QueueCard'
+import { useDoctorChoice } from './useDoctors'
+import { doctorIdOf } from '../../domain/doctors'
 import { TokenSearch } from './TokenSearch'
 import { useDayVisits, useGiveToken, type TokenResult } from './useVisits'
 
@@ -49,6 +53,7 @@ function Section({ title, count, children, collapsible }: { title: string; count
 }
 
 export function TodayPage() {
+  const { pro } = useFeatures()
   const { clinic, actor } = useClinic()
   const now = useNow()
   const online = useOnlineStatus()
@@ -59,8 +64,10 @@ export function TodayPage() {
   const session = picked ?? current.session
   const key = { date: current.date, session }
 
+  const [doctorId, setDoctorId, doctors] = useDoctorChoice()
+  const many = doctors.length > 1
   const dayVisits = useDayVisits(current.date)
-  const visits = (dayVisits ?? []).filter((v) => v.session === session)
+  const visits = (dayVisits ?? []).filter((v) => v.session === session && doctorIdOf(v) === doctorId)
   const groups = groupQueue(visits)
   const stats = queueStats(visits)
   const next = nextToCall(visits)
@@ -69,7 +76,7 @@ export function TodayPage() {
   const dayPayments = useDayPayments(current.date)
   const billByVisit = new Map<string, Bill>()
   for (const b of dayBills ?? []) if (b.kind === 'op' && b.visitId && b.status === 'active') billByVisit.set(b.visitId, b)
-  const collected = collectionByMode((dayPayments ?? []).filter((p) => p.session === session), 'op')
+  const collected = collectionByMode((dayPayments ?? []).filter((p) => p.session === session && doctorIdOf(p) === doctorId), 'op')
 
   const giveToken = useGiveToken()
   const [busyPatient, setBusyPatient] = useState<string | null>(null)
@@ -87,7 +94,7 @@ export function TodayPage() {
     setBusyPatient(patient.id)
     setError('')
     try {
-      setGiven(await giveToken(patient, key))
+      setGiven(await giveToken(patient, key, doctorId))
     } catch (err) {
       setError(friendlyError(err))
     } finally {
@@ -108,7 +115,7 @@ export function TodayPage() {
   const status = (v: Visit, s: VisitStatus) => db && void write(setVisitStatus(db, clinic.id, actor, v, s))
   const complaint = (v: Visit, c: string) => db && void write(setVisitComplaint(db, clinic.id, v.id, c))
   const card = (v: Visit) => (
-    <QueueCard key={v.id} visit={v} bill={billByVisit.get(v.id)} onStatus={(s) => status(v, s)} onComplaint={(c) => complaint(v, c)} />
+    <QueueCard key={v.id} visit={v} bill={billByVisit.get(v.id)} rx={pro} onStatus={(s) => status(v, s)} onComplaint={(c) => complaint(v, c)} />
   )
 
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
@@ -141,6 +148,32 @@ export function TodayPage() {
         </div>
       </div>
 
+      {many && (
+        <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-stone-200 p-1" role="radiogroup" aria-label="Doctor">
+          {doctors.map((d) => {
+            const waiting = (dayVisits ?? []).filter((v) => v.session === session && doctorIdOf(v) === d.id && v.status === 'waiting').length
+            return (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={doctorId === d.id}
+                onClick={() => {
+                  setDoctorId(d.id)
+                  setGiven(null)
+                }}
+                className={`min-h-11 shrink-0 rounded-md px-3 text-left text-sm font-medium ${doctorId === d.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
+              >
+                {d.name}
+                <span className="block text-xs font-normal text-stone-600">
+                  {[d.room, `${waiting} waiting`].filter(Boolean).join(' · ')}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <Stats count={4} className="mb-4">
         <Stat label="Tokens" value={stats.patients} />
         <Stat label="To see" value={stats.waiting} />
@@ -158,6 +191,8 @@ export function TodayPage() {
         </div>
       )}
 
+      {pro && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
+
       <div className="mb-4">
         <TokenSearch sessionVisits={visits} busyPatientId={busyPatient} onGive={(p) => void give(p)} />
       </div>
@@ -170,7 +205,7 @@ export function TodayPage() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{given.patientName}</p>
-            <p className="text-sm opacity-90">{given.queued ? 'Saved on this device. Will sync when online.' : 'Added to the queue.'}</p>
+            <p className="text-sm opacity-90">{given.queued ? 'Saved on this device. Will sync when online.' : many ? `Added to ${doctors.find((d) => d.id === doctorId)?.name}'s queue.` : 'Added to the queue.'}</p>
           </div>
           <button type="button" className="min-h-11 px-2 text-sm underline" onClick={() => setGiven(null)}>
             Dismiss

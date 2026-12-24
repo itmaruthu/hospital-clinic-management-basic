@@ -23,11 +23,12 @@ export function parseRupees(input: string): Paise | null {
   return toPaise(Number(clean))
 }
 
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 })
+const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-/** ₹1,250 / ₹12.50 */
+/** ₹1,250 / ₹12.50 (paise shown only when there are some) */
 export function formatPaise(p: Paise): string {
-  return inr.format(p / 100)
+  return (p % 100 === 0 ? inr : inrPaise).format(p / 100)
 }
 
 export type PaymentMode = 'cash' | 'upi' | 'card' | 'other'
@@ -38,6 +39,8 @@ export type BillKind = 'op' | 'pharmacy'
 
 export interface BillItem {
   serviceId: string | null
+  /** A medicine from the clinic's stock list: selling it takes the units off stock. */
+  medicineId?: string
   name: string
   qty: number
   /** Price of one unit, in paise. */
@@ -61,6 +64,8 @@ export interface Bill {
   /** Why the discount was given; required by the security rules when there is one. */
   discountReason?: string
   total: Paise
+  /** An added doctor (Pro); missing means the clinic's main doctor. */
+  doctorId?: string
   /** Sum of active payments; kept in step with them by the security rules. */
   paid: Paise
   /** Active and not fully paid: the dues list queries on this. */
@@ -93,6 +98,8 @@ export interface Payment {
   cancelledAt?: Timestamp
   createdAt: Timestamp
   createdBy: string
+  /** The bill's doctor (Pro); missing means the clinic's main doctor. */
+  doctorId?: string
 }
 
 export function due(bill: Pick<Bill, 'total' | 'paid' | 'status'>): Paise {
@@ -114,8 +121,12 @@ export interface DraftItem {
   serviceId: string | null
   name: string
   qty: number
-  /** Unit price as typed, in rupees text. */
+  /** Unit price as typed, in rupees text. Blank until entered; type 0 for a free item. */
   price: string
+  /** Put the cursor in this line's amount box when it appears (a service added without a fee). */
+  focusPrice?: boolean
+  /** A medicine from the clinic's stock list. */
+  medicineId?: string
 }
 
 export interface BillTotals {
@@ -143,11 +154,12 @@ export function computeBill(draft: DraftItem[], discountText: string, discountRe
   const errors: DraftErrors = { lines: {} }
   const items: BillItem[] = []
   for (const d of draft) {
-    const price = parseRupees(d.price || '0')
+    const price = parseRupees(d.price)
     if (!d.name.trim()) errors.lines[d.key] = 'Enter what this charge is for'
+    else if (!d.price.trim()) errors.lines[d.key] = 'Enter the amount'
     else if (price === null) errors.lines[d.key] = 'Enter a valid price'
-    else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > 99) errors.lines[d.key] = 'Quantity must be 1–99'
-    else items.push({ serviceId: d.serviceId, name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })
+    else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > (d.medicineId ? 9999 : 99)) errors.lines[d.key] = d.medicineId ? 'Enter how many units (1–9999)' : 'Quantity must be 1–99'
+    else items.push({ serviceId: d.serviceId, ...(d.medicineId ? { medicineId: d.medicineId } : {}), name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })
   }
   if (draft.length === 0) errors.items = 'Add at least one item'
   if (draft.length > 30) errors.items = 'A bill can have at most 30 lines'

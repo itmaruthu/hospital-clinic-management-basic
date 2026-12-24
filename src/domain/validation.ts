@@ -32,6 +32,8 @@ export function cleanClinicProfile(p: ClinicProfile): ClinicProfile {
     address: p.address.trim(),
     phone: p.phone.trim() ? (normalizeIndianPhone(p.phone) ?? p.phone.trim()) : '',
     upiId: p.upiId.trim(),
+    // Empty string means none, so saving clears a link from an earlier QR photo.
+    upiUri: p.upiId.trim() ? (p.upiUri ?? '') : '',
   }
 }
 
@@ -49,5 +51,6 @@ export const EMPTY_PROFILE: ClinicProfile = {
   address: '',
   phone: '',
   upiId: '',
+  upiUri: '',
   sessionSplitHour: 14,
 }

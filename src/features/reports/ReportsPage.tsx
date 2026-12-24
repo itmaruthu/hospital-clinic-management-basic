@@ -24,7 +24,11 @@ import { TextField } from '../../ui/Field'
 import { Notice } from '../../ui/Notice'
 import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
+import { DoctorsCard } from './DoctorsCard'
+import { ProfitCard } from './ProfitCard'
 import { useReport } from './useReport'
+import { useFeatures } from '../plan/useFeatures'
+import { ProUpsell } from '../plan/ProUpsell'
 
 const PRESETS: Preset[] = ['today', 'yesterday', 'week', 'month', 'lastMonth']
 
@@ -45,7 +49,10 @@ export function ReportsPage() {
   const { clinic, isOwner } = useClinic()
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const online = useOnlineStatus()
-  const [preset, setPreset] = useState<Preset | 'custom'>('today')
+  const { pro } = useFeatures()
+  const [chosen, setPreset] = useState<Preset | 'custom'>('today')
+  // Without Pro, only today's day close.
+  const preset = pro ? chosen : 'today'
   const [custom, setCustom] = useState(() => presetRange('month', today))
   const [copied, setCopied] = useState(false)
 
@@ -66,7 +73,10 @@ export function ReportsPage() {
     return (
       <div className="max-w-2xl">
         <PageHeader title="Reports" />
-        <Notice tone="info">Reports include salaries and other private figures, so only the clinic owner can see them. Today's collection is on the Today and Pharmacy screens.</Notice>
+        <Notice tone="info">
+          Reports include salaries and other private figures, so only the clinic owner can see them. Today's collection is on the Today and
+          Pharmacy screens.
+        </Notice>
       </div>
     )
   }
@@ -84,9 +94,17 @@ export function ReportsPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Reports" subtitle="Day close, money in and out, for any period" />
+      <PageHeader title="Reports" subtitle={pro ? 'Day close, money in and out, for any period' : "Today's day close"} />
 
-      <div className="mb-4 print:hidden">
+      {!pro && (
+        <div className="mb-4 print:hidden">
+          <ProUpsell title="Reports for any day, week or month">
+            Past days, this week, this month or any dates you choose, with Excel downloads for your accountant.
+          </ProUpsell>
+        </div>
+      )}
+
+      <div className="mb-4 print:hidden" hidden={!pro}>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Period">
           {[...PRESETS, 'custom' as const].map((p) => (
             <button
@@ -105,8 +123,20 @@ export function ReportsPage() {
         </div>
         {preset === 'custom' && (
           <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
-            <TextField label="From" type="date" max={today} value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
-            <TextField label="To" type="date" max={today} value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
+            <TextField
+              label="From"
+              type="date"
+              max={today}
+              value={custom.from}
+              onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))}
+            />
+            <TextField
+              label="To"
+              type="date"
+              max={today}
+              value={custom.to}
+              onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))}
+            />
           </div>
         )}
       </div>
@@ -172,10 +202,26 @@ export function ReportsPage() {
                 </Card>
               </div>
 
+              {pro && <DoctorsCard visits={data.visits} bills={data.bills} payments={data.payments} from={from} to={to} />}
+
+              {pro && !single && (
+                <ProfitCard
+                  clinicName={clinic.name}
+                  report={data.report}
+                  bills={data.bills}
+                  payments={data.payments}
+                  expenses={data.expenses}
+                  fileBase={fileBase}
+                />
+              )}
+
               <Card className="mb-4">
                 <dl className="text-sm">
                   <Row label="Old dues collected (included above)" value={formatPaise(data.report.totals.duesCollected)} />
-                  <Row label={`Still due on bills made ${single ? 'this day' : 'in this period'}`} value={formatPaise(data.report.totals.stillDue)} />
+                  <Row
+                    label={`Still due on bills made ${single ? 'this day' : 'in this period'}`}
+                    value={formatPaise(data.report.totals.stillDue)}
+                  />
                   <Row label="Discounts given" value={formatPaise(data.report.totals.discounts)} />
                 </dl>
               </Card>
@@ -201,7 +247,7 @@ export function ReportsPage() {
 
               {!single && (
                 <Card title="Day by day" className="mb-4">
-                  <div className="-mx-4 overflow-x-auto px-4 md:-mx-5 md:px-5">
+                  <div className="-mx-4 overflow-x-auto px-4 md:-mx-5 md:px-5" tabIndex={0} role="region" aria-label="Day by day table">
                     <table className="w-full min-w-[34rem] text-sm tabular-nums">
                       <thead>
                         <tr className="border-b border-stone-200 text-left text-xs text-stone-600">
@@ -215,7 +261,10 @@ export function ReportsPage() {
                       </thead>
                       <tbody className="divide-y divide-stone-100">
                         {data.report.days.map((d) => (
-                          <tr key={d.date} className={d.patients === 0 && d.collected.total === 0 && d.expenses.total === 0 ? 'text-stone-600' : ''}>
+                          <tr
+                            key={d.date}
+                            className={d.patients === 0 && d.collected.total === 0 && d.expenses.total === 0 ? 'text-stone-600' : ''}
+                          >
                             <td className="py-2 pr-2 whitespace-nowrap">{shortDate(d.date)}</td>
                             <td className="py-2 pr-2 text-right">{d.patients}</td>
                             <td className="py-2 pr-2 text-right">{formatPaise(d.op.total)}</td>
@@ -253,18 +302,26 @@ export function ReportsPage() {
                   <Button variant="secondary" onClick={() => void copy()}>
                     {copied ? 'Copied' : 'Copy summary text'}
                   </Button>
-                  <Button variant="secondary" onClick={() => downloadText(`${fileBase}_summary.csv`, toCsv(dayRowsCsv(data.report)))}>
-                    Download day-wise (Excel)
-                  </Button>
-                  <Button variant="secondary" onClick={() => downloadText(`${fileBase}_entries.csv`, toCsv(entryRowsCsv(data.payments, data.expenses, from, to)))}>
-                    Download all entries (Excel)
-                  </Button>
+                  {pro && (
+                    <>
+                      <Button variant="secondary" onClick={() => downloadText(`${fileBase}_summary.csv`, toCsv(dayRowsCsv(data.report)))}>
+                        Download day-wise (Excel)
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => downloadText(`${fileBase}_entries.csv`, toCsv(entryRowsCsv(data.payments, data.expenses, from, to)))}
+                      >
+                        Download all entries (Excel)
+                      </Button>
+                    </>
+                  )}
                   <Button variant="secondary" onClick={() => window.print()}>
                     Print / save as PDF
                   </Button>
                 </div>
                 <p className="mt-3 text-xs text-stone-600">
-                  Files open in Excel or Google Sheets. “All entries” lists every payment and expense, including cancelled ones with their reason.
+                  Files open in Excel or Google Sheets. “All entries” lists every payment and expense, including cancelled ones with their
+                  reason.
                 </p>
               </Card>
             </>

@@ -29,6 +29,10 @@ export interface Visit {
   status: VisitStatus
   /** Reason for visit, e.g. "fever 3 days". */
   complaint: string
+  /** An added doctor's id (Pro); missing means the clinic's main doctor. */
+  doctorId?: string
+  /** 'self' when the patient took the token by scanning the waiting-room QR. */
+  source?: 'self'
   createdAt: Timestamp
   createdBy: string
   updatedAt: Timestamp
@@ -78,6 +82,7 @@ export function nextToCall(visits: Visit[]): Visit | undefined {
   return groupQueue(visits).waiting[0]
 }
 
-export function tokenCounterId(date: string, session: OpSession): string {
-  return `tokens-${date}-${session}`
+/** Token numbers run per session, and per doctor for added doctors (Pro). */
+export function tokenCounterId(date: string, session: OpSession, doctorId?: string): string {
+  return doctorId && doctorId !== 'main' ? `tokens-${date}-${session}-${doctorId}` : `tokens-${date}-${session}`
 }

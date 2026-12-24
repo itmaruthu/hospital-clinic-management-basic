@@ -14,6 +14,12 @@ const TITLES: [pattern: string, title: string][] = [
   ['/bills/:id', 'Bill'],
   ['/pharmacy', 'Pharmacy'],
   ['/pharmacy/new', 'New sale'],
+  ['/pharmacy/stock', 'Medicine stock'],
+  ['/plans', 'Plans'],
+  ['/visits/:id/rx', 'Prescription'],
+  ['/self-token', 'Patient self-token'],
+  ['/contact', 'Contact us'],
+  ['/pharmacy/stock/:id', 'Medicine'],
   ['/dues', 'Dues'],
   ['/expenses', 'Expenses'],
   ['/expenses/new', 'Add expense'],
@@ -25,6 +31,7 @@ const TITLES: [pattern: string, title: string][] = [
   ['/settings/services', 'Services & fees'],
   ['/settings/backup', 'Backup'],
   ['/settings/staff', 'Staff'],
+  ['/settings/doctors', 'Doctors'],
 ]
 
 export function pageTitle(pathname: string): string {

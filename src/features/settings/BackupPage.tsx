@@ -10,6 +10,8 @@ import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
+import { ProUpsell } from '../plan/ProUpsell'
+import { useFeatures } from '../plan/useFeatures'
 
 const LABEL: Record<BackupCollection, string> = {
   patients: 'Patients',
@@ -22,14 +24,18 @@ const LABEL: Record<BackupCollection, string> = {
   invites: 'Pending invites',
   counters: 'Number counters',
   audit: 'Activity log',
+  medicines: 'Medicine stock',
+  stockMoves: 'Stock history',
+  prescriptions: 'Prescriptions',
 }
 
 const stamp = () => new Date().toISOString().slice(0, 10)
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'clinic'
 
 /** Owner downloads everything the clinic has stored, to keep a copy of their own. */
-export function BackupPage() {
+export function BackupPage({ always }: { always?: boolean }) {
   const { clinic } = useClinic()
+  const { pro } = useFeatures()
   const online = useOnlineStatus()
   const [busy, setBusy] = useState(false)
   const [counts, setCounts] = useState<Partial<Record<BackupCollection, number>>>({})
@@ -58,6 +64,19 @@ export function BackupPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  // Backups are a Pro feature, but a clinic whose plan has ended can always take its records (`always`).
+  if (!pro && !always) {
+    return (
+      <div className="max-w-2xl">
+        <PageHeader title="Backup" subtitle="Download a copy of all your clinic's records" />
+        <ProUpsell title="Full backup download">
+          Your records are stored safely online on every plan. Pro lets you download your own copy any time, as a file for your accountant or
+          a pen drive. If you ever stop using the app, you can still download everything.
+        </ProUpsell>
+      </div>
+    )
   }
 
   return (

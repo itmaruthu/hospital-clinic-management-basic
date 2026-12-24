@@ -7,7 +7,12 @@ import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
 import { LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
+import { clinicPayee } from '../../domain/upi'
 import { useClinic } from '../auth/AuthContext'
+import { useMedicines } from '../stock/useStock'
+import { useRx } from '../rx/useRx'
+import { rxSaleItems } from '../rx/rxSale'
+import { useFeatures } from '../plan/useFeatures'
 import { BillForm } from '../billing/BillForm'
 import { newLineKey } from '../billing/draft'
 import { useBillingActions } from '../billing/useBilling'
@@ -30,6 +35,8 @@ export function NewSalePage() {
   const { clinic } = useClinic()
   const [params] = useSearchParams()
   const patientId = params.get('patient') ?? undefined
+  const rxId = params.get('rx') ?? undefined
+  const fromRx = useRx(rxId, !!rxId)
   const fromProfile = usePatient(clinic.id, patientId)
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const visits = useDayVisits(today)
@@ -38,10 +45,14 @@ export function NewSalePage() {
   const [picked, setPicked] = useState<Customer | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  // Most sales are one line: "Medicines" and the amount from the pharmacy's own bill.
-  const [initialItems] = useState(() => [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }])
+  const tracking = useFeatures().stockOn
+  const medicines = useMedicines(tracking)
+  // Without a stock list, most sales are one line: "Medicines" and the amount from the pharmacy's own bill.
+  const plainStart = () => (tracking ? [] : [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }])
 
-  if (patientId && fromProfile === undefined) return <LoadingScreen />
+  if ((patientId && fromProfile === undefined) || (tracking && medicines === undefined) || (rxId && fromRx === undefined)) return <LoadingScreen />
+  // From a prescription: its medicines, at stock prices when they are on the stock list.
+  const initialItems = fromRx ? rxSaleItems(fromRx.items, tracking ? (medicines ?? []) : []) : plainStart()
   const preset: Customer | null = fromProfile ? { patientId: fromProfile.id, patientName: fromProfile.name, patientCode: fromProfile.code } : null
   const customer = picked ?? preset
 
@@ -51,7 +62,9 @@ export function NewSalePage() {
     setError('')
     try {
       const { patientId, patientName, patientCode } = customer // only these go on the bill
-      const saved = await create({ kind: 'pharmacy', visitId: null, patientId, patientName, patientCode }, totals, receive.amount > 0 ? receive : null)
+      // A sale made from a prescription keeps its token, so the pharmacy's "From the doctor" list clears.
+      const visitId = fromRx && fromRx.patientId === patientId ? fromRx.visitId : null
+      const saved = await create({ kind: 'pharmacy', visitId, patientId, patientName, patientCode }, totals, receive.amount > 0 ? receive : null)
       const saleSaved: SaleSaved = { id: saved.id, billNo: saved.billNo, patientName: customer.patientName, total: totals.total, paid: receive.amount, queued: saved.queued }
       navigate('/pharmacy', { replace: true, state: { saleSaved } })
     } catch (err) {
@@ -100,6 +113,9 @@ export function NewSalePage() {
             title="Items"
             noun="sale"
             fullPaymentOnly={isWalkIn(customer)}
+            medicines={tracking ? medicines!.filter((m) => m.active) : undefined}
+            upi={clinicPayee(clinic)}
+            upiNote={`${clinic.name} pharmacy`}
             busy={busy}
             onSave={(t, r) => void save(t, r)}
           />

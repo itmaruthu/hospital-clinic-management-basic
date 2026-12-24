@@ -5,12 +5,13 @@ import { changePlan, listClinics, type ClinicSummary, type PlanChange } from '..
 import { recentFeedback, recentProblems } from '../../data/feedbackRepo'
 import { planAccess, planLabel } from '../../domain/plan'
 import { getSpecialty } from '../../domain/specialties'
+import { TIER_INFO, TIERS, type Tier } from '../../domain/tiers'
 import { db } from '../../lib/firebase'
 import { formatPhone } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
 import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
-import { TextField } from '../../ui/Field'
+import { SelectField, TextField } from '../../ui/Field'
 import { FullScreen, LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
 import { Stat, Stats } from '../../ui/Stats'
@@ -250,6 +251,7 @@ function PlanActions({ row, onChanged }: { row: ClinicSummary; onChanged: () => 
   const { clinic } = row
   const [until, setUntil] = useState(() => isoDate(addMonths(clinic.plan.paidUntil?.toDate() ?? new Date(), 12)))
   const [note, setNote] = useState('')
+  const [tier, setTier] = useState<Tier>(clinic.plan.tier ?? 'basic')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
@@ -277,13 +279,21 @@ function PlanActions({ row, onChanged }: { row: ClinicSummary; onChanged: () => 
       </p>
 
       <div className="flex flex-wrap items-end gap-2">
+        <div className="w-36">
+          <SelectField
+            label="Plan"
+            value={tier}
+            onChange={(e) => setTier(e.target.value as Tier)}
+            options={TIERS.map((t) => ({ value: t, label: `${TIER_INFO[t].name} · ₹${TIER_INFO[t].monthly}/mo` }))}
+          />
+        </div>
         <div className="w-44">
           <TextField label="Paid until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
         </div>
         <div className="min-w-48 flex-1">
           <TextField label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="₹3,000 by UPI, ref 1234" />
         </div>
-        <Button disabled={busy || !until} onClick={() => void apply({ kind: 'paidUntil', until: new Date(y, m - 1, d), note }, 'Marked as paid.')}>
+        <Button disabled={busy || !until} onClick={() => void apply({ kind: 'paidUntil', until: new Date(y, m - 1, d), note, tier }, `Marked as paid (${TIER_INFO[tier].name}).`)}>
           Mark paid
         </Button>
       </div>

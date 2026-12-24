@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { Copyright } from '../../components/CompanyInfo'
 import { APP_NAME, PRICE_NOTE, SUPPORT_PHONE, supportWhatsAppLink } from '../../config/app'
 
 /*
@@ -201,11 +202,14 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-stone-600 md:px-8">
-        <span>{APP_NAME} · for small clinics in India</span>
-        <Link to="/signin" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">
-          Sign in
-        </Link>
+      <footer className="border-t border-stone-200">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-stone-600 md:px-8">
+          <span>{APP_NAME} · for small clinics in India</span>
+          <Link to="/signin" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">
+            Sign in
+          </Link>
+        </div>
+        <Copyright className="px-4 pb-8" />
       </footer>
     </div>
   )

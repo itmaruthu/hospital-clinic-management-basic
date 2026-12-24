@@ -94,6 +94,41 @@ Sign in with any Indian mobile number. No SMS is sent: the emulator prints the O
 |---|---|---|
 | <img src="docs/screenshots/queue-mobile.png" width="220"> | <img src="docs/screenshots/queue-desktop.png" width="360"> | <img src="docs/screenshots/patient-visits.png" width="220"> |
 
+## Company details
+
+The copyright line ("© M2P Nexus"), contact email and phone numbers are in
+`src/config/app.ts` (`COMPANY`). To show the company logo on the public page and the
+More page, add the image as `public/brand/company-logo.png` (a wide logo, about 64 px
+tall or more, on a transparent or white background). Until the file is there, nothing is
+shown in its place.
+
+## Patient self-token (Pro)
+
+A QR in the waiting room lets patients take their own token: they scan it, type their
+name and mobile number, and see their token number on their phone. The reception sees
+the token in the queue marked "Self, by QR". Turn it on under More → Patient self-token;
+show the QR on a tablet at the reception, or print it each morning (it changes daily).
+
+How it stays safe:
+- The QR carries a code made from the clinic's secret and today's date, so a photo of
+  yesterday's QR doesn't work. The owner can make a new QR at any time.
+- Patients never write to the database. Two Cloud Functions (`functions/`, region
+  asia-south1) check the code, the plan (trial or Pro) and the limits, then write the token:
+  one token per phone per session (the same person again sees the same token), and at
+  most 40 self tokens per clinic an hour.
+- A patient with the same phone and name is matched to their existing record; otherwise a
+  new patient record is made (age and gender can be added at the reception).
+
+What it can't stop: someone in the waiting room with several phone numbers can take a
+few tokens. The reception can cancel them, as with any token.
+
+Deploying it (once): run the Deploy workflow with **self-token functions**. Cloud
+Functions need the Blaze plan (the project has it) and, the first time, Google Cloud must
+switch on the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs. If the
+deploy fails saying an API is disabled or permission is denied, the deploy service account
+needs more roles; the exact role names are in the failed run's log. Light use stays within
+the free monthly allowance of Cloud Functions.
+
 ## Billing and payments
 
 - On the Today screen each token has a **Bill** button. The bill starts with the clinic's **Consultation** fee; tap other services from the fee list (Settings → Services), change quantity or price, add an **Other charge** with a description, and give a **discount**.

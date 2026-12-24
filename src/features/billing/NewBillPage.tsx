@@ -12,6 +12,7 @@ import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 import { BillForm } from './BillForm'
 import { draftFromService } from './draft'
+import { clinicPayee } from '../../domain/upi'
 import { useActiveServices, useBillingActions, useDayBills } from './useBilling'
 
 /** Bill for an OP visit: /bill/new?visit=<visitId>. */
@@ -40,7 +41,7 @@ export function NewBillPage() {
   }
 
   // One active bill per visit: open it instead of making a duplicate.
-  const existing = dayBills?.find((b) => b.visitId === visit.id && b.status === 'active')
+  const existing = dayBills?.find((b) => b.kind === 'op' && b.visitId === visit.id && b.status === 'active')
   if (existing && !busy) return <Navigate to={`/bills/${existing.id}`} replace />
 
   const consultation = services.find((s) => /consult/i.test(s.name)) ?? services[0]
@@ -52,7 +53,7 @@ export function NewBillPage() {
     setError('')
     try {
       const saved = await create(
-        { kind: 'op', visitId: visit.id, patientId: visit.patientId, patientName: visit.patientName, patientCode: visit.patientCode },
+        { kind: 'op', visitId: visit.id, patientId: visit.patientId, patientName: visit.patientName, patientCode: visit.patientCode, doctorId: visit.doctorId },
         totals,
         receive.amount > 0 ? receive : null,
       )
@@ -82,7 +83,15 @@ export function NewBillPage() {
           <Notice tone="error">{error}</Notice>
         </div>
       )}
-      <BillForm services={services} initialItems={initialItems} busy={busy} onSave={(t, r) => void save(t, r)} />
+      <BillForm
+        services={services}
+        initialItems={initialItems}
+        busy={busy}
+        catalog
+        upi={clinicPayee(clinic)}
+        upiNote={`${clinic.name} OP fee`}
+        onSave={(t, r) => void save(t, r)}
+      />
     </div>
   )
 }

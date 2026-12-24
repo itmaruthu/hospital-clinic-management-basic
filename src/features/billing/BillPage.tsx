@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { due, formatPaise, MODE_LABEL, validateReceive, type PaymentMode } from '../../domain/billing'
+import { clinicPayee } from '../../domain/upi'
 import { SESSION_LABEL } from '../../lib/session'
 import { friendlyError } from '../../lib/writes'
 import { Button } from '../../ui/Button'
@@ -11,6 +12,8 @@ import { AmountInput } from './AmountInput'
 import { BillStateBadge } from './BillStateBadge'
 import { ModePicker } from './ModePicker'
 import { ReasonPrompt } from './ReasonPrompt'
+import { useClinic } from '../auth/AuthContext'
+import { UpiPayButton } from './UpiQr'
 import { useBill, useBillingActions, useBillPayments } from './useBilling'
 
 function formatDate(date: string) {
@@ -20,6 +23,8 @@ function formatDate(date: string) {
 
 export function BillPage() {
   const { id } = useParams()
+  const { clinic } = useClinic()
+  const upi = clinicPayee(clinic)
   const bill = useBill(id)
   const payments = useBillPayments(id)
   const { receive, voidPayment, voidBill } = useBillingActions()
@@ -143,6 +148,7 @@ export function BillPage() {
           <div className="space-y-3">
             <ModePicker value={mode} onChange={setMode} />
             <AmountInput label="Amount received" value={amountText} onValue={setAmount} error={check.error} />
+            {mode === 'upi' && upi && !!check.amount && <UpiPayButton payee={upi} amount={check.amount} note={`${bill.billNo} ${clinic.name}`} />}
             <Button
               full
               busy={busy && cancelling === null}

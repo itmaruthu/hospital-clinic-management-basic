@@ -46,9 +46,10 @@ describe('platform admin', () => {
   it('changes the plan, and only the plan', async () => {
     const { clinicId, clinic } = await setup()
     const until = new Date(Date.now() + 365 * 86_400_000)
-    await assertSucceeds(changePlan(adminDb(), clinic, { kind: 'paidUntil', until, note: 'UPI ref 42' }))
+    await assertSucceeds(changePlan(adminDb(), clinic, { kind: 'paidUntil', until, note: 'UPI ref 42', tier: 'plus' }))
     const plan = (await getDoc(doc(ownerDb(), 'clinics', clinicId))).data()!.plan
-    expect(plan).toMatchObject({ status: 'active', note: 'UPI ref 42' })
+    expect(plan).toMatchObject({ status: 'active', note: 'UPI ref 42', tier: 'plus' })
+    await assertFails(updateDoc(doc(adminDb(), 'clinics', clinicId), { plan: { ...plan, tier: 'gold', changedAt: serverTimestamp() } }))
     await assertSucceeds(changePlan(adminDb(), { id: clinicId, plan }, { kind: 'suspend', note: '' }))
 
     const ref = doc(adminDb(), 'clinics', clinicId)
