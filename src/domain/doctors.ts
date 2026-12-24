@@ -129,23 +129,96 @@ export const mainDoctorUpdate = (v: DoctorValue) => ({
 })
 
 /** Suggestions for the specialisation box. */
-export const SPECIALISATIONS = [
-  'General physician',
-  'Family physician',
-  'Child specialist (Paediatrician)',
-  'Gynaecologist',
-  'Orthopaedic surgeon',
-  'Dentist',
-  'ENT specialist',
-  'Skin specialist (Dermatologist)',
-  'Diabetologist',
-  'Cardiologist',
-  'General surgeon',
-  'Eye specialist (Ophthalmologist)',
-  'Siddha physician',
-  'Ayurveda physician',
-  'Homeopathy physician',
+/**
+ * Specialisations a clinic doctor may have, grouped the way the NMC (broad and
+ * super specialities), the Dental Council and AYUSH list them. "Other" lets the
+ * owner type one that is not here.
+ */
+export const SPECIALISATION_GROUPS: { group: string; items: string[] }[] = [
+  {
+    group: 'General',
+    items: ['General physician', 'Family physician', 'General practitioner (MBBS)'],
+  },
+  {
+    group: 'Broad specialities (MD / MS / DNB)',
+    items: [
+      'Anaesthesiologist',
+      'Child specialist (Paediatrician)',
+      'Chest specialist (Pulmonologist)',
+      'Community medicine',
+      'Emergency medicine',
+      'ENT specialist',
+      'Eye specialist (Ophthalmologist)',
+      'Forensic medicine',
+      'General medicine (Internal medicine)',
+      'General surgeon',
+      'Geriatrician',
+      'Gynaecologist (Obstetrics & Gynaecology)',
+      'Infectious diseases specialist',
+      'Nuclear medicine',
+      'Orthopaedic surgeon',
+      'Pathologist',
+      'Physical medicine & rehabilitation',
+      'Psychiatrist',
+      'Radiation oncologist',
+      'Radiologist',
+      'Skin specialist (Dermatologist)',
+      'Sports medicine',
+      'Venereologist & Leprologist',
+    ],
+  },
+  {
+    group: 'Super specialities (DM / MCh)',
+    items: [
+      'Cardiologist',
+      'Cardiothoracic surgeon',
+      'Child surgeon (Paediatric surgeon)',
+      'Clinical haematologist',
+      'Diabetologist',
+      'Endocrinologist',
+      'Gastroenterologist',
+      'Gastro surgeon (Surgical gastroenterology)',
+      'Kidney specialist (Nephrologist)',
+      'Medical oncologist',
+      'Neonatologist',
+      'Neurologist',
+      'Neurosurgeon',
+      'Plastic surgeon',
+      'Rheumatologist',
+      'Surgical oncologist',
+      'Urologist',
+      'Vascular surgeon',
+    ],
+  },
+  {
+    group: 'Dental (BDS / MDS)',
+    items: [
+      'Dentist',
+      'Orthodontist',
+      'Endodontist',
+      'Periodontist',
+      'Prosthodontist',
+      'Oral & maxillofacial surgeon',
+      'Paediatric dentist',
+    ],
+  },
+  {
+    group: 'AYUSH and others',
+    items: [
+      'Ayurveda physician',
+      'Siddha physician',
+      'Homeopathy physician',
+      'Unani physician',
+      'Yoga & Naturopathy physician',
+      'Physiotherapist',
+    ],
+  },
 ]
+
+export const SPECIALISATIONS: string[] = SPECIALISATION_GROUPS.flatMap((g) => g.items)
+
+/** Older names saved before the full list, mapped to the list's name. */
+export const isListedSpecialisation = (s: string) => SPECIALISATIONS.includes(s)
 
 export const newDoctorId = () => `d${Math.random().toString(36).slice(2, 8)}`
 

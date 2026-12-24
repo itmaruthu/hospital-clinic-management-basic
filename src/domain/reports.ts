@@ -20,8 +20,10 @@ export interface Totals {
   patientsBySession: Record<OpSession, number>
   opBilled: Paise
   pharmacyBilled: Paise
+  labBilled: Paise
   op: ByMode
   pharmacy: ByMode
+  lab: ByMode
   collected: ByMode
   /** Part of `collected` that paid off bills made on an earlier day. */
   duesCollected: Paise
@@ -63,8 +65,10 @@ function emptyTotals(): Totals {
     patientsBySession: { morning: 0, evening: 0 },
     opBilled: 0,
     pharmacyBilled: 0,
+    labBilled: 0,
     op: zero(),
     pharmacy: zero(),
+    lab: zero(),
     collected: zero(),
     duesCollected: 0,
     expenses: zero(),
@@ -120,6 +124,7 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
     if (b.status !== 'active' || !inRange(b.date)) continue
     both(b.date, (t) => {
       if (b.kind === 'op') t.opBilled += b.total
+      else if (b.kind === 'lab') t.labBilled += b.total
       else t.pharmacyBilled += b.total
       t.stillDue += due(b)
       t.discounts += b.discount
@@ -136,7 +141,7 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
     const madeOn = billDate.get(p.billId)
     const oldDue = madeOn === undefined || madeOn < p.date
     both(p.date, (t) => {
-      add(p.billKind === 'op' ? t.op : t.pharmacy, p.mode, p.amount)
+      add(p.billKind === 'op' ? t.op : p.billKind === 'lab' ? t.lab : t.pharmacy, p.mode, p.amount)
       add(t.collected, p.mode, p.amount)
       if (oldDue) t.duesCollected += p.amount
     })
@@ -196,6 +201,7 @@ export function shareText(clinicName: string, r: Report, includeExpenses: boolea
     `OP collected: ${formatPaise(t.op.total)}${modes(t.op)}`,
     `Pharmacy collected: ${formatPaise(t.pharmacy.total)}${modes(t.pharmacy)}`,
   ]
+  if (t.lab.total > 0 || t.labBilled > 0) lines.push(`Lab collected: ${formatPaise(t.lab.total)}${modes(t.lab)}`)
   if (t.duesCollected > 0) lines.push(`(includes old dues ${formatPaise(t.duesCollected)})`)
   lines.push(`*Total collected: ${formatPaise(t.collected.total)}*`)
   if (includeExpenses) {
@@ -212,17 +218,17 @@ const rupees = (p: Paise) => (p / 100).toFixed(2)
 
 export function dayRowsCsv(r: Report): string[][] {
   const header = ['Date', 'Patients', 'OP cash', 'OP UPI', 'OP card/other', 'OP total', 'Pharmacy cash', 'Pharmacy UPI', 'Pharmacy card/other', 'Pharmacy total',
-    'Total collected', 'Of which old dues', 'Expenses', 'Net', 'Cash in hand', 'Still due on bills']
+    'Lab total', 'Total collected', 'Of which old dues', 'Expenses', 'Net', 'Cash in hand', 'Still due on bills']
   const row = (label: string, t: Totals) => [
     label, String(t.patients),
     rupees(t.op.cash), rupees(t.op.upi), rupees(t.op.card + t.op.other), rupees(t.op.total),
     rupees(t.pharmacy.cash), rupees(t.pharmacy.upi), rupees(t.pharmacy.card + t.pharmacy.other), rupees(t.pharmacy.total),
-    rupees(t.collected.total), rupees(t.duesCollected), rupees(t.expenses.total), rupees(t.net), rupees(t.cashInHand), rupees(t.stillDue),
+    rupees(t.lab.total), rupees(t.collected.total), rupees(t.duesCollected), rupees(t.expenses.total), rupees(t.net), rupees(t.cashInHand), rupees(t.stillDue),
   ]
   return [header, ...r.days.map((d) => row(d.date, d)), row('Total', r.totals)]
 }
 
-const KIND: Record<BillKind, string> = { op: 'OP payment', pharmacy: 'Pharmacy payment' }
+const KIND: Record<BillKind, string> = { op: 'OP payment', pharmacy: 'Pharmacy payment', lab: 'Lab payment' }
 
 /** Every money entry, money in as positive and expenses as negative; cancelled ones kept for the audit. */
 export function entryRowsCsv(payments: Payment[], expenses: Expense[], from: string, to: string): string[][] {

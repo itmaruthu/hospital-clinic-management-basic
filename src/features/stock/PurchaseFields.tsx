@@ -1,25 +1,45 @@
 import { useId } from 'react'
-import type { PurchaseForm } from '../../domain/stock'
+import { expiryRange, type PurchaseForm } from '../../domain/stock'
 import { TextField } from '../../ui/Field'
 
-/** Optional purchase details of a delivery: batch, expiry, supplier, price paid (Pro). */
+/** Optional purchase details of a delivery: batch, expiry, supplier, price paid (Plus). */
 export function PurchaseFields({
   value,
   errors,
   suppliers,
+  today,
   onChange,
 }: {
   value: PurchaseForm
   errors: Partial<Record<keyof PurchaseForm, string>>
   suppliers: string[]
+  /** YYYY-MM-DD, for the range the calendar offers. */
+  today: string
   onChange: (key: keyof PurchaseForm, v: string) => void
 }) {
   const id = useId()
+  const range = expiryRange(today)
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <legend className="mb-1 text-sm font-medium text-stone-700">Purchase details (optional)</legend>
-      <TextField label="Batch no." value={value.batch} maxLength={30} onChange={(e) => onChange('batch', e.target.value.toUpperCase())} error={errors.batch} placeholder="B2417" />
-      <TextField label="Expiry month" type="month" value={value.expiry} onChange={(e) => onChange('expiry', e.target.value)} error={errors.expiry} />
+      <TextField
+        label="Batch no."
+        value={value.batch}
+        maxLength={30}
+        onChange={(e) => onChange('batch', e.target.value.toUpperCase())}
+        error={errors.batch}
+        placeholder="B2417"
+      />
+      <TextField
+        label="Expiry date"
+        type="date"
+        min={range.min}
+        max={range.max}
+        value={value.expiry}
+        onChange={(e) => onChange('expiry', e.target.value)}
+        error={errors.expiry}
+        hint="As printed on the strip"
+      />
       <TextField
         label="Supplier"
         list={`${id}-s`}

@@ -36,3 +36,14 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A row picked with j / k (keyboard shortcuts) shows where focus is. */
+[data-kbd-item]:focus {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+/* After changing screens the heading takes focus for screen readers; no box is drawn for that. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}

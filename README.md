@@ -274,6 +274,11 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 | `node tests/e2e/expenses.e2e.cjs` | End-to-end run of the expense book with an owner and a staff phone |
 | `node tests/e2e/reports.e2e.cjs` | End-to-end run of the day close, WhatsApp text, Excel downloads and print layout |
 | `node tests/e2e/admin.e2e.cjs` | End-to-end run of the activity log, backup download, admin panel and plan lock |
+| `node tests/e2e/rx.e2e.cjs` | End-to-end run of prescriptions: write, history, staff entry, pharmacy |
+| `node tests/e2e/doctor.e2e.cjs` | End-to-end run of new-patient readings and BMI, the Doctor screen, the pharmacy queue, expiry date, expense Other, specialisations and Plus/Basic access |
+| `node tests/e2e/staff.e2e.cjs` | End-to-end run of the staff register, attendance, advances, payroll, payslips and Pro access |
+| `node tests/e2e/lab.e2e.cjs` | End-to-end run of the lab: tests and prices, menu change, ordering, results with flags, verifying, report, HIV consent and privacy, cancel with bill, Pro access |
+| `node tests/e2e/keyboard.e2e.cjs` | End-to-end run of keyboard use on a computer: help, go-to keys, Ctrl+Enter, list keys, skip link, off switch |
 | `E2E_BASE_URL=http://localhost:4173 DIST_SW=dist/sw.js node tests/e2e/offline.e2e.cjs` | Offline use of the installed app and the "new version" prompt (run `npx vite build --mode emulator && npx vite preview --port 4173` first) |
 | `npm run set-admin -- --project ID PHONE` | Make a login the platform admin (`--emulator` for local, `--remove` to undo) |
 | `npm run lint` | Lint |

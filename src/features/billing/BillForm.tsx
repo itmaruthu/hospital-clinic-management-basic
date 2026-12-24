@@ -40,6 +40,10 @@ interface Props {
   upiNote?: string
   /** The pharmacy's stock list (when stock tracking is on): medicines are picked from it, and can't be sold beyond stock. */
   medicines?: Medicine[]
+  /** Lines fixed by the caller (lab tests): shown, not edited here. */
+  lockedItems?: boolean
+  /** Text on the save button, in place of "Save <noun>". */
+  saveLabel?: string
   onSave: (totals: BillTotals, receive: { amount: number; mode: PaymentMode }) => void
 }
 
@@ -58,6 +62,8 @@ export function BillForm({
   upi,
   upiNote = '',
   medicines,
+  lockedItems,
+  saveLabel,
   onSave,
 }: Props) {
   const pickerId = useId()
@@ -171,6 +177,13 @@ export function BillForm({
                     ? errors.lines[i.key]
                     : undefined
               const amount = toPaise(Number(i.price) || 0) * i.qty
+              if (lockedItems)
+                return (
+                  <li key={i.key} className="flex items-center gap-2 py-2">
+                    <p className="min-w-0 flex-1 truncate font-medium">{i.name}</p>
+                    <span className="font-semibold tabular-nums">{formatPaise(amount)}</span>
+                  </li>
+                )
               return (
                 <li key={i.key} className="py-3">
                   <div className="flex items-center gap-2">
@@ -267,7 +280,7 @@ export function BillForm({
             })}
           </ul>
         )}
-        {medicines ? (
+        {lockedItems ? null : medicines ? (
           <div className="mt-3">
             <label htmlFor={medPickerId} className="mb-1 block text-sm font-medium text-stone-700">
               Add a medicine
@@ -401,7 +414,11 @@ export function BillForm({
       </Card>
 
       <Button type="submit" full busy={busy}>
-        {receive.amount ? `Save ${noun} · received ${formatPaise(receive.amount)}` : `Save ${noun} (unpaid)`}
+        {saveLabel
+          ? `${saveLabel}${receive.amount ? ` · received ${formatPaise(receive.amount)}` : ' (unpaid)'}`
+          : receive.amount
+            ? `Save ${noun} · received ${formatPaise(receive.amount)}`
+            : `Save ${noun} (unpaid)`}
       </Button>
     </form>
   )

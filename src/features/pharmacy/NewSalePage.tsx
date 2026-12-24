@@ -30,12 +30,14 @@ export interface SaleSaved {
   queued: boolean
 }
 
-/** Pharmacy sale: /pharmacy/new, or /pharmacy/new?patient=<id> from a patient's profile. */
+/** Pharmacy sale: /pharmacy/new, /pharmacy/new?patient=<id> from a profile, &rx=<visit> from a prescription, &visit=<id> from the queue. */
 export function NewSalePage() {
   const { clinic } = useClinic()
   const [params] = useSearchParams()
   const patientId = params.get('patient') ?? undefined
   const rxId = params.get('rx') ?? undefined
+  /** From the pharmacy queue without a prescription: the token the sale is for. */
+  const visitParam = params.get('visit') ?? undefined
   const fromRx = useRx(rxId, !!rxId)
   const fromProfile = usePatient(clinic.id, patientId)
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
@@ -50,10 +52,13 @@ export function NewSalePage() {
   // Without a stock list, most sales are one line: "Medicines" and the amount from the pharmacy's own bill.
   const plainStart = () => (tracking ? [] : [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }])
 
-  if ((patientId && fromProfile === undefined) || (tracking && medicines === undefined) || (rxId && fromRx === undefined)) return <LoadingScreen />
+  if ((patientId && fromProfile === undefined) || (tracking && medicines === undefined) || (rxId && fromRx === undefined))
+    return <LoadingScreen />
   // From a prescription: its medicines, at stock prices when they are on the stock list.
   const initialItems = fromRx ? rxSaleItems(fromRx.items, tracking ? (medicines ?? []) : []) : plainStart()
-  const preset: Customer | null = fromProfile ? { patientId: fromProfile.id, patientName: fromProfile.name, patientCode: fromProfile.code } : null
+  const preset: Customer | null = fromProfile
+    ? { patientId: fromProfile.id, patientName: fromProfile.name, patientCode: fromProfile.code }
+    : null
   const customer = picked ?? preset
 
   async function save(totals: BillTotals, receive: { amount: number; mode: PaymentMode }) {
@@ -62,10 +67,22 @@ export function NewSalePage() {
     setError('')
     try {
       const { patientId, patientName, patientCode } = customer // only these go on the bill
-      // A sale made from a prescription keeps its token, so the pharmacy's "From the doctor" list clears.
-      const visitId = fromRx && fromRx.patientId === patientId ? fromRx.visitId : null
-      const saved = await create({ kind: 'pharmacy', visitId, patientId, patientName, patientCode }, totals, receive.amount > 0 ? receive : null)
-      const saleSaved: SaleSaved = { id: saved.id, billNo: saved.billNo, patientName: customer.patientName, total: totals.total, paid: receive.amount, queued: saved.queued }
+      // A sale made from a prescription or the pharmacy queue keeps its token, so the patient leaves the queue.
+      const queued = visits?.find((v) => v.id === visitParam && v.patientId === patientId)
+      const visitId = fromRx && fromRx.patientId === patientId ? fromRx.visitId : (queued?.id ?? null)
+      const saved = await create(
+        { kind: 'pharmacy', visitId, patientId, patientName, patientCode },
+        totals,
+        receive.amount > 0 ? receive : null,
+      )
+      const saleSaved: SaleSaved = {
+        id: saved.id,
+        billNo: saved.billNo,
+        patientName: customer.patientName,
+        total: totals.total,
+        paid: receive.amount,
+        queued: saved.queued,
+      }
       navigate('/pharmacy', { replace: true, state: { saleSaved } })
     } catch (err) {
       setError(friendlyError(err))
@@ -93,7 +110,9 @@ export function NewSalePage() {
           <div className="mb-4 flex items-center gap-3 rounded-lg bg-white p-3 border border-stone-200">
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{customer.patientName}</p>
-              <p className="text-sm text-stone-600">{isWalkIn(customer) ? 'No patient record, so the sale must be paid in full' : customer.patientCode}</p>
+              <p className="text-sm text-stone-600">
+                {isWalkIn(customer) ? 'No patient record, so the sale must be paid in full' : customer.patientCode}
+              </p>
             </div>
             {!busy && (
               <Button

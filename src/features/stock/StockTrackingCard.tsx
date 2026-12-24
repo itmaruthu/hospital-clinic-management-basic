@@ -18,7 +18,9 @@ export function StockTrackingCard() {
   const [error, setError] = useState('')
   return (
     <Card title="Track medicine stock (optional)" className="mb-4">
-      <p className="text-sm text-stone-700">Enter your medicines and how many you have. Each sale takes them off, and you see what is running low.</p>
+      <p className="text-sm text-stone-700">
+        Enter your medicines and how many you have. Each sale takes them off, and you see what is running low.
+      </p>
       {!inPlan ? (
         <div className="mt-3">
           <p className="text-sm text-stone-700">

@@ -9,6 +9,10 @@ interface Props {
   busy?: boolean
   /** Shown under the phone field, e.g. patients already registered on that number. */
   phoneExtra?: (phone: string) => ReactNode
+  /** More fields shown above the button, e.g. today's visit details. */
+  extra?: ReactNode
+  /** Checks those fields when the form is sent; false stops the save. */
+  extraValid?: () => boolean
   onSubmit: (input: PatientInput, ageChanged: boolean) => void
 }
 
@@ -18,7 +22,7 @@ const GENDERS = Object.keys(GENDER_LABEL) as Gender[]
  * Same fields as the paper register (name and phone required, address) plus optional age
  * and gender. Phone comes first so a returning family is spotted immediately.
  */
-export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }: Props) {
+export function PatientForm({ initial, submitLabel, busy, phoneExtra, extra, extraValid, onSubmit }: Props) {
   const [form, setForm] = useState(initial)
   const [errors, setErrors] = useState<PatientErrors>({})
   const [touched, setTouched] = useState<Partial<Record<keyof PatientInput, boolean>>>({})
@@ -39,7 +43,8 @@ export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }
     const found = validatePatient(form)
     setErrors(found)
     setTouched({ name: true, phone: true, address: true, ageYears: true, ageMonths: true })
-    if (Object.values(found).some(Boolean)) return
+    const extraOk = extraValid ? extraValid() : true
+    if (Object.values(found).some(Boolean) || !extraOk) return
     onSubmit(form, form.ageYears !== initial.ageYears || form.ageMonths !== initial.ageMonths)
   }
 
@@ -132,6 +137,7 @@ export function PatientForm({ initial, submitLabel, busy, phoneExtra, onSubmit }
         placeholder="Street, village or area"
       />
 
+      {extra}
       <Button type="submit" full busy={busy}>
         {submitLabel}
       </Button>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../../components/PageHeader'
 import { formatPaise } from '../../domain/billing'
-import { expiryAlerts, monthLabel, stockLevel, type Medicine, type Purchase } from '../../domain/stock'
+import { expiryAlerts, expiryLabel, stockLevel, type Medicine, type Purchase } from '../../domain/stock'
 import { sessionKeyFor } from '../../lib/session'
 import { useNow } from '../../lib/useNow'
 import { friendlyError } from '../../lib/writes'
@@ -22,11 +22,11 @@ type Filter = 'all' | 'low' | 'expiry'
 /** /pharmacy/stock: the medicine list with what is left of each. */
 export function StockPage() {
   const { clinic, isOwner } = useClinic()
-  const { stockOn, pro } = useFeatures()
+  const { stockOn, plus } = useFeatures()
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const medicines = useMedicines(stockOn)
-  const deliveries = useDeliveries(stockOn && pro)
-  const purchase = pro ? { today, suppliers: suppliersOf(deliveries) } : undefined
+  const deliveries = useDeliveries(stockOn && plus)
+  const purchase = plus ? { today, suppliers: suppliersOf(deliveries) } : undefined
   const actions = useStockActions()
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
@@ -63,9 +63,11 @@ export function StockPage() {
   const sold = all.filter((m) => m.active)
   const low = sold.filter((m) => stockLevel(m) !== 'ok')
   const q = search.trim().toLowerCase()
-  const alerts = pro && deliveries ? expiryAlerts(all, deliveries, today) : []
+  const alerts = plus && deliveries ? expiryAlerts(all, deliveries, today) : []
   const expiredCount = alerts.filter((a) => a.expired).length
-  const shown = (filter === 'low' ? low : all).filter((m) => !q || m.name.toLowerCase().includes(q)).sort((a, b) => Number(b.active) - Number(a.active))
+  const shown = (filter === 'low' ? low : all)
+    .filter((m) => !q || m.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(b.active) - Number(a.active))
 
   return (
     <div className="max-w-3xl">
@@ -98,7 +100,9 @@ export function StockPage() {
         <div className="mb-4">
           <Notice tone={expiredCount ? 'error' : 'info'}>
             {expiredCount ? `${expiredCount} batch${expiredCount === 1 ? ' has' : 'es have'} expired. ` : ''}
-            {alerts.length - expiredCount > 0 ? `${alerts.length - expiredCount} expire${alerts.length - expiredCount === 1 ? 's' : ''} within 2 months. ` : ''}
+            {alerts.length - expiredCount > 0
+              ? `${alerts.length - expiredCount} expire${alerts.length - expiredCount === 1 ? 's' : ''} within 2 months. `
+              : ''}
             <button type="button" className="min-h-11 font-semibold underline" onClick={() => setFilter('expiry')}>
               See the list
             </button>
@@ -113,7 +117,11 @@ export function StockPage() {
             busy={busy}
             purchase={purchase}
             onCancel={() => setAdding(false)}
-            onSave={(v, p) => void run(() => actions.add(v, p).then((r) => r.result), `${v.name} added with ${v.stock} in stock.`).then((ok) => ok && setAdding(false))}
+            onSave={(v, p) =>
+              void run(() => actions.add(v, p).then((r) => r.result), `${v.name} added with ${v.stock} in stock.`).then(
+                (ok) => ok && setAdding(false),
+              )
+            }
           />
         </Card>
       )}
@@ -141,7 +149,7 @@ export function StockPage() {
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
               />
               <div className="flex rounded-lg ring-1 ring-stone-300" role="group" aria-label="Show">
-                {(pro ? (['all', 'low', 'expiry'] as const) : (['all', 'low'] as const)).map((f) => (
+                {(plus ? (['all', 'low', 'expiry'] as const) : (['all', 'low'] as const)).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -156,7 +164,9 @@ export function StockPage() {
             </div>
             {filter === 'expiry' ? (
               alerts.length === 0 ? (
-                <p className="py-2 text-sm text-stone-600">Nothing expires in the next 2 months. Add the expiry month when you add stock to see it here.</p>
+                <p className="py-2 text-sm text-stone-600">
+                  Nothing expires in the next 2 months. Add the expiry date when you add stock to see it here.
+                </p>
               ) : (
                 <ul className="divide-y divide-stone-100">
                   {alerts.map((a) => (
@@ -164,7 +174,7 @@ export function StockPage() {
                       <Link to={`/pharmacy/stock/${a.medicine.id}`} className="min-w-0 flex-1 hover:underline">
                         <p className="truncate font-medium">{a.medicine.name}</p>
                         <p className={`text-xs ${a.expired ? 'font-semibold text-red-700' : 'text-stone-600'}`}>
-                          {a.expired ? 'Expired' : 'Expires'} {monthLabel(a.batch.move.expiry!)}
+                          {a.expired ? 'Expired' : 'Expires'} {expiryLabel(a.batch.move.expiry!)}
                           {a.batch.move.batch ? ` · Batch ${a.batch.move.batch}` : ''}
                           {a.batch.move.supplier ? ` · ${a.batch.move.supplier}` : ''}
                         </p>
@@ -246,7 +256,14 @@ function Row({
         )}
       </div>
       {open && (
-        <UnitsForm label={`Units of ${m.name} received`} submitLabel="Add to stock" busy={busy} purchase={purchase} onSubmit={(u, _r, p) => onAdd(u, p)} onCancel={onClose} />
+        <UnitsForm
+          label={`Units of ${m.name} received`}
+          submitLabel="Add to stock"
+          busy={busy}
+          purchase={purchase}
+          onSubmit={(u, _r, p) => onAdd(u, p)}
+          onCancel={onClose}
+        />
       )}
     </li>
   )

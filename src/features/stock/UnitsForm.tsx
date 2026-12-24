@@ -14,7 +14,7 @@ export function UnitsForm({
   onSubmit,
   onCancel,
 }: {
-  /** Ask for batch, expiry, supplier and price paid (deliveries, Pro). */
+  /** Ask for batch, expiry, supplier and price paid (deliveries, Plus). */
   purchase?: { today: string; suppliers: string[] }
   label: string
   submitLabel: string
@@ -94,6 +94,7 @@ export function UnitsForm({
           value={buy}
           errors={buyErrors}
           suppliers={purchase.suppliers}
+          today={purchase.today}
           onChange={(k, v) => {
             setBuy((b) => ({ ...b, [k]: v }))
             setBuyErrors((e) => ({ ...e, [k]: undefined }))

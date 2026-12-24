@@ -77,7 +77,7 @@ export function DuesPage() {
                           <Link to={`/bills/${b.id}`} className="flex min-h-12 items-center gap-3 py-2 text-sm hover:bg-stone-50">
                             <span className="font-medium">{b.billNo}</span>
                             <span className="text-stone-600">
-                              {b.kind === 'pharmacy' ? 'Pharmacy' : 'OP'} · {shortDate(b.date)}
+                              {b.kind === 'pharmacy' ? 'Pharmacy' : b.kind === 'lab' ? 'Lab' : 'OP'} · {shortDate(b.date)}
                             </span>
                             <span className="ml-auto font-semibold text-amber-800 tabular-nums">{formatPaise(due(b))}</span>
                             <span className="font-medium text-brand-700">Receive ›</span>

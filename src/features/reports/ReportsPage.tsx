@@ -200,6 +200,17 @@ export function ReportsPage() {
                     <Row label="Pharmacy collected" value={formatPaise(data.report.totals.pharmacy.total)} strong />
                   </dl>
                 </Card>
+                {(data.report.totals.labBilled > 0 || data.report.totals.lab.total > 0) && (
+                  <Card title="Lab">
+                    <dl className="text-sm">
+                      <Row label="Tests billed" value={formatPaise(data.report.totals.labBilled)} />
+                      {PAYMENT_MODES.filter((m) => data.report.totals.lab[m] > 0).map((m) => (
+                        <Row key={m} label={`Collected · ${MODE_LABEL[m]}`} value={formatPaise(data.report.totals.lab[m])} />
+                      ))}
+                      <Row label="Lab collected" value={formatPaise(data.report.totals.lab.total)} strong />
+                    </dl>
+                  </Card>
+                )}
               </div>
 
               {pro && <DoctorsCard visits={data.visits} bills={data.bills} payments={data.payments} from={from} to={to} />}

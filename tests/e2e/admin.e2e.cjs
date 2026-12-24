@@ -28,11 +28,11 @@ let page
   await signUpClinic(owner, '9800000001', { name: 'Sri Lakshmi Clinic' })
   await openMore(owner, 'Expenses')
   await owner.getByRole('link', { name: 'Add expense' }).click()
-  await owner.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: 'Supplies' }).click()
+  await owner.getByLabel('Spent on').selectOption('supplies')
   await owner.getByLabel('Amount', { exact: true }).fill('450')
   await owner.getByRole('button', { name: /Save expense/ }).click()
   await owner.getByText(/Expense of ₹450 saved/).waitFor({ timeout: 15000 })
-  await owner.getByRole('button', { name: 'Cancel Supplies ₹450' }).click()
+  await owner.getByRole('button', { name: 'Cancel Supplies (gloves, syringes, cotton) ₹450' }).click()
   await owner.getByLabel(/Why cancel/).fill('Entered twice')
   await owner.getByRole('button', { name: 'Cancel expense' }).click()
   await owner.getByText('Cancelled: Entered twice').waitFor({ timeout: 15000 })
@@ -42,7 +42,10 @@ let page
   const entry = owner.locator('[data-action="expense.cancel"]')
   await entry.waitFor({ timeout: 10000 })
   const text = await entry.innerText()
-  check(/Expense cancelled/.test(text) && /Reason: Entered twice/.test(text) && /Dr\. Priya Raman/.test(text) && /₹450/.test(text), 'activity log shows the cancelled expense, reason, who and amount')
+  check(
+    /Expense cancelled/.test(text) && /Reason: Entered twice/.test(text) && /Dr\. Priya Raman/.test(text) && /₹450/.test(text),
+    'activity log shows the cancelled expense, reason, who and amount',
+  )
   await owner.getByRole('radio', { name: 'Staff & settings' }).click()
   await owner.getByText('Nothing of this kind').waitFor()
   check(true, 'activity filters by kind')
@@ -51,7 +54,10 @@ let page
 
   // 2. Backup downloads everything as JSON.
   await openMore(owner, 'Backup')
-  const [download] = await Promise.all([owner.waitForEvent('download'), owner.getByRole('button', { name: 'Download full backup' }).click()])
+  const [download] = await Promise.all([
+    owner.waitForEvent('download'),
+    owner.getByRole('button', { name: 'Download full backup' }).click(),
+  ])
   const file = await download.path()
   const backup = JSON.parse(fs.readFileSync(file, 'utf8'))
   check(backup.format === 'clinicdesk-backup' && backup.clinic.name === 'Sri Lakshmi Clinic', 'backup file names the clinic')
@@ -83,13 +89,20 @@ let page
   const row = admin.locator('[data-clinic="Sri Lakshmi Clinic"]')
   await row.waitFor({ timeout: 10000 })
   check(/Free trial · 30 days left/.test(await row.innerText()), 'admin sees the clinic on a 30-day trial')
-  check(/Dr\. Priya Raman/.test(await row.innerText()) && /98000 00001|9800000001/.test(await row.innerText()), 'admin sees doctor and owner phone')
+  check(
+    /Dr\. Priya Raman/.test(await row.innerText()) && /98000 00001|9800000001/.test(await row.innerText()),
+    'admin sees doctor and owner phone',
+  )
   check(/0 tokens today/.test(await row.innerText()), 'admin sees tokens given today')
   await admin.screenshot({ path: SHOTS + 'admin.png' })
   await admin.getByRole('tab', { name: 'Feedback' }).click()
   const fb = admin.locator('[data-feedback]').first()
   await fb.waitFor({ timeout: 10000 })
-  check(/Please add a printed receipt/.test(await fb.innerText()) && /Sri Lakshmi Clinic · Dr\. Priya Raman \(owner\)/.test(await fb.innerText()), 'admin reads the clinic’s feedback')
+  check(
+    /Please add a printed receipt/.test(await fb.innerText()) &&
+      /Sri Lakshmi Clinic · Dr\. Priya Raman \(owner\)/.test(await fb.innerText()),
+    'admin reads the clinic’s feedback',
+  )
   await admin.getByRole('tab', { name: 'Problems' }).click()
   await admin.getByText('No problems reported.').waitFor()
   check(true, 'no problems reported during the run')

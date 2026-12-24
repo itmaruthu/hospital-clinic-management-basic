@@ -1,9 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { formatPaise } from '../../domain/billing'
-import { CATEGORY_LABEL, EXPENSE_CATEGORIES, validateExpense, type ExpenseDraft, type ExpenseInput } from '../../domain/expenses'
+import {
+  CATEGORY_LABEL,
+  EXPENSE_CATEGORIES,
+  validateExpense,
+  type ExpenseCategory,
+  type ExpenseDraft,
+  type ExpenseInput,
+} from '../../domain/expenses'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
-import { TextField } from '../../ui/Field'
+import { SelectField, TextField } from '../../ui/Field'
 import { AmountInput } from '../billing/AmountInput'
 import { ModePicker } from '../billing/ModePicker'
 
@@ -22,31 +29,44 @@ export function ExpenseForm({ today, busy, onSave }: { today: string; busy?: boo
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      <Card title="Spent on">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Category">
-          {EXPENSE_CATEGORIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={draft.category === c}
-              onClick={() => set('category', c)}
-              className={`min-h-11 rounded-full px-3 text-sm font-medium ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-                draft.category === c ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'
-              }`}
-            >
-              {CATEGORY_LABEL[c]}
-            </button>
-          ))}
+      <Card>
+        <div className="space-y-4">
+          <SelectField
+            label="Spent on"
+            value={draft.category ?? ''}
+            onChange={(e) => set('category', (e.target.value || null) as ExpenseCategory | null)}
+            error={err('category')}
+            options={[
+              { value: '', label: 'Choose the expense' },
+              ...EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] })),
+            ]}
+          />
+          {draft.category === 'other' && (
+            <TextField
+              label="Details of the other expense"
+              placeholder="e.g. Courier to lab, fire extinguisher refill"
+              maxLength={200}
+              autoFocus
+              value={draft.note}
+              onChange={(e) => set('note', e.target.value)}
+              error={err('note')}
+            />
+          )}
         </div>
-        {err('category') && <p className="mt-2 text-sm text-red-700">{err('category')}</p>}
       </Card>
 
       <Card>
         <div className="space-y-4">
           <AmountInput label="Amount" value={draft.amount} onValue={(v) => set('amount', v)} error={err('amount')} />
           <ModePicker label="Paid by" value={draft.mode} onChange={(m) => set('mode', m)} />
-          <TextField label="Date" type="date" max={today} value={draft.date} onChange={(e) => set('date', e.target.value)} error={err('date')} />
+          <TextField
+            label="Date"
+            type="date"
+            max={today}
+            value={draft.date}
+            onChange={(e) => set('date', e.target.value)}
+            error={err('date')}
+          />
           <TextField
             label="Paid to (optional)"
             placeholder="Supplier, landlord, staff name"
@@ -55,14 +75,16 @@ export function ExpenseForm({ today, busy, onSave }: { today: string; busy?: boo
             onChange={(e) => set('paidTo', e.target.value)}
             error={err('paidTo')}
           />
-          <TextField
-            label={draft.category === 'other' ? 'What was it for?' : 'Note (optional)'}
-            placeholder="e.g. Gloves and syringes, bill no. 2231"
-            maxLength={200}
-            value={draft.note}
-            onChange={(e) => set('note', e.target.value)}
-            error={err('note')}
-          />
+          {draft.category !== 'other' && (
+            <TextField
+              label="Note (optional)"
+              placeholder="e.g. Gloves and syringes, bill no. 2231"
+              maxLength={200}
+              value={draft.note}
+              onChange={(e) => set('note', e.target.value)}
+              error={err('note')}
+            />
+          )}
         </div>
       </Card>
 

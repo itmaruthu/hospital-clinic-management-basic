@@ -33,6 +33,10 @@ export interface Clinic extends ClinicProfile {
   createdAt: Timestamp
   /** May staff record expenses? Missing means yes. */
   staffCanAddExpenses?: boolean
+  /** May the desk mark staff attendance (today and yesterday)? Missing means yes. */
+  staffCanMarkAttendance?: boolean
+  /** Lab menu turned on (Pro). */
+  labOn?: boolean
   /** Pharmacy keeps a medicine stock list, and sales take units off it. Off unless the owner turns it on. */
   stockTracking?: boolean
   /** Other doctors seeing patients here, each with their own queue (Pro). */

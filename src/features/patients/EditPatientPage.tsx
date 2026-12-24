@@ -40,7 +40,10 @@ export function EditPatientPage() {
   if (patient === null) {
     return (
       <p className="py-16 text-center">
-        Patient not found. <Link to="/patients" className="text-brand-700 underline">Back to patients</Link>
+        Patient not found.{' '}
+        <Link to="/patients" className="text-brand-700 underline">
+          Back to patients
+        </Link>
       </p>
     )
   }
@@ -72,7 +75,9 @@ export function EditPatientPage() {
           initial={toInput(patient)}
           submitLabel="Save changes"
           busy={busy}
-          phoneExtra={(phone) => (phone !== patient.phone ? <FamilyOnNumber clinicId={clinic.id} phone={phone} excludeId={patient.id} /> : null)}
+          phoneExtra={(phone) =>
+            phone !== patient.phone ? <FamilyOnNumber clinicId={clinic.id} phone={phone} excludeId={patient.id} /> : null
+          }
           onSubmit={(input, ageChanged) => void save(input, ageChanged)}
         />
       </Card>

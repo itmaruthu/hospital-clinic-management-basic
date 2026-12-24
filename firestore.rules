@@ -12,6 +12,12 @@ rules_version = '2';
 //   clinics/{clinicId}/bills/{id}          bills (amounts in paise); paid = sum of active payments
 //   clinics/{clinicId}/payments/{id}       money received, by mode, on the day received
 //   clinics/{clinicId}/counters/{name}     running numbers (patient codes, tokens per session, bills)
+//   clinics/{clinicId}/employees/{id}      staff register (Pro), incl. people without a login
+//   clinics/{clinicId}/employeePay/{id}    pay terms (owner only)
+//   clinics/{clinicId}/attendance/{m_id}   one person's month of attendance codes
+//   clinics/{clinicId}/checkins/{d_id}     "I'm here" taps by staff with a linked login
+//   clinics/{clinicId}/advances/{id}       salary advances (owner), each with its salary expense
+//   clinics/{clinicId}/payslips/{id}       paid months (owner; staff read their own)
 //   userClinics/{uid}                      pointer: which clinic this login belongs to
 //
 // Principle: a signed-in user can only touch a clinic's data if they are an
@@ -98,6 +104,8 @@ service cloud.firestore {
         && (!('upiUri' in d) || (d.upiUri is string && d.upiUri.size() <= 300 && (d.upiUri == '' || d.upiUri.matches('^upi://pay[?].*'))))
         && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
         && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool)
+        && (!('staffCanMarkAttendance' in d) || d.staffCanMarkAttendance is bool)
+        && (!('labOn' in d) || d.labOn is bool)
         && (!('doctors' in d) || (d.doctors is list && d.doctors.size() <= 8));
     }
 
@@ -120,10 +128,31 @@ service cloud.firestore {
         && d.keywords is list && d.keywords.size() <= 80;
     }
 
+    function inRange(m, key, lo, hi) {
+      return !(key in m) || (m[key] is number && m[key] >= lo && m[key] <= hi);
+    }
+
+    // Readings taken at the desk (all optional): °F, BP, sugar mg/dL, height cm, weight kg.
+    function validVitals(v) {
+      return v is map
+        && v.keys().hasOnly(['temp', 'bpSys', 'bpDia', 'sugar', 'sugarKind', 'height', 'weight'])
+        && inRange(v, 'temp', 90, 110)
+        && inRange(v, 'bpSys', 50, 260)
+        && inRange(v, 'bpDia', 30, 160)
+        && (('bpSys' in v) == ('bpDia' in v))
+        && inRange(v, 'sugar', 20, 800)
+        && (!('sugarKind' in v) || (('sugar' in v) && v.sugarKind in ['fasting', 'random', 'pp']))
+        && inRange(v, 'height', 30, 250)
+        && inRange(v, 'weight', 1, 350);
+    }
+
     function validVisit(d) {
       return d.keys().hasOnly(['patientId', 'patientName', 'patientCode', 'patientPhone', 'patientDob',
-                               'patientGender', 'date', 'session', 'token', 'status', 'complaint', 'doctorId', 'source',
-                               'createdAt', 'createdBy', 'updatedAt'])
+                               'patientGender', 'date', 'session', 'token', 'status', 'complaint', 'vitals', 'doctorId', 'source',
+                               'doneAt', 'pharmacy', 'createdAt', 'createdBy', 'updatedAt'])
+        && (!('pharmacy' in d) || d.pharmacy == 'skipped')
+        && (!('doneAt' in d) || d.doneAt is timestamp)
+        && (!('vitals' in d) || validVitals(d.vitals))
         && isOptionalText(d, 'doctorId', 20)
         // Tokens patients took themselves (written by the self-token Cloud Function).
         && (!('source' in d) || d.source == 'self')
@@ -197,11 +226,203 @@ service cloud.firestore {
         && (plan.status == 'trial' || plan.get('tier', 'basic') in ['plus', 'pro']);
     }
 
-    // Pro features (prescriptions, follow-ups…): the free trial and the Pro plan.
+    // Plus features (prescriptions, follow-ups, medicine expiry, batches, price paid): trial, Plus and Pro.
+    function plusAllowed(clinicId) {
+      return stockAllowed(clinicId);
+    }
+
+    // Pro features (more doctors, QR self-token): the free trial and the Pro plan.
     function proAllowed(clinicId) {
       let plan = get(clinicPath(clinicId)).data.plan;
       return planOpen(clinicId)
         && (plan.status == 'trial' || plan.get('tier', 'basic') == 'pro');
+    }
+
+    // ---------- lab (Pro) ----------
+    function labOrderPath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/labOrders/$(id);
+    }
+
+    // The owner and doctors' logins verify results and see confidential ones.
+    function canVerifyLab(clinicId) {
+      return isOwner(clinicId) || (isMember(clinicId) && get(memberPath(clinicId)).data.get('doctorId', '') != '');
+    }
+
+    function optionalNumber(m, k) {
+      return !(k in m) || m[k] is number;
+    }
+
+    function validLabTest(d, code) {
+      return d.keys().hasOnly(['code', 'price', 'active', 'ranges', 'custom'])
+        && d.code == code && code.matches('^[a-z0-9-]{1,30}$')
+        && isPaise(d.price) && d.price <= 10000000
+        && d.active is bool
+        && (!('ranges' in d) || (d.ranges is map && d.ranges.size() <= 20))
+        && (!('custom' in d) || (code.matches('^own-.*')
+            && d.custom is map
+            && d.custom.keys().hasOnly(['name', 'sample', 'kind', 'unit', 'low', 'high'])
+            && isShortText(d.custom.name, 80)
+            && d.custom.sample in ['Blood', 'Urine', 'Stool', 'Sputum', 'Swab', 'Other']
+            && d.custom.kind in ['number', 'choice', 'text']
+            && d.custom.unit is string && d.custom.unit.size() <= 20
+            && optionalNumber(d.custom, 'low') && optionalNumber(d.custom, 'high')));
+    }
+
+    function validLabOrder(d) {
+      return d.keys().hasOnly(['orderNo', 'patientId', 'patientName', 'patientCode', 'patientPhone', 'patientSex', 'patientAge',
+                               'visitId', 'doctorName', 'date', 'codes', 'tests', 'total', 'outsideLab', 'status', 'confidential', 'consent',
+                               'collectedAt', 'collectedByName', 'enteredAt', 'enteredByName', 'verifiedAt', 'verifiedByName',
+                               'givenAt', 'amendReason', 'cancelReason', 'createdAt', 'createdBy', 'createdByName', 'updatedAt'])
+        && d.orderNo is string && d.orderNo.matches('^LB-[0-9]{4,}$')
+        && d.patientId is string && d.patientId != ''
+        && isShortText(d.patientName, 80)
+        && d.patientCode is string && d.patientPhone is string && d.patientPhone.size() <= 20
+        && d.patientSex in ['male', 'female', 'other', '']
+        && d.patientAge is string && d.patientAge.size() <= 20
+        && (d.visitId == null || d.visitId is string)
+        && d.doctorName is string && d.doctorName.size() <= 80
+        && isDate(d.date)
+        && d.codes is list && d.codes.size() >= 1 && d.codes.size() <= 20
+        && d.tests is list && d.tests.size() == d.codes.size()
+        && isPaise(d.total)
+        && d.outsideLab is string && d.outsideLab.size() <= 80
+        && d.status in ['ordered', 'collected', 'ready', 'verified', 'given', 'cancelled']
+        && d.confidential is bool && d.consent is bool;
+    }
+
+    // Each step of an order, by who may take it. Only the fields of that step change.
+    function labStep(clinicId, id, before, after) {
+      let changed = after.diff(before).affectedKeys();
+      let me = get(memberPath(clinicId)).data.name;
+      let privateOk = before.confidential == false || canVerifyLab(clinicId);
+      return (
+          // sample collected (or sent to an outside lab)
+          before.status == 'ordered' && after.status == 'collected'
+            && changed.hasOnly(['status', 'collectedAt', 'collectedByName', 'outsideLab', 'updatedAt'])
+            && after.collectedAt == request.time && after.collectedByName == me
+        ) || (
+          // results entered or changed before verifying, saved with the results
+          before.status in ['ordered', 'collected', 'ready'] && after.status == 'ready'
+            && changed.hasOnly(['status', 'enteredAt', 'enteredByName', 'updatedAt'])
+            && after.enteredAt == request.time && after.enteredByName == me
+            && existsAfter(/databases/$(database)/documents/clinics/$(clinicId)/labResults/$(id))
+            && privateOk
+        ) || (
+          // verified by the owner or a doctor
+          before.status == 'ready' && after.status == 'verified'
+            && changed.hasOnly(['status', 'verifiedAt', 'verifiedByName', 'updatedAt'])
+            && after.verifiedAt == request.time && after.verifiedByName == me
+            && canVerifyLab(clinicId)
+        ) || (
+          // report given to the patient
+          before.status == 'verified' && after.status == 'given'
+            && changed.hasOnly(['status', 'givenAt', 'updatedAt'])
+            && after.givenAt == request.time
+        ) || (
+          // a verified result corrected: back to "results entered", with the reason, to be verified again
+          before.status in ['verified', 'given'] && after.status == 'ready'
+            && changed.hasOnly(['status', 'amendReason', 'enteredAt', 'enteredByName', 'verifiedAt', 'verifiedByName', 'updatedAt'])
+            && isShortText(after.amendReason, 200)
+            && after.enteredAt == request.time && after.enteredByName == me
+            && !('verifiedAt' in after) && !('verifiedByName' in after)
+            && existsAfter(/databases/$(database)/documents/clinics/$(clinicId)/labResults/$(id))
+            && privateOk
+        ) || (
+          // cancelled together with its bill
+          before.status != 'cancelled' && after.status == 'cancelled'
+            && changed.hasOnly(['status', 'cancelReason', 'updatedAt'])
+            && isShortText(after.cancelReason, 200)
+            && getAfter(billPath(clinicId, id)).data.status == 'cancelled'
+        );
+    }
+
+    // ---------- staff register and attendance (Pro) ----------
+    function employeePath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/employees/$(id);
+    }
+    function validEmployee(clinicId, d) {
+      return d.keys().hasOnly(['name', 'job', 'jobNote', 'phone', 'joinedOn', 'weeklyOff', 'uid', 'active', 'leftOn', 'createdAt', 'updatedAt'])
+        && isShortText(d.name, 80)
+        && d.job in ['reception', 'nurse', 'pharmacist', 'labtech', 'helper', 'doctor', 'accountant', 'other']
+        && d.jobNote is string && d.jobNote.size() <= 40 && (d.job != 'other' || d.jobNote.size() > 0)
+        && d.phone is string && (d.phone == '' || d.phone.matches('^[6-9][0-9]{9}$'))
+        && d.joinedOn is string && (d.joinedOn == '' || isDate(d.joinedOn))
+        && d.weeklyOff is int && d.weeklyOff >= -1 && d.weeklyOff <= 6
+        // A linked login must be one of this clinic's members.
+        && d.uid is string && d.uid.size() <= 128
+        && (d.uid == '' || exists(/databases/$(database)/documents/clinics/$(clinicId)/members/$(d.uid)))
+        && d.active is bool
+        && d.leftOn is string && (d.leftOn == '' || isDate(d.leftOn))
+        && d.updatedAt == request.time;
+    }
+    // India time, for "today" and "yesterday" on the attendance register.
+    function istNow() {
+      return request.time + duration.value(330, 'm');
+    }
+    function monthId(t) {
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month());
+    }
+    function dayKeyOf(t) {
+      return 'd' + string(t.day());
+    }
+    function canMarkAttendance(clinicId) {
+      return isOwner(clinicId)
+        || (isMember(clinicId) && get(clinicPath(clinicId)).data.get('staffCanMarkAttendance', true) == true);
+    }
+    // The desk marks only today or yesterday, one day per save, with a known code (or clears it).
+    function deskDayOk(month, changed, days) {
+      let now = istNow();
+      let y = now - duration.value(1, 'd');
+      return ((month == monthId(now) && changed.hasOnly([dayKeyOf(now)]))
+          || (month == monthId(y) && changed.hasOnly([dayKeyOf(y)])))
+        && days.get(dayKeyOf(now), 'P') in ['P', 'A', 'H', 'L', 'O', 'X']
+        && days.get(dayKeyOf(y), 'P') in ['P', 'A', 'H', 'L', 'O', 'X'];
+    }
+    function validAttendance(clinicId, docId, d) {
+      return d.keys().hasOnly(['employeeId', 'month', 'days', 'updatedAt', 'updatedByName'])
+        && d.month is string && d.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && d.employeeId is string
+        && docId == d.month + '_' + d.employeeId
+        && exists(employeePath(clinicId, d.employeeId))
+        && d.days is map && d.days.size() <= 31
+        && d.updatedAt == request.time
+        && d.updatedByName == get(memberPath(clinicId)).data.name;
+    }
+
+    function expensePath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/expenses/$(id);
+    }
+    // A salary expense saved in the same batch, for exactly this amount.
+    function salaryBooked(clinicId, id, amount) {
+      return existsAfter(expensePath(clinicId, id))
+        && !exists(expensePath(clinicId, id))
+        && getAfter(expensePath(clinicId, id)).data.category == 'salary'
+        && getAfter(expensePath(clinicId, id)).data.amount == amount
+        && getAfter(expensePath(clinicId, id)).data.status == 'active';
+    }
+    function wholeRupees(v) {
+      return v is int && v >= 0 && v % 100 == 0 && v <= 100000000;
+    }
+    function validPayslip(clinicId, d) {
+      return d.keys().hasOnly(['employeeId', 'employeeName', 'job', 'uid', 'month', 'payType', 'rate', 'freeLeaves', 'daysInMonth',
+                               'employedDays', 'counts', 'unmarked', 'payableDays', 'unpaidDays', 'base', 'cut', 'gross', 'bonus',
+                               'advanceRecovered', 'otherDeduction', 'deductionNote', 'net', 'mode', 'paidOn', 'expenseId', 'status',
+                               'cancelReason', 'createdAt', 'createdBy', 'createdByName'])
+        && exists(employeePath(clinicId, d.employeeId))
+        && isShortText(d.employeeName, 80)
+        && d.job is string && d.job.size() <= 40
+        && d.uid is string && d.uid.size() <= 128
+        && d.month is string && d.month.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && d.payType in ['monthly', 'daily']
+        && wholeRupees(d.rate) && wholeRupees(d.gross) && wholeRupees(d.bonus)
+        && wholeRupees(d.advanceRecovered) && wholeRupees(d.otherDeduction) && wholeRupees(d.net)
+        && d.counts is map
+        && d.net == d.gross + d.bonus - d.advanceRecovered - d.otherDeduction
+        && d.deductionNote is string && d.deductionNote.size() <= 80
+        && (d.otherDeduction == 0 || d.deductionNote.size() > 0)
+        && d.mode in ['cash', 'upi', 'card', 'other']
+        && isDate(d.paidOn) && notFutureDay(d.paidOn)
+        && d.expenseId is string;
     }
 
     function validRx(d) {
@@ -236,10 +457,10 @@ service cloud.firestore {
                                'date', 'session', 'items', 'subtotal', 'discount', 'discountReason', 'total', 'paid', 'open',
                                'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
                                'createdAt', 'createdBy', 'updatedAt'])
-        && d.kind in ['op', 'pharmacy']
+        && d.kind in ['op', 'pharmacy', 'lab']
         && d.billNo is string
         && isOptionalText(d, 'doctorId', 20)
-        && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : '^PH-[0-9]{4,}$')
+        && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : d.kind == 'pharmacy' ? '^PH-[0-9]{4,}$' : '^LB-[0-9]{4,}$')
         && (d.visitId == null || d.visitId is string)
         && d.patientId is string
         && isShortText(d.patientName, 80)
@@ -264,7 +485,7 @@ service cloud.firestore {
                                'createdAt', 'createdBy'])
         && d.billId is string
         && d.billNo is string
-        && d.billKind in ['op', 'pharmacy']
+        && d.billKind in ['op', 'pharmacy', 'lab']
         && isOptionalText(d, 'doctorId', 20)
         && d.patientId is string
         && isShortText(d.patientName, 80)
@@ -278,7 +499,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['date', 'category', 'amount', 'mode', 'paidTo', 'note', 'status',
                                'cancelReason', 'cancelledBy', 'cancelledAt', 'createdAt', 'createdBy', 'createdByName'])
         && isDate(d.date)
-        && d.category in ['medicines', 'supplies', 'salary', 'rent', 'utilities', 'lab', 'maintenance', 'other']
+        && d.category in ['medicines', 'supplies', 'salary', 'rent', 'utilities', 'phone', 'lab', 'maintenance', 'equipment',
+                          'cleaning', 'tea', 'transport', 'printing', 'marketing', 'fees', 'bank', 'other']
         && d.amount is int && d.amount > 0 && d.amount <= 100000000
         && d.mode in ['cash', 'upi', 'card', 'other']
         && d.paidTo is string && d.paidTo.size() <= 80
@@ -399,11 +621,11 @@ service cloud.firestore {
         // Purchase details belong to deliveries only.
         && (!d.keys().hasAny(['batch', 'expiry', 'supplier', 'cost']) || d.kind in ['open', 'add'])
         && isOptionalText(d, 'batch', 30)
-        && (!('expiry' in d) || (d.expiry is string && d.expiry.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')))
+        && (!('expiry' in d) || (d.expiry is string && d.expiry.matches('^20[0-9]{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$')))
         && isOptionalText(d, 'supplier', 80)
         && (!('cost' in d) || isPaise(d.cost));
     }
-    // Purchase details (batch, expiry, supplier, price paid) are a Pro feature.
+    // Purchase details (batch, expiry, supplier, price paid) are a Plus feature.
     function hasPurchase(d) {
       return d.keys().hasAny(['batch', 'expiry', 'supplier', 'cost']);
     }
@@ -447,6 +669,10 @@ service cloud.firestore {
           && (request.resource.data.get('stockTracking', false) != true
               || resource.data.get('stockTracking', false) == true
               || stockAllowed(clinicId))
+          // Turning on the lab menu is a Pro feature.
+          && (request.resource.data.get('labOn', false) != true
+              || resource.data.get('labOn', false) == true
+              || proAllowed(clinicId))
           // Adding doctors is a Pro feature (removing them is always allowed).
           && (!('doctors' in request.resource.data.diff(resource.data).affectedKeys())
               || request.resource.data.doctors.size() == 0
@@ -527,15 +753,21 @@ service cloud.firestore {
           && validVisit(request.resource.data)
           && (!('doctorId' in request.resource.data) || proAllowed(clinicId))
           && !('source' in request.resource.data)
+          && !request.resource.data.keys().hasAny(['doneAt', 'pharmacy'])
           && request.resource.data.status == 'waiting'
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
-        // Only the status and the reason for visit change after a token is given.
+        // Only the status (with when it was done), the reason for visit, the readings and the
+        // pharmacy's "not buying" mark change after a token is given.
         allow update: if canWrite(clinicId)
           && validVisit(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'vitals', 'doneAt', 'pharmacy', 'updatedAt'])
+          // doneAt is the server's time of marking done, present only while done.
+          && (!('doneAt' in request.resource.data.diff(resource.data).affectedKeys())
+              || (request.resource.data.status == 'done' && request.resource.data.doneAt == request.time)
+              || (request.resource.data.status != 'done' && !('doneAt' in request.resource.data)))
           && request.resource.data.updatedAt == request.time;
         // Visits are cancelled, never deleted.
         allow delete: if false;
@@ -551,6 +783,11 @@ service cloud.firestore {
           && validBill(request.resource.data)
           && request.resource.data.status == 'active'
           && moneyDateOk(request.resource.data.date)
+          // Lab bills are Pro, and are made with their lab order (same id, same number).
+          && (request.resource.data.kind != 'lab'
+              || (proAllowed(clinicId)
+                  && existsAfter(labOrderPath(clinicId, billId))
+                  && getAfter(labOrderPath(clinicId, billId)).data.orderNo == request.resource.data.billNo))
           // A discount needs a reason, so it shows up in the day close with why it was given.
           && (request.resource.data.discount == 0 || isShortText(request.resource.data.get('discountReason', ''), 120))
           && (
@@ -673,7 +910,7 @@ service cloud.firestore {
             // name, price, alert level and price paid are the owner's
             (isOwner(clinicId)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'price', 'lowAt', 'active', 'cost', 'updatedAt'])
-              && (!('cost' in request.resource.data.diff(resource.data).affectedKeys()) || proAllowed(clinicId)))
+              && (!('cost' in request.resource.data.diff(resource.data).affectedKeys()) || plusAllowed(clinicId)))
           );
         allow delete: if false; // stop selling instead, so its history stays
       }
@@ -683,7 +920,7 @@ service cloud.firestore {
         allow read: if isMember(clinicId);
         allow create: if canWrite(clinicId) && stockAllowed(clinicId)
           && validMove(request.resource.data)
-          && (!hasPurchase(request.resource.data) || proAllowed(clinicId))
+          && (!hasPurchase(request.resource.data) || plusAllowed(clinicId))
           && request.resource.data.by == request.auth.uid
           && request.resource.data.byName == get(memberPath(clinicId)).data.name
           && request.resource.data.at == request.time
@@ -725,11 +962,109 @@ service cloud.firestore {
           && (request.resource.data.on == false || proAllowed(clinicId));
       }
 
-      // ---------- prescriptions (Pro) ----------
+      // ---------- staff register (Pro) ----------
+      // Names are visible to the desk (to mark attendance); pay terms are the owner's alone.
+      match /employees/{employeeId} {
+        allow read: if isMember(clinicId);
+        allow create: if isOwner(clinicId) && proAllowed(clinicId)
+          && validEmployee(clinicId, request.resource.data)
+          && request.resource.data.active == true
+          && request.resource.data.leftOn == ''
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(clinicId) && proAllowed(clinicId)
+          && validEmployee(clinicId, request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if false;
+      }
+
+      match /employeePay/{employeeId} {
+        allow read: if isOwner(clinicId);
+        allow create, update: if isOwner(clinicId) && proAllowed(clinicId)
+          // Saved with the new register entry, or for an existing one.
+          && existsAfter(employeePath(clinicId, employeeId))
+          && request.resource.data.keys().hasOnly(['payType', 'amount', 'freeLeaves', 'updatedAt'])
+          && request.resource.data.payType in ['monthly', 'daily']
+          && request.resource.data.amount is int && request.resource.data.amount > 0
+          && request.resource.data.amount % 100 == 0
+          && request.resource.data.amount <= (request.resource.data.payType == 'monthly' ? 100000000 : 5000000)
+          && request.resource.data.freeLeaves is number
+          && request.resource.data.freeLeaves >= 0 && request.resource.data.freeLeaves <= 10
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // One person's month: attendance/{YYYY-MM}_{employeeId}, a code per day (d1…d31).
+      match /attendance/{docId} {
+        allow read: if isMember(clinicId);
+        allow create: if canMarkAttendance(clinicId) && proAllowed(clinicId)
+          && validAttendance(clinicId, docId, request.resource.data)
+          && (isOwner(clinicId) || deskDayOk(request.resource.data.month, request.resource.data.days.keys(), request.resource.data.days));
+        allow update: if canMarkAttendance(clinicId) && proAllowed(clinicId)
+          && validAttendance(clinicId, docId, request.resource.data)
+          && (isOwner(clinicId)
+            || deskDayOk(request.resource.data.month, request.resource.data.days.diff(resource.data.days).affectedKeys(), request.resource.data.days));
+        allow delete: if false;
+      }
+
+      // "I'm here": a staff member linked to a register entry taps in for today.
+      match /checkins/{docId} {
+        allow read: if isMember(clinicId);
+        allow create: if canWrite(clinicId) && proAllowed(clinicId)
+          && request.resource.data.keys().hasOnly(['employeeId', 'date', 'uid', 'at'])
+          && isDate(request.resource.data.date)
+          && docId == request.resource.data.date + '_' + request.resource.data.employeeId
+          && request.resource.data.uid == request.auth.uid
+          && get(employeePath(clinicId, request.resource.data.employeeId)).data.uid == request.auth.uid
+          && get(employeePath(clinicId, request.resource.data.employeeId)).data.active == true
+          && withinDays(request.resource.data.date, 0)
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+
+      // Advances: owner only, saved with their salary expense.
+      match /advances/{advanceId} {
+        allow read: if isOwner(clinicId);
+        allow create: if isOwner(clinicId) && proAllowed(clinicId)
+          && request.resource.data.keys().hasOnly(['employeeId', 'employeeName', 'date', 'amount', 'mode', 'note', 'expenseId', 'createdAt'])
+          && exists(employeePath(clinicId, request.resource.data.employeeId))
+          && isShortText(request.resource.data.employeeName, 80)
+          && isDate(request.resource.data.date) && notFutureDay(request.resource.data.date)
+          && wholeRupees(request.resource.data.amount) && request.resource.data.amount > 0
+          && request.resource.data.mode in ['cash', 'upi', 'card', 'other']
+          && request.resource.data.note is string && request.resource.data.note.size() <= 100
+          && salaryBooked(clinicId, request.resource.data.expenseId, request.resource.data.amount)
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Payslips: the owner pays; a staff member with a linked login reads their own.
+      match /payslips/{payslipId} {
+        allow read: if isOwner(clinicId) || (isMember(clinicId) && resource.data.uid == request.auth.uid);
+        allow create: if isOwner(clinicId) && proAllowed(clinicId)
+          && validPayslip(clinicId, request.resource.data)
+          && request.resource.data.status == 'paid'
+          && (request.resource.data.net == 0
+            ? request.resource.data.expenseId == ''
+            : salaryBooked(clinicId, request.resource.data.expenseId, request.resource.data.net))
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.createdAt == request.time;
+        // Cancelled only with a reason, and its salary expense with it.
+        allow update: if isOwner(clinicId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason'])
+          && resource.data.status == 'paid'
+          && request.resource.data.status == 'cancelled'
+          && isShortText(request.resource.data.cancelReason, 200)
+          && (resource.data.expenseId == ''
+            || getAfter(expensePath(clinicId, resource.data.expenseId)).data.status == 'cancelled');
+        allow delete: if false;
+      }
+
+      // ---------- prescriptions (Plus) ----------
       // One per visit, saved under the visit's id.
       match /prescriptions/{visitId} {
         allow read: if isMember(clinicId);
-        allow create: if canWrite(clinicId) && proAllowed(clinicId)
+        allow create: if canWrite(clinicId) && plusAllowed(clinicId)
           && validRx(request.resource.data)
           && request.resource.data.visitId == visitId
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/visits/$(visitId))
@@ -740,13 +1075,65 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
         // Changed on the day only (24 hours), so an old prescription stays as it was given.
-        allow update: if canWrite(clinicId) && proAllowed(clinicId)
+        allow update: if canWrite(clinicId) && plusAllowed(clinicId)
           && validRx(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'advice', 'followUp', 'updatedByName', 'updatedAt'])
           // Every change is signed by whoever makes it.
           && request.resource.data.get('updatedByName', '') == get(memberPath(clinicId)).data.name
           && request.resource.data.updatedAt == request.time
           && request.time < resource.data.createdAt + duration.value(24, 'h');
+        allow delete: if false;
+      }
+
+      // ---------- lab (Pro) ----------
+      // The clinic's price list: one document per test code.
+      match /labTests/{code} {
+        allow read: if isMember(clinicId);
+        allow create, update: if isOwner(clinicId) && proAllowed(clinicId)
+          && validLabTest(request.resource.data, code);
+        allow delete: if false;
+      }
+
+      // Lab orders share their id and number with their lab bill.
+      match /labOrders/{orderId} {
+        allow read: if isMember(clinicId);
+        allow create: if canWrite(clinicId) && proAllowed(clinicId)
+          && validLabOrder(request.resource.data)
+          && request.resource.data.status == 'ordered'
+          && moneyDateOk(request.resource.data.date)
+          && existsAfter(billPath(clinicId, orderId))
+          && getAfter(billPath(clinicId, orderId)).data.kind == 'lab'
+          && getAfter(billPath(clinicId, orderId)).data.billNo == request.resource.data.orderNo
+          && getAfter(billPath(clinicId, orderId)).data.patientId == request.resource.data.patientId
+          && getAfter(billPath(clinicId, orderId)).data.total == request.resource.data.total
+          // HIV testing needs informed consent (HIV and AIDS Act, 2017), and its result is kept private.
+          && (!('hiv' in request.resource.data.codes) || request.resource.data.confidential == true)
+          && (request.resource.data.confidential == false || request.resource.data.consent == true)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canWrite(clinicId) && proAllowed(clinicId)
+          && validLabOrder(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && labStep(clinicId, orderId, resource.data, request.resource.data);
+        allow delete: if false;
+      }
+
+      // Results, apart from the order so a confidential result can be kept from the desk.
+      // Written only together with "results entered" (or a correction) on the order.
+      match /labResults/{orderId} {
+        allow read: if isMember(clinicId)
+          && (get(labOrderPath(clinicId, orderId)).data.confidential == false || canVerifyLab(clinicId));
+        allow create, update: if canWrite(clinicId) && proAllowed(clinicId)
+          && request.resource.data.keys().hasOnly(['results', 'comment', 'updatedAt', 'updatedByName'])
+          && request.resource.data.results is map && request.resource.data.results.size() <= 20
+          && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+          && request.resource.data.updatedByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.updatedAt == request.time
+          && getAfter(labOrderPath(clinicId, orderId)).data.status == 'ready'
+          && getAfter(labOrderPath(clinicId, orderId)).data.enteredAt == request.time
+          && (getAfter(labOrderPath(clinicId, orderId)).data.confidential == false || canVerifyLab(clinicId));
         allow delete: if false;
       }
 
@@ -758,10 +1145,12 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['action', 'summary', 'refId', 'amount', 'reason', 'by', 'byName', 'at'])
           && request.resource.data.action in ['payment.cancel', 'bill.cancel', 'expense.cancel', 'patient.edit',
                'token.cancel', 'token.restore', 'staff.invite', 'staff.inviteCancel', 'staff.access',
-               'settings.clinic', 'settings.service', 'settings.staffExpenses']
+               'settings.clinic', 'settings.service', 'settings.staffExpenses', 'settings.staffAttendance',
+               'employee.add', 'employee.edit', 'employee.pay', 'employee.left']
           // Staff and settings changes are the owner's alone.
           && (!(request.resource.data.action in ['staff.invite', 'staff.inviteCancel', 'staff.access',
-               'settings.clinic', 'settings.service', 'settings.staffExpenses']) || isOwner(clinicId))
+               'settings.clinic', 'settings.service', 'settings.staffExpenses', 'settings.staffAttendance',
+               'employee.add', 'employee.edit', 'employee.pay', 'employee.left']) || isOwner(clinicId))
           && isShortText(request.resource.data.summary, 300)
           && request.resource.data.refId is string
           && (!('amount' in request.resource.data) || isPaise(request.resource.data.amount))

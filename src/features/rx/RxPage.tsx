@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { patientSummary } from '../../domain/patients'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ageFromDob, patientSummary } from '../../domain/patients'
 import { rxText } from '../../domain/rx'
 import { friendlyError } from '../../lib/writes'
 import { useNow } from '../../lib/useNow'
@@ -9,6 +9,7 @@ import { LoadingScreen } from '../../ui/FullScreen'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 import { ProUpsell } from '../plan/ProUpsell'
+import { hasVitals, vitalsParts } from '../../domain/vitals'
 import { useFeatures } from '../plan/useFeatures'
 import { useMedicines } from '../stock/useStock'
 import { RxForm } from './RxForm'
@@ -20,11 +21,20 @@ import { usePatientRx, useRx, useSaveRx, useVisit } from './useRx'
 /** /visits/:id/rx: write, print and send the prescription for a token. */
 export function RxPage() {
   const { id } = useParams()
+  const [params] = useSearchParams()
+  const from = params.get('from')
+  /** Back to where the prescription was opened from: the pharmacy queue, the doctor's screen or Today. */
+  const back =
+    from === 'pharmacy'
+      ? { to: '/pharmacy', label: 'Pharmacy' }
+      : from === 'doctor'
+        ? { to: '/doctor', label: 'Doctor' }
+        : { to: '/', label: 'Today' }
   const { clinic } = useClinic()
-  const { pro, stockOn } = useFeatures()
+  const { plus, stockOn } = useFeatures()
   const visit = useVisit(id)
-  const rx = useRx(id, pro)
-  const history = usePatientRx(visit?.patientId, pro)
+  const rx = useRx(id, plus)
+  const history = usePatientRx(visit?.patientId, plus)
   const medicines = useMedicines(stockOn)
   const save = useSaveRx()
   const now = useNow().getTime()
@@ -32,13 +42,13 @@ export function RxPage() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
-  if (!pro) {
+  if (!plus) {
     return (
       <div className="max-w-2xl">
         <h1 className="mb-4 text-xl font-semibold">Prescription</h1>
-        <ProUpsell title="Prescriptions">
-          Write the prescription on the token, print it on your letterhead or send it on WhatsApp, repeat last time’s in one tap, and turn it into a
-          pharmacy sale.
+        <ProUpsell title="Prescriptions" tier="plus">
+          Write the prescription on the token, print it on your letterhead or send it on WhatsApp, repeat last time’s in one tap, and turn
+          it into a pharmacy sale.
         </ProUpsell>
       </div>
     )
@@ -54,8 +64,8 @@ export function RxPage() {
 
   return (
     <div className="max-w-2xl">
-      <Link to="/" className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline print:hidden">
-        ‹ Today
+      <Link to={back.to} className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline print:hidden">
+        ‹ {back.label}
       </Link>
       <div className="mb-4 print:hidden">
         <h1 className="text-xl font-semibold md:text-2xl">Prescription</h1>
@@ -64,6 +74,12 @@ export function RxPage() {
           {patientLine && ` · ${patientLine}`}
           {visit.complaint && ` · ${visit.complaint}`}
         </p>
+        {hasVitals(visit.vitals) && (
+          <p className="mt-1 rounded-md bg-stone-100 px-2 py-1 text-sm text-stone-800">
+            <span className="font-medium">Readings: </span>
+            {vitalsParts(visit.vitals, !visit.patientDob || ageFromDob(visit.patientDob).years >= 18).join(' · ')}
+          </p>
+        )}
       </div>
 
       {message && (

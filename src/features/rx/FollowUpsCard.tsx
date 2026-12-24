@@ -15,7 +15,7 @@ const longDate = (date: string) => {
 }
 const when = (f: FollowUp) => (f.inDays === 0 ? 'Due today' : f.inDays === 1 ? 'Tomorrow' : `${-f.inDays} day${f.inDays === -1 ? '' : 's'} late`)
 
-/** On Today (Pro): patients the doctor asked to come back, with a WhatsApp reminder. */
+/** On Today (Plus): patients the doctor asked to come back, with a WhatsApp reminder. */
 export function FollowUpsCard({ today, dayVisits }: { today: string; dayVisits: Visit[] }) {
   const { clinic } = useClinic()
   const list = useFollowUps(shift(today, -7), shift(today, 1), true)

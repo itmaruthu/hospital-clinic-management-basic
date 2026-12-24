@@ -25,7 +25,7 @@ export function MedicineForm({
   onCancel,
 }: {
   medicine?: Medicine
-  /** New medicine: ask for the opening stock's batch, expiry, supplier and price paid (Pro). */
+  /** New medicine: ask for the opening stock's batch, expiry, supplier and price paid (Plus). */
   purchase?: { today: string; suppliers: string[] }
   otherNames: string[]
   busy?: boolean
@@ -62,7 +62,15 @@ export function MedicineForm({
   return (
     <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        <TextField label="Medicine name" value={form.name} maxLength={80} autoFocus={isNew} onChange={(e) => set('name', e.target.value)} error={errors.name} placeholder="Paracetamol 500 mg" />
+        <TextField
+          label="Medicine name"
+          value={form.name}
+          maxLength={80}
+          autoFocus={isNew}
+          onChange={(e) => set('name', e.target.value)}
+          error={errors.name}
+          placeholder="Paracetamol 500 mg"
+        />
       </div>
       <TextField
         label="Selling price per unit"
@@ -99,6 +107,7 @@ export function MedicineForm({
             value={buy}
             errors={buyErrors}
             suppliers={purchase.suppliers}
+            today={purchase.today}
             onChange={(k, v) => {
               setBuy((b) => ({ ...b, [k]: v }))
               setBuyErrors((e) => ({ ...e, [k]: undefined }))

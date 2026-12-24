@@ -4,7 +4,7 @@ import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc, type Firest
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createClinic } from '../../src/data/clinicRepo'
 import { createPatient } from '../../src/data/patientRepo'
-import { giveToken, setVisitComplaint, setVisitStatus } from '../../src/data/visitRepo'
+import { giveToken, setPharmacySkipped, setVisitComplaint, setVisitDetails, setVisitStatus } from '../../src/data/visitRepo'
 import { EMPTY_PATIENT } from '../../src/domain/patients'
 import type { ClinicProfile, Patient } from '../../src/domain/types'
 import type { Visit } from '../../src/domain/visits'
@@ -65,6 +65,62 @@ describe('OP tokens', () => {
     await assertSucceeds(setVisitStatus(db, clinicId, ACTOR, await visit(db, clinicId, id), 'done'))
     await assertSucceeds(setVisitStatus(db, clinicId, ACTOR, await visit(db, clinicId, id), 'waiting')) // undo a mistaken tap
     await assertSucceeds(setVisitStatus(db, clinicId, ACTOR, await visit(db, clinicId, id), 'cancelled'))
+  })
+
+  it('saves desk readings with the token and lets them be changed or cleared', async () => {
+    const { db, clinicId, patient } = await setup()
+    const vitals = { temp: 101.2, bpSys: 130, bpDia: 85, sugar: 140, sugarKind: 'random' as const, height: 165, weight: 70 }
+    const t = await giveToken(db, clinicId, OWNER.uid, patient, MORNING, true, 'Fever', undefined, vitals)
+    await assertSucceeds(t.committed)
+    expect((await visit(db, clinicId, t.id)).vitals).toEqual(vitals)
+    await assertSucceeds(setVisitDetails(db, clinicId, t.id, 'Fever', { temp: 99 }))
+    expect((await visit(db, clinicId, t.id)).vitals).toEqual({ temp: 99 })
+    await assertSucceeds(setVisitDetails(db, clinicId, t.id, 'Fever', {}))
+    expect((await visit(db, clinicId, t.id)).vitals).toBeUndefined()
+  })
+
+  it('refuses readings outside sensible limits or with unknown fields', async () => {
+    const { db, clinicId, patient } = await setup()
+    const { id } = await token(db, clinicId, patient)
+    for (const bad of [{ temp: 37 }, { temp: 111 }, { bpSys: 120 }, { bpSys: 300, bpDia: 80 }, { sugar: 900 }, { sugarKind: 'fasting' }, { height: 10 }, { weight: 0 }, { pulse: 80 }, { temp: '99' }]) {
+      await assertFails(setVisitDetails(db, clinicId, id, '', bad as never))
+    }
+    await assertFails(giveToken(db, clinicId, OWNER.uid, patient, MORNING, true, '', undefined, { temp: 120 }).then((t) => t.committed))
+  })
+
+  it('records when the consultation was done, clears it on undo, and lets the pharmacy mark "not buying"', async () => {
+    const { db, clinicId, patient } = await setup()
+    const { id } = await token(db, clinicId, patient)
+    await assertSucceeds(setVisitStatus(db, clinicId, ACTOR, await visit(db, clinicId, id), 'done'))
+    expect((await visit(db, clinicId, id)).doneAt).toBeDefined()
+    await assertSucceeds(setVisitStatus(db, clinicId, ACTOR, await visit(db, clinicId, id), 'with_doctor'))
+    expect((await visit(db, clinicId, id)).doneAt).toBeUndefined()
+    await assertSucceeds(setVisitStatus(db, clinicId, ACTOR, await visit(db, clinicId, id), 'done'))
+    await assertSucceeds(setPharmacySkipped(db, clinicId, id, true))
+    expect((await visit(db, clinicId, id)).pharmacy).toBe('skipped')
+    await assertSucceeds(setPharmacySkipped(db, clinicId, id, false))
+    expect((await visit(db, clinicId, id)).pharmacy).toBeUndefined()
+  })
+
+  it('refuses a made-up done time, a done time while not done, and unknown pharmacy marks', async () => {
+    const { db, clinicId, patient } = await setup()
+    const { id } = await token(db, clinicId, patient)
+    const ref = doc(db, 'clinics', clinicId, 'visits', id)
+    const { Timestamp } = await import('firebase/firestore')
+    await assertFails(updateDoc(ref, { status: 'done', doneAt: Timestamp.fromMillis(Date.now() - 3600e3), updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(ref, { doneAt: serverTimestamp(), updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(ref, { pharmacy: 'given', updatedAt: serverTimestamp() }))
+    // A new token cannot start out done or skipped.
+    await assertFails(
+      setDoc(doc(db, 'clinics', clinicId, 'visits', 'v-new'), {
+        ...(({ id: _id, ...rest }) => rest)(await visit(db, clinicId, id)),
+        token: 99,
+        pharmacy: 'skipped',
+        createdBy: OWNER.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    )
   })
 
   it('does not allow changing the token number, patient or session afterwards', async () => {

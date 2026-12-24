@@ -14,20 +14,43 @@ import { StockTrackingCard } from '../stock/StockTrackingCard'
 import { useMedicines } from '../stock/useStock'
 import { useFeatures } from '../plan/useFeatures'
 import type { SaleSaved } from './NewSalePage'
-import { FromDoctorCard } from './FromDoctorCard'
-import { waitingForPharmacy } from '../../domain/rx'
+import { PharmacyQueueCard } from './PharmacyQueueCard'
+import { pharmacyQueue } from '../../domain/pharmacyQueue'
+import { doctorName } from '../../domain/doctors'
+import { setPharmacySkipped } from '../../data/visitRepo'
+import { db } from '../../lib/firebase'
+import { useOnlineStatus } from '../../lib/useOnlineStatus'
+import { friendlyError, runWrite } from '../../lib/writes'
+import { Notice } from '../../ui/Notice'
 import { useDayRx } from '../rx/useRx'
+import { useDayVisits } from '../queue/useVisits'
+import { useDoctors } from '../queue/useDoctors'
 
 /** Today's pharmacy sales, kept apart from OP money. */
 export function PharmacyPage() {
   const { clinic, isOwner } = useClinic()
-  const { stockOn: tracking, pro } = useFeatures()
+  const { stockOn: tracking, plus } = useFeatures()
   const medicines = useMedicines(tracking)
   const low = (medicines ?? []).filter((m) => m.active && stockLevel(m) !== 'ok')
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const bills = useDayBills(today)
   const payments = useDayPayments(today)
-  const dayRx = useDayRx(today, pro)
+  const dayRx = useDayRx(today, plus)
+  const dayVisits = useDayVisits(today)
+  const doctors = useDoctors()
+  const online = useOnlineStatus()
+  const [error, setError] = useState('')
+  const queue = pharmacyQueue(dayVisits ?? [], dayRx ?? [], bills ?? [])
+
+  async function skip(visitId: string) {
+    if (!db) return
+    setError('')
+    try {
+      await runWrite(setPharmacySkipped(db, clinic.id, visitId, true), online)
+    } catch (err) {
+      setError(friendlyError(err))
+    }
+  }
   const location = useLocation()
   const navigate = useNavigate()
   const [saved, setSaved] = useState<SaleSaved | null>((location.state as { saleSaved?: SaleSaved } | null)?.saleSaved ?? null)
@@ -51,26 +74,53 @@ export function PharmacyPage() {
         action={
           <div className="flex gap-2">
             {tracking && (
-              <Link to="/pharmacy/stock" className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50">
+              <Link
+                to="/pharmacy/stock"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+              >
                 Stock
               </Link>
             )}
-            <Link to="/pharmacy/new" className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">
+            <Link
+              to="/pharmacy/new"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+            >
               New sale
             </Link>
           </div>
         }
       />
 
-      {pro && <FromDoctorCard waiting={waitingForPharmacy(dayRx ?? [], bills ?? [])} />}
+      {error && (
+        <div className="mb-4">
+          <Notice tone="error">{error}</Notice>
+        </div>
+      )}
+      {dayVisits !== undefined && (
+        <PharmacyQueueCard
+          queue={queue}
+          rxOn={plus}
+          doctorName={(id) => doctorName(doctors, id, clinic.doctorName)}
+          onSkip={(id) => void skip(id)}
+        />
+      )}
 
       {low.length > 0 && (
-        <Link to="/pharmacy/stock" className="mb-4 flex min-h-11 items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100">
+        <Link
+          to="/pharmacy/stock"
+          className="mb-4 flex min-h-11 items-center gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+        >
           <span className="min-w-0 flex-1">
             <span className="font-semibold">
               {low.length} medicine{low.length === 1 ? '' : 's'} low or out of stock
             </span>
-            <span className="block truncate">{low.slice(0, 4).map((m) => m.name).join(', ')}{low.length > 4 ? '…' : ''}</span>
+            <span className="block truncate">
+              {low
+                .slice(0, 4)
+                .map((m) => m.name)
+                .join(', ')}
+              {low.length > 4 ? '…' : ''}
+            </span>
           </span>
           <span className="font-medium underline">View</span>
         </Link>

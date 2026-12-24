@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { setVisitComplaint, setVisitStatus } from '../../data/visitRepo'
+import { setVisitComplaint, setVisitDetails, setVisitStatus } from '../../data/visitRepo'
 import { collectionByMode, formatPaise, modeBreakdown, type Bill } from '../../domain/billing'
 import type { Patient } from '../../domain/types'
 import { groupQueue, nextToCall, queueStats, type Visit, type VisitStatus } from '../../domain/visits'
+import type { Vitals } from '../../domain/vitals'
 import { db } from '../../lib/firebase'
 import { SESSION_LABEL, sessionKeyFor, type OpSession } from '../../lib/session'
 import { useNow } from '../../lib/useNow'
@@ -16,6 +17,7 @@ import { useClinic } from '../auth/AuthContext'
 import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
 import { FollowUpsCard } from '../rx/FollowUpsCard'
+import { SalaryDueCard } from '../staff/SalaryDueCard'
 import { QueueCard } from './QueueCard'
 import { useDoctorChoice } from './useDoctors'
 import { doctorIdOf } from '../../domain/doctors'
@@ -53,8 +55,8 @@ function Section({ title, count, children, collapsible }: { title: string; count
 }
 
 export function TodayPage() {
-  const { pro } = useFeatures()
-  const { clinic, actor } = useClinic()
+  const { plus, pro } = useFeatures()
+  const { clinic, actor, isOwner } = useClinic()
   const now = useNow()
   const online = useOnlineStatus()
   const navigate = useNavigate()
@@ -76,7 +78,10 @@ export function TodayPage() {
   const dayPayments = useDayPayments(current.date)
   const billByVisit = new Map<string, Bill>()
   for (const b of dayBills ?? []) if (b.kind === 'op' && b.visitId && b.status === 'active') billByVisit.set(b.visitId, b)
-  const collected = collectionByMode((dayPayments ?? []).filter((p) => p.session === session && doctorIdOf(p) === doctorId), 'op')
+  const collected = collectionByMode(
+    (dayPayments ?? []).filter((p) => p.session === session && doctorIdOf(p) === doctorId),
+    'op',
+  )
 
   const giveToken = useGiveToken()
   const [busyPatient, setBusyPatient] = useState<string | null>(null)
@@ -114,8 +119,17 @@ export function TodayPage() {
 
   const status = (v: Visit, s: VisitStatus) => db && void write(setVisitStatus(db, clinic.id, actor, v, s))
   const complaint = (v: Visit, c: string) => db && void write(setVisitComplaint(db, clinic.id, v.id, c))
+  const vitals = (v: Visit, x: Vitals) => db && void write(setVisitDetails(db, clinic.id, v.id, v.complaint, x))
   const card = (v: Visit) => (
-    <QueueCard key={v.id} visit={v} bill={billByVisit.get(v.id)} rx={pro} onStatus={(s) => status(v, s)} onComplaint={(c) => complaint(v, c)} />
+    <QueueCard
+      key={v.id}
+      visit={v}
+      bill={billByVisit.get(v.id)}
+      rx={plus}
+      onStatus={(s) => status(v, s)}
+      onComplaint={(c) => complaint(v, c)}
+      onVitals={(x) => vitals(v, x)}
+    />
   )
 
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
@@ -151,7 +165,9 @@ export function TodayPage() {
       {many && (
         <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-stone-200 p-1" role="radiogroup" aria-label="Doctor">
           {doctors.map((d) => {
-            const waiting = (dayVisits ?? []).filter((v) => v.session === session && doctorIdOf(v) === d.id && v.status === 'waiting').length
+            const waiting = (dayVisits ?? []).filter(
+              (v) => v.session === session && doctorIdOf(v) === d.id && v.status === 'waiting',
+            ).length
             return (
               <button
                 key={d.id}
@@ -185,13 +201,12 @@ export function TodayPage() {
 
       {session !== current.session && (
         <div className="mb-4">
-          <Notice tone="info">
-            You are viewing the {SESSION_LABEL[session].toLowerCase()} session. New tokens will be added to it.
-          </Notice>
+          <Notice tone="info">You are viewing the {SESSION_LABEL[session].toLowerCase()} session. New tokens will be added to it.</Notice>
         </div>
       )}
 
-      {pro && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
+      {plus && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
+      {pro && isOwner && <SalaryDueCard today={current.date} />}
 
       <div className="mb-4">
         <TokenSearch sessionVisits={visits} busyPatientId={busyPatient} onGive={(p) => void give(p)} />
@@ -205,7 +220,13 @@ export function TodayPage() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{given.patientName}</p>
-            <p className="text-sm opacity-90">{given.queued ? 'Saved on this device. Will sync when online.' : many ? `Added to ${doctors.find((d) => d.id === doctorId)?.name}'s queue.` : 'Added to the queue.'}</p>
+            <p className="text-sm opacity-90">
+              {given.queued
+                ? 'Saved on this device. Will sync when online.'
+                : many
+                  ? `Added to ${doctors.find((d) => d.id === doctorId)?.name}'s queue.`
+                  : 'Added to the queue.'}
+            </p>
           </div>
           <button type="button" className="min-h-11 px-2 text-sm underline" onClick={() => setGiven(null)}>
             Dismiss

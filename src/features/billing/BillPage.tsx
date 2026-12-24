@@ -38,7 +38,10 @@ export function BillPage() {
   if (bill === null) {
     return (
       <p className="py-16 text-center">
-        Bill not found. <Link to="/" className="text-brand-700 underline">Back to queue</Link>
+        Bill not found.{' '}
+        <Link to="/" className="text-brand-700 underline">
+          Back to queue
+        </Link>
       </p>
     )
   }
@@ -65,13 +68,16 @@ export function BillPage() {
 
   return (
     <div className="max-w-xl">
-      <Link to={bill.kind === 'pharmacy' ? '/pharmacy' : '/'} className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700">
-        ‹ {bill.kind === 'pharmacy' ? 'Pharmacy' : 'Queue'}
+      <Link
+        to={bill.kind === 'pharmacy' ? '/pharmacy' : bill.kind === 'lab' ? '/lab' : '/'}
+        className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700"
+      >
+        ‹ {bill.kind === 'pharmacy' ? 'Pharmacy' : bill.kind === 'lab' ? 'Lab' : 'Queue'}
       </Link>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold md:text-2xl">
-            {bill.kind === 'pharmacy' ? 'Pharmacy sale' : 'Bill'} {bill.billNo}
+            {bill.kind === 'pharmacy' ? 'Pharmacy sale' : bill.kind === 'lab' ? 'Lab bill' : 'Bill'} {bill.billNo}
           </h1>
           <p className="mt-0.5 text-sm text-stone-600">
             {formatDate(bill.date)} · {SESSION_LABEL[bill.session]} ·{' '}
@@ -107,7 +113,12 @@ export function BillPage() {
             <li key={n} className="flex justify-between gap-3 py-2">
               <span>
                 {i.name}
-                {i.qty > 1 && <span className="text-stone-600"> × {i.qty} @ {formatPaise(i.price)}</span>}
+                {i.qty > 1 && (
+                  <span className="text-stone-600">
+                    {' '}
+                    × {i.qty} @ {formatPaise(i.price)}
+                  </span>
+                )}
               </span>
               <span className="tabular-nums">{formatPaise(i.amount)}</span>
             </li>
@@ -148,16 +159,19 @@ export function BillPage() {
           <div className="space-y-3">
             <ModePicker value={mode} onChange={setMode} />
             <AmountInput label="Amount received" value={amountText} onValue={setAmount} error={check.error} />
-            {mode === 'upi' && upi && !!check.amount && <UpiPayButton payee={upi} amount={check.amount} note={`${bill.billNo} ${clinic.name}`} />}
+            {mode === 'upi' && upi && !!check.amount && (
+              <UpiPayButton payee={upi} amount={check.amount} note={`${bill.billNo} ${clinic.name}`} />
+            )}
             <Button
               full
               busy={busy && cancelling === null}
               disabled={!check.amount}
               onClick={() =>
                 check.amount &&
-                void run(() => receive(bill, { amount: check.amount!, mode }), `${formatPaise(check.amount)} received (${MODE_LABEL[mode]}).`).then(
-                  (ok) => ok && setAmount(null),
-                )
+                void run(
+                  () => receive(bill, { amount: check.amount!, mode }),
+                  `${formatPaise(check.amount)} received (${MODE_LABEL[mode]}).`,
+                ).then((ok) => ok && setAmount(null))
               }
             >
               Receive {check.amount ? formatPaise(check.amount) : ''}
@@ -196,7 +210,9 @@ export function BillPage() {
                     busy={busy}
                     onCancel={() => setCancelling(null)}
                     onConfirm={(reason) =>
-                      void run(() => voidPayment(p, reason), `Payment of ${formatPaise(p.amount)} cancelled.`).then(() => setCancelling(null))
+                      void run(() => voidPayment(p, reason), `Payment of ${formatPaise(p.amount)} cancelled.`).then(() =>
+                        setCancelling(null),
+                      )
                     }
                   />
                 )}
@@ -214,7 +230,9 @@ export function BillPage() {
               confirmLabel="Cancel bill"
               busy={busy}
               onCancel={() => setCancelling(null)}
-              onConfirm={(reason) => void run(() => voidBill(bill, reason), `Bill ${bill.billNo} cancelled.`).then(() => setCancelling(null))}
+              onConfirm={(reason) =>
+                void run(() => voidBill(bill, reason), `Bill ${bill.billNo} cancelled.`).then(() => setCancelling(null))
+              }
             />
           ) : activePayments.length > 0 ? (
             <p className="text-sm text-stone-600">To cancel this bill, cancel its payments first.</p>
