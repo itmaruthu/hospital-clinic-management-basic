@@ -35,7 +35,7 @@ export function PharmacyQueueCard({
           {queue.map(({ visit, rx }, n) => {
             const sale = `/pharmacy/new?patient=${visit.patientId}&visit=${visit.id}`
             return (
-              <li key={visit.id} className="py-3" aria-label={`${n + 1}. ${visit.patientName}`}>
+              <li key={visit.id} data-kbd-item tabIndex={-1} className="py-3" aria-label={`${n + 1}. ${visit.patientName}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold">
@@ -95,6 +95,8 @@ export function PharmacyQueueCard({
                       {rx ? (
                         <Link
                           to={`/pharmacy/new?patient=${visit.patientId}&rx=${rx.visitId}`}
+                          data-kbd-action="m"
+                          aria-keyshortcuts="m"
                           className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
                           aria-label={`Give medicines to ${visit.patientName}`}
                         >
@@ -113,6 +115,8 @@ export function PharmacyQueueCard({
                           )}
                           <Link
                             to={sale}
+                            data-kbd-action={rxOn ? undefined : 'm'}
+                            aria-keyshortcuts={rxOn ? undefined : 'm'}
                             className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 hover:bg-stone-50"
                             aria-label={`Sell medicines to ${visit.patientName} without a prescription`}
                           >

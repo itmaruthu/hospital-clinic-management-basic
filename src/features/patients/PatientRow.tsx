@@ -6,7 +6,7 @@ import { formatLocalPhone } from '../../lib/format'
 export function PatientRow({ patient, to }: { patient: Patient; to?: string }) {
   const summary = patientSummary(patient)
   return (
-    <li>
+    <li data-kbd-item tabIndex={-1}>
       <Link
         to={to ?? `/patients/${patient.id}`}
         className="flex items-center gap-3 px-1 py-3 hover:bg-stone-50 focus-visible:bg-stone-50 md:px-2"

@@ -54,3 +54,9 @@ export const MoreIcon = (p: IconProps) => (
     <circle cx="19" cy="12" r="1.2" />
   </svg>
 )
+export const LabIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" />
+    <path d="M7.5 15h9" />
+  </svg>
+)

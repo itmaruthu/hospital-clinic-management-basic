@@ -9,14 +9,25 @@ import { usePatientSearch } from '../patients/usePatientSearch'
 import { recentFromVisits, WALK_IN_CUSTOMER, type Customer } from './customer'
 
 /** Choose who is buying: one of today's OP patients, any patient by search, or a walk-in. */
-export function CustomerPicker({ todayVisits, onPick }: { todayVisits: Visit[]; onPick: (c: Customer) => void }) {
+export function CustomerPicker({
+  todayVisits,
+  onPick,
+  title = 'Who is buying?',
+  walkIn = true,
+}: {
+  todayVisits: Visit[]
+  onPick: (c: Customer) => void
+  title?: string
+  /** Offer a walk-in customer without a patient record. */
+  walkIn?: boolean
+}) {
   const online = useOnlineStatus()
   const [text, setText] = useState('')
   const { list, searching } = usePatientSearch(text)
   const recent = recentFromVisits(todayVisits)
 
   return (
-    <Card title="Who is buying?">
+    <Card title={title}>
       {recent.length > 0 && (
         <div className="mb-4">
           <p className="mb-2 text-sm text-stone-600">Today's OP patients</p>
@@ -79,11 +90,13 @@ export function CustomerPicker({ todayVisits, onPick }: { todayVisits: Visit[]; 
         </ul>
       )}
 
-      <div className="mt-4 border-t border-stone-100 pt-4">
-        <Button variant="secondary" full onClick={() => onPick(WALK_IN_CUSTOMER)}>
-          Walk-in customer (pays in full)
-        </Button>
-      </div>
+      {walkIn && (
+        <div className="mt-4 border-t border-stone-100 pt-4">
+          <Button variant="secondary" full onClick={() => onPick(WALK_IN_CUSTOMER)}>
+            Walk-in customer (pays in full)
+          </Button>
+        </div>
+      )}
     </Card>
   )
 }

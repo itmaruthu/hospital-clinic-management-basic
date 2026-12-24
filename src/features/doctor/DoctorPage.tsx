@@ -19,6 +19,8 @@ import { useFeatures } from '../plan/useFeatures'
 import { useDoctorChoice } from '../queue/useDoctors'
 import { useDayVisits } from '../queue/useVisits'
 import { useDayRx } from '../rx/useRx'
+import { useDayLabOrders, useLabOn } from '../lab/useLab'
+import { orderProgress, type LabOrder } from '../../domain/lab'
 
 /**
  * The doctor's own screen: today's patients for one doctor, with the reason for visit and
@@ -37,6 +39,8 @@ export function DoctorPage() {
   const dayVisits = useDayVisits(current.date)
   const dayRx = useDayRx(current.date, plus)
   const dayBills = useDayBills(current.date)
+  const labOn = useLabOn()
+  const dayLab = useDayLabOrders(current.date, labOn)
   const [error, setError] = useState('')
 
   const mine = (dayVisits ?? []).filter((v) => v.session === session && doctorIdOf(v) === doctorId && v.status !== 'cancelled')
@@ -50,6 +54,8 @@ export function DoctorPage() {
     (dayBills ?? []).filter((b) => b.kind === 'pharmacy' && b.status === 'active' && b.visitId).map((b) => b.visitId),
   )
   const doctor = doctors.find((d) => d.id === doctorId)
+  const labFor = (v: Visit) =>
+    (dayLab ?? []).filter((o) => o.status !== 'cancelled' && (o.visitId === v.id || (!o.visitId && o.patientId === v.patientId)))
 
   async function status(v: Visit, s: VisitStatus) {
     if (!db) return
@@ -68,6 +74,8 @@ export function DoctorPage() {
       rx={rxByVisit.get(v.id)}
       rxOn={plus}
       medsGiven={medsGiven.has(v.id)}
+      labOn={labOn}
+      lab={labFor(v)}
       onStatus={(s) => void status(v, s)}
     />
   )
@@ -151,12 +159,16 @@ function DoctorPatientCard({
   rx,
   rxOn,
   medsGiven,
+  labOn,
+  lab,
   onStatus,
 }: {
   visit: Visit
   rx?: Prescription
   rxOn: boolean
   medsGiven: boolean
+  labOn: boolean
+  lab: LabOrder[]
   onStatus: (s: VisitStatus) => void
 }) {
   const summary = patientSummary({ dob: visit.patientDob, gender: visit.patientGender })
@@ -164,6 +176,8 @@ function DoctorPatientCard({
   const done = visit.status === 'done'
   return (
     <li
+      data-kbd-item
+      tabIndex={-1}
       className={`rounded-lg border border-stone-200 p-3 md:p-4 ${done ? 'bg-stone-50' : 'bg-white'}`}
       aria-label={`Token ${visit.token}, ${visit.patientName}`}
     >
@@ -193,6 +207,17 @@ function DoctorPatientCard({
               {medsGiven ? 'Medicines given' : visit.pharmacy === 'skipped' ? 'Not buying medicines here' : 'Sent to pharmacy'}
             </p>
           )}
+          {lab.map((o) => (
+            <p key={o.id} className="mt-1 text-sm">
+              <Link to={`/lab/${o.id}`} className="font-medium text-brand-700 hover:underline">
+                Lab {o.orderNo}
+              </Link>
+              : {o.confidential ? 'Confidential test' : o.tests.map((t) => t.name).join(', ')} ·{' '}
+              <span className={orderProgress(o) === 'waiting' ? 'text-stone-600' : 'font-semibold text-emerald-800'}>
+                {LAB_PROGRESS[orderProgress(o)]}
+              </span>
+            </p>
+          ))}
           <Link
             to={`/patients/${visit.patientId}`}
             className="mt-1 inline-flex min-h-8 items-center text-sm font-medium text-brand-700 hover:underline"
@@ -202,17 +227,34 @@ function DoctorPatientCard({
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-        {rxOn && (
-          <Link
-            to={`/visits/${visit.id}/rx?from=doctor`}
-            className="mr-auto inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-50"
-            aria-label={`${rx ? 'Prescription for' : 'Write prescription for'} ${visit.patientName}`}
-          >
-            {rx ? 'Prescription ✓' : 'Write prescription'}
-          </Link>
+        {(rxOn || labOn) && (
+          <span className="mr-auto flex flex-wrap gap-2">
+            {rxOn && (
+              <Link
+                to={`/visits/${visit.id}/rx?from=doctor`}
+                data-kbd-action="w"
+                aria-keyshortcuts="w"
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                aria-label={`${rx ? 'Prescription for' : 'Write prescription for'} ${visit.patientName}`}
+              >
+                {rx ? 'Prescription ✓' : 'Write prescription'}
+              </Link>
+            )}
+            {labOn && (
+              <Link
+                to={`/lab/new?patient=${visit.patientId}&visit=${visit.id}`}
+                data-kbd-action="l"
+                aria-keyshortcuts="l"
+                className={`inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-50`}
+                aria-label={`Order lab tests for ${visit.patientName}`}
+              >
+                Order lab tests
+              </Link>
+            )}
+          </span>
         )}
         {visit.status === 'waiting' && (
-          <Button variant="secondary" compact onClick={() => onStatus('with_doctor')}>
+          <Button variant="secondary" compact data-kbd-action="c" aria-keyshortcuts="c" onClick={() => onStatus('with_doctor')}>
             Call in
           </Button>
         )}
@@ -222,7 +264,13 @@ function DoctorPatientCard({
           </Button>
         )}
         {!done ? (
-          <Button compact onClick={() => onStatus('done')} aria-label={`Consultation done for ${visit.patientName}`}>
+          <Button
+            compact
+            data-kbd-action="d"
+            aria-keyshortcuts="d"
+            onClick={() => onStatus('done')}
+            aria-label={`Consultation done for ${visit.patientName}`}
+          >
             Consultation done
           </Button>
         ) : (
@@ -236,3 +284,5 @@ function DoctorPatientCard({
     </li>
   )
 }
+
+const LAB_PROGRESS = { waiting: 'In the lab', ready: 'Results ready to check', done: 'Report ready', cancelled: 'Cancelled' }

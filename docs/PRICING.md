@@ -19,6 +19,8 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 | Full backup download any time | — | — | ✓ |
 | More than one doctor: own queue and token numbers, split in reports | — | — | ✓ |
 | Patient self-token: waiting-room QR, token on the patient's phone | — | — | ✓ |
+| Lab: tests and prices, results with High/Low flags, doctor verification, report on WhatsApp | — | — | ✓ |
+| Staff attendance and payroll: advances, payslips, salary booked as an expense | — | — | ✓ |
 | Help moving notebook records in | — | — | ✓ |
 | Priority WhatsApp support | — | — | ✓ |
 

@@ -53,7 +53,7 @@ Sources: [Code on Wages (Central) Rules 2026](https://www.praansconsultech.com/l
 | Advances | Ignore / record and recover | **Record and recover.** An advance is booked as a salary expense on the day it's given. The payslip deducts it, and pay day books the rest. The month's expense then equals gross pay, with no double counting. |
 | Paying salary | Just a slip / slip plus expense | **"Mark paid" creates the salary expense in the same save.** Reports and profit then include salaries without a second entry. |
 | Privacy | Everyone sees salaries / owner only | **Salary, pay terms, advances and payslips are visible to the owner only.** A staff member with a linked login sees **their own** payslips. Names and attendance are visible to the desk, so they can mark the register. |
-| Changing the past | Free / lock | **Staff can mark today and yesterday. The owner can mark any day of a month that's still open.** Paying a month locks that person's attendance for it. |
+| Changing the past | Free / lock | **Staff can mark today and yesterday. The owner can mark any day of a month that's still open.** The payslip keeps the figures it was paid on, so a later attendance change never alters a paid payslip; to pay again, cancel the payslip (with a reason). |
 
 ### What gets built
 1. **More → Staff register**: name, job (Receptionist, Nurse, Pharmacist, Lab technician, Helper /
@@ -68,7 +68,7 @@ Sources: [Code on Wages (Central) Rules 2026](https://www.praansconsultech.com/l
    - Payable days, gross pay, deduction for unpaid absences, advance recovered, PT or other deductions,
      bonus or incentive, and net pay.
    - The owner can adjust a figure, and must give a reason.
-   - **Mark paid** (cash / UPI / bank) creates the salary expense and locks the month for that person.
+   - **Mark paid** (cash / UPI / bank) creates the salary expense and saves the payslip with the figures it was paid on.
    - **Print / WhatsApp payslip** (Form V contents: employer, name, job, month, days, gross, each
      deduction, net, date paid).
 4. **Advances**: give an advance and see what's outstanding. It's recovered on the next payslip, fully or
@@ -77,7 +77,7 @@ Sources: [Code on Wages (Central) Rules 2026](https://www.praansconsultech.com/l
    "Arun left on 3 Dec: final pay due by 5 Dec".
 6. **Security rules**: `staff` (members read, owner writes), `staffPay`, `advances`, `payslips`
    (owner only, plus a person's own payslips), `attendance/{date}` (owner, or the desk when allowed;
-   desk only for today and yesterday; locked once paid). Paying writes the payslip and the expense in one batch,
+   desk only for today and yesterday; a paid payslip keeps its own figures). Paying writes the payslip and the expense in one batch,
    and the rules check that they match.
 
 **Plan:** Pro.
@@ -140,8 +140,8 @@ Desktop reception staff type fast and don't want to use the mouse. The rules fol
 
 | Where | Keys |
 |---|---|
-| Anywhere | `?` show all shortcuts · `/` jump to the page's search box · `n` new patient · `g` then `t` Today, `d` Doctor, `p` Patients, `h` Pharmacy, `l` Lab, `r` Reports, `e` Expenses, `s` Staff, `m` More · `Esc` close a dialog or editor |
-| Lists (Today, Doctor, pharmacy queue, lab queue) | `j` / `k` or `↓` / `↑` move between patients · `Enter` open · on Today `c` call in, `d` done, `b` bill · on Doctor `c` call in, `w` write prescription, `d` consultation done · pharmacy `g` give medicines |
+| Anywhere | `?` show all shortcuts · `/` jump to the page's search box · `n` new patient · `g` then `t` Today, `d` Doctor, `p` Patients, `h` Pharmacy, `l` Lab, `r` Reports, `e` Expenses, `u` Dues, `s` Staff, `m` More · `Esc` close a dialog or editor |
+| Lists (Today, Doctor, pharmacy queue, lab queue) | `j` / `k` or `↓` / `↑` move between patients · `Enter` open · on Today `c` call in, `d` done, `b` bill · on Doctor `c` call in, `w` write prescription, `d` consultation done · pharmacy queue `m` give medicines (`g` is kept for go-to) · `Enter` opens a row · Doctor `l` order lab tests |
 | Forms | `Ctrl`+`Enter` (`⌘`+`Enter` on Mac) save · after a failed save, focus jumps to the first wrong field |
 | Always | "Skip to main content" link; visible focus ring; dialogs keep focus inside and return it when closed; after changing page, focus moves to the page heading |
 
@@ -157,3 +157,19 @@ screenshots, and is shown before pushing.
 ## Decisions (agreed 24 Dec 2026)
 - Staff register, attendance, payroll, advances and payslips: **Pro**.
 - With the lab on, the phone menu is Today · Doctor · Patients · Pharmacy · Lab · More, and **Reports moves into More**.
+
+## What was built (24 Dec 2026)
+- **Staff and payroll (Pro):** staff register (with or without an app login), daily attendance (desk: today and
+  yesterday, if the owner allows; owner: any day), "I'm here" check-in, month calendar, pay terms (monthly with free
+  leave days, or daily wage), advances, payroll worked out from attendance, "Mark paid" books the salary expense
+  with the payslip, payslip print and WhatsApp, staff see their own payslips, cancel with reason, reminder on Today
+  for salaries due by the 7th and final pay for leavers.
+- **Lab (Pro):** about 45 common tests with typical adult ranges, editable prices and own ranges, own tests; lab
+  orders from the Doctor screen, a patient page or the lab desk; lab bill (LB-0001) with the same number as the order;
+  steps To collect → Results to enter → To verify → Report ready → Given; outside lab; automatic H / L / abnormal and
+  critical warnings; verification by the owner or a doctor's login; corrections need a reason and are verified
+  again; report print and WhatsApp; HIV needs recorded consent and only the owner and doctors see its result;
+  cancelling the lab bill cancels the order; lab money in Reports and the Excel download.
+  Child-specific ranges are not built in: the clinic can set its own ranges.
+- **Keyboard:** as in the table above, plus "Skip to main content", focus to the page heading after changing screens,
+  focus to the first wrong box after a failed save, and an off switch in More (remembered per computer).

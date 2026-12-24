@@ -105,6 +105,7 @@ service cloud.firestore {
         && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
         && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool)
         && (!('staffCanMarkAttendance' in d) || d.staffCanMarkAttendance is bool)
+        && (!('labOn' in d) || d.labOn is bool)
         && (!('doctors' in d) || (d.doctors is list && d.doctors.size() <= 8));
     }
 
@@ -237,6 +238,104 @@ service cloud.firestore {
         && (plan.status == 'trial' || plan.get('tier', 'basic') == 'pro');
     }
 
+    // ---------- lab (Pro) ----------
+    function labOrderPath(clinicId, id) {
+      return /databases/$(database)/documents/clinics/$(clinicId)/labOrders/$(id);
+    }
+
+    // The owner and doctors' logins verify results and see confidential ones.
+    function canVerifyLab(clinicId) {
+      return isOwner(clinicId) || (isMember(clinicId) && get(memberPath(clinicId)).data.get('doctorId', '') != '');
+    }
+
+    function optionalNumber(m, k) {
+      return !(k in m) || m[k] is number;
+    }
+
+    function validLabTest(d, code) {
+      return d.keys().hasOnly(['code', 'price', 'active', 'ranges', 'custom'])
+        && d.code == code && code.matches('^[a-z0-9-]{1,30}$')
+        && isPaise(d.price) && d.price <= 10000000
+        && d.active is bool
+        && (!('ranges' in d) || (d.ranges is map && d.ranges.size() <= 20))
+        && (!('custom' in d) || (code.matches('^own-.*')
+            && d.custom is map
+            && d.custom.keys().hasOnly(['name', 'sample', 'kind', 'unit', 'low', 'high'])
+            && isShortText(d.custom.name, 80)
+            && d.custom.sample in ['Blood', 'Urine', 'Stool', 'Sputum', 'Swab', 'Other']
+            && d.custom.kind in ['number', 'choice', 'text']
+            && d.custom.unit is string && d.custom.unit.size() <= 20
+            && optionalNumber(d.custom, 'low') && optionalNumber(d.custom, 'high')));
+    }
+
+    function validLabOrder(d) {
+      return d.keys().hasOnly(['orderNo', 'patientId', 'patientName', 'patientCode', 'patientPhone', 'patientSex', 'patientAge',
+                               'visitId', 'doctorName', 'date', 'codes', 'tests', 'total', 'outsideLab', 'status', 'confidential', 'consent',
+                               'collectedAt', 'collectedByName', 'enteredAt', 'enteredByName', 'verifiedAt', 'verifiedByName',
+                               'givenAt', 'amendReason', 'cancelReason', 'createdAt', 'createdBy', 'createdByName', 'updatedAt'])
+        && d.orderNo is string && d.orderNo.matches('^LB-[0-9]{4,}$')
+        && d.patientId is string && d.patientId != ''
+        && isShortText(d.patientName, 80)
+        && d.patientCode is string && d.patientPhone is string && d.patientPhone.size() <= 20
+        && d.patientSex in ['male', 'female', 'other', '']
+        && d.patientAge is string && d.patientAge.size() <= 20
+        && (d.visitId == null || d.visitId is string)
+        && d.doctorName is string && d.doctorName.size() <= 80
+        && isDate(d.date)
+        && d.codes is list && d.codes.size() >= 1 && d.codes.size() <= 20
+        && d.tests is list && d.tests.size() == d.codes.size()
+        && isPaise(d.total)
+        && d.outsideLab is string && d.outsideLab.size() <= 80
+        && d.status in ['ordered', 'collected', 'ready', 'verified', 'given', 'cancelled']
+        && d.confidential is bool && d.consent is bool;
+    }
+
+    // Each step of an order, by who may take it. Only the fields of that step change.
+    function labStep(clinicId, id, before, after) {
+      let changed = after.diff(before).affectedKeys();
+      let me = get(memberPath(clinicId)).data.name;
+      let privateOk = before.confidential == false || canVerifyLab(clinicId);
+      return (
+          // sample collected (or sent to an outside lab)
+          before.status == 'ordered' && after.status == 'collected'
+            && changed.hasOnly(['status', 'collectedAt', 'collectedByName', 'outsideLab', 'updatedAt'])
+            && after.collectedAt == request.time && after.collectedByName == me
+        ) || (
+          // results entered or changed before verifying, saved with the results
+          before.status in ['ordered', 'collected', 'ready'] && after.status == 'ready'
+            && changed.hasOnly(['status', 'enteredAt', 'enteredByName', 'updatedAt'])
+            && after.enteredAt == request.time && after.enteredByName == me
+            && existsAfter(/databases/$(database)/documents/clinics/$(clinicId)/labResults/$(id))
+            && privateOk
+        ) || (
+          // verified by the owner or a doctor
+          before.status == 'ready' && after.status == 'verified'
+            && changed.hasOnly(['status', 'verifiedAt', 'verifiedByName', 'updatedAt'])
+            && after.verifiedAt == request.time && after.verifiedByName == me
+            && canVerifyLab(clinicId)
+        ) || (
+          // report given to the patient
+          before.status == 'verified' && after.status == 'given'
+            && changed.hasOnly(['status', 'givenAt', 'updatedAt'])
+            && after.givenAt == request.time
+        ) || (
+          // a verified result corrected: back to "results entered", with the reason, to be verified again
+          before.status in ['verified', 'given'] && after.status == 'ready'
+            && changed.hasOnly(['status', 'amendReason', 'enteredAt', 'enteredByName', 'verifiedAt', 'verifiedByName', 'updatedAt'])
+            && isShortText(after.amendReason, 200)
+            && after.enteredAt == request.time && after.enteredByName == me
+            && !('verifiedAt' in after) && !('verifiedByName' in after)
+            && existsAfter(/databases/$(database)/documents/clinics/$(clinicId)/labResults/$(id))
+            && privateOk
+        ) || (
+          // cancelled together with its bill
+          before.status != 'cancelled' && after.status == 'cancelled'
+            && changed.hasOnly(['status', 'cancelReason', 'updatedAt'])
+            && isShortText(after.cancelReason, 200)
+            && getAfter(billPath(clinicId, id)).data.status == 'cancelled'
+        );
+    }
+
     // ---------- staff register and attendance (Pro) ----------
     function employeePath(clinicId, id) {
       return /databases/$(database)/documents/clinics/$(clinicId)/employees/$(id);
@@ -358,10 +457,10 @@ service cloud.firestore {
                                'date', 'session', 'items', 'subtotal', 'discount', 'discountReason', 'total', 'paid', 'open',
                                'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
                                'createdAt', 'createdBy', 'updatedAt'])
-        && d.kind in ['op', 'pharmacy']
+        && d.kind in ['op', 'pharmacy', 'lab']
         && d.billNo is string
         && isOptionalText(d, 'doctorId', 20)
-        && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : '^PH-[0-9]{4,}$')
+        && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : d.kind == 'pharmacy' ? '^PH-[0-9]{4,}$' : '^LB-[0-9]{4,}$')
         && (d.visitId == null || d.visitId is string)
         && d.patientId is string
         && isShortText(d.patientName, 80)
@@ -386,7 +485,7 @@ service cloud.firestore {
                                'createdAt', 'createdBy'])
         && d.billId is string
         && d.billNo is string
-        && d.billKind in ['op', 'pharmacy']
+        && d.billKind in ['op', 'pharmacy', 'lab']
         && isOptionalText(d, 'doctorId', 20)
         && d.patientId is string
         && isShortText(d.patientName, 80)
@@ -570,6 +669,10 @@ service cloud.firestore {
           && (request.resource.data.get('stockTracking', false) != true
               || resource.data.get('stockTracking', false) == true
               || stockAllowed(clinicId))
+          // Turning on the lab menu is a Pro feature.
+          && (request.resource.data.get('labOn', false) != true
+              || resource.data.get('labOn', false) == true
+              || proAllowed(clinicId))
           // Adding doctors is a Pro feature (removing them is always allowed).
           && (!('doctors' in request.resource.data.diff(resource.data).affectedKeys())
               || request.resource.data.doctors.size() == 0
@@ -680,6 +783,11 @@ service cloud.firestore {
           && validBill(request.resource.data)
           && request.resource.data.status == 'active'
           && moneyDateOk(request.resource.data.date)
+          // Lab bills are Pro, and are made with their lab order (same id, same number).
+          && (request.resource.data.kind != 'lab'
+              || (proAllowed(clinicId)
+                  && existsAfter(labOrderPath(clinicId, billId))
+                  && getAfter(labOrderPath(clinicId, billId)).data.orderNo == request.resource.data.billNo))
           // A discount needs a reason, so it shows up in the day close with why it was given.
           && (request.resource.data.discount == 0 || isShortText(request.resource.data.get('discountReason', ''), 120))
           && (
@@ -974,6 +1082,58 @@ service cloud.firestore {
           && request.resource.data.get('updatedByName', '') == get(memberPath(clinicId)).data.name
           && request.resource.data.updatedAt == request.time
           && request.time < resource.data.createdAt + duration.value(24, 'h');
+        allow delete: if false;
+      }
+
+      // ---------- lab (Pro) ----------
+      // The clinic's price list: one document per test code.
+      match /labTests/{code} {
+        allow read: if isMember(clinicId);
+        allow create, update: if isOwner(clinicId) && proAllowed(clinicId)
+          && validLabTest(request.resource.data, code);
+        allow delete: if false;
+      }
+
+      // Lab orders share their id and number with their lab bill.
+      match /labOrders/{orderId} {
+        allow read: if isMember(clinicId);
+        allow create: if canWrite(clinicId) && proAllowed(clinicId)
+          && validLabOrder(request.resource.data)
+          && request.resource.data.status == 'ordered'
+          && moneyDateOk(request.resource.data.date)
+          && existsAfter(billPath(clinicId, orderId))
+          && getAfter(billPath(clinicId, orderId)).data.kind == 'lab'
+          && getAfter(billPath(clinicId, orderId)).data.billNo == request.resource.data.orderNo
+          && getAfter(billPath(clinicId, orderId)).data.patientId == request.resource.data.patientId
+          && getAfter(billPath(clinicId, orderId)).data.total == request.resource.data.total
+          // HIV testing needs informed consent (HIV and AIDS Act, 2017), and its result is kept private.
+          && (!('hiv' in request.resource.data.codes) || request.resource.data.confidential == true)
+          && (request.resource.data.confidential == false || request.resource.data.consent == true)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canWrite(clinicId) && proAllowed(clinicId)
+          && validLabOrder(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && labStep(clinicId, orderId, resource.data, request.resource.data);
+        allow delete: if false;
+      }
+
+      // Results, apart from the order so a confidential result can be kept from the desk.
+      // Written only together with "results entered" (or a correction) on the order.
+      match /labResults/{orderId} {
+        allow read: if isMember(clinicId)
+          && (get(labOrderPath(clinicId, orderId)).data.confidential == false || canVerifyLab(clinicId));
+        allow create, update: if canWrite(clinicId) && proAllowed(clinicId)
+          && request.resource.data.keys().hasOnly(['results', 'comment', 'updatedAt', 'updatedByName'])
+          && request.resource.data.results is map && request.resource.data.results.size() <= 20
+          && request.resource.data.comment is string && request.resource.data.comment.size() <= 500
+          && request.resource.data.updatedByName == get(memberPath(clinicId)).data.name
+          && request.resource.data.updatedAt == request.time
+          && getAfter(labOrderPath(clinicId, orderId)).data.status == 'ready'
+          && getAfter(labOrderPath(clinicId, orderId)).data.enteredAt == request.time
+          && (getAfter(labOrderPath(clinicId, orderId)).data.confidential == false || canVerifyLab(clinicId));
         allow delete: if false;
       }
 

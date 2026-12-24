@@ -142,7 +142,7 @@ function EmployeeDetails({ e }: { e: Employee }) {
           </div>
         }
       >
-        <div className="grid grid-cols-7 gap-1 text-center text-xs" role="table" aria-label={`Attendance for ${monthLabel(month)}`}>
+        <div className="grid grid-cols-7 gap-1 text-center text-xs" role="list" aria-label={`Attendance for ${monthLabel(month)}`}>
           {WEEKDAYS.map((d) => (
             <div key={d} className="py-1 font-medium text-stone-600" aria-hidden>
               {d.slice(0, 2)}
@@ -155,7 +155,7 @@ function EmployeeDetails({ e }: { e: Employee }) {
             const date = dateIn(month, i + 1)
             if (date > today || !employedOn(e, date)) {
               return (
-                <div key={date} className="rounded-md py-2 text-stone-300" aria-hidden>
+                <div key={date} className="rounded-md py-2 text-stone-500" aria-hidden>
                   {i + 1}
                 </div>
               )
@@ -165,7 +165,7 @@ function EmployeeDetails({ e }: { e: Employee }) {
             return (
               <div
                 key={date}
-                role="cell"
+                role="listitem"
                 aria-label={`${i + 1}: ${unmarked ? 'not marked' : DAY_LABEL[s.code]}`}
                 title={unmarked ? 'Not marked (counts as present)' : DAY_LABEL[s.code]}
                 className={`rounded-md py-1.5 ring-1 ${unmarked ? 'bg-white text-stone-600 ring-stone-200' : DAY_TONE[s.code]}`}

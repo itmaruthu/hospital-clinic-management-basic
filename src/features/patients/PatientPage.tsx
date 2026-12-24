@@ -10,6 +10,7 @@ import { PatientVisits } from '../queue/PatientVisits'
 import { usePatient } from './usePatient'
 import { useFeatures } from '../plan/useFeatures'
 import { RxHistory } from '../rx/RxHistory'
+import { PatientLab } from '../lab/PatientLab'
 import { usePatientRx } from '../rx/useRx'
 
 export function PatientPage() {
@@ -91,6 +92,7 @@ export function PatientPage() {
 
       {plus && <RxHistory list={rxList ?? []} empty={rxList === undefined ? 'Loading…' : undefined} />}
 
+      <PatientLab patientId={patient.id} />
       <PatientBills patientId={patient.id} />
 
       <PatientVisits patient={patient} />

@@ -55,7 +55,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
   }
 
   return (
-    <li className={`rounded-lg border border-stone-200 bg-white p-3 md:p-4 ${muted ? 'bg-stone-50' : ''}`}>
+    <li data-kbd-item tabIndex={-1} className={`rounded-lg border border-stone-200 bg-white p-3 md:p-4 ${muted ? 'bg-stone-50' : ''}`}>
       <div className="flex items-start gap-3">
         <div
           className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-bold tabular-nums ${TOKEN_STYLE[visit.status]}`}
@@ -196,6 +196,8 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
             {!bill && visit.status !== 'cancelled' && (
               <Link
                 to={`/bill/new?visit=${visit.id}`}
+                data-kbd-action="b"
+                aria-keyshortcuts="b"
                 className={`mr-auto inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold ${
                   visit.status === 'done'
                     ? 'bg-brand-700 text-white hover:bg-brand-800'
@@ -215,10 +217,10 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
             )}
             {visit.status === 'waiting' ? (
               <>
-                <Button variant="secondary" compact onClick={() => onStatus('done')}>
+                <Button variant="secondary" compact data-kbd-action="d" aria-keyshortcuts="d" onClick={() => onStatus('done')}>
                   Mark done
                 </Button>
-                <Button compact onClick={() => onStatus('with_doctor')}>
+                <Button compact data-kbd-action="c" aria-keyshortcuts="c" onClick={() => onStatus('with_doctor')}>
                   Call in
                 </Button>
               </>
@@ -227,7 +229,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
                 <Button variant="secondary" compact onClick={() => onStatus('waiting')}>
                   Back to waiting
                 </Button>
-                <Button compact onClick={() => onStatus('done')}>
+                <Button compact data-kbd-action="d" aria-keyshortcuts="d" onClick={() => onStatus('done')}>
                   Mark done
                 </Button>
               </>

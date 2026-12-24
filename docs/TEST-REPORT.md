@@ -1,5 +1,38 @@
 # Test report
 
+## Release 2: staff and payroll, lab, keyboard (24 Dec 2026)
+
+Plan and analysis: [STAFF-LAB-KEYBOARD-PLAN.md](STAFF-LAB-KEYBOARD-PLAN.md). Run against the Firebase emulators and the local app.
+
+| Suite | Command | Result |
+|---|---|---|
+| Unit and component | `npx vitest run` | **232 passed** (new: staff 21, lab 11, shortcuts 8) |
+| Security rules | `npm run test:rules` | 13 files, **102 passed** (new: staff 12, lab 7) |
+| Cloud Functions | `npm run test:functions` | **4 passed** |
+| Type check, lint | `npx tsc -b`, `npm run lint` | clean, 0 warnings |
+| Production build | `npx vite build` | built |
+| Browser: staff and payroll (new) | `staff.e2e.cjs` | **27 checks passed** |
+| Browser: lab (new) | `lab.e2e.cjs` | **30 checks passed** |
+| Browser: keyboard (new) | `keyboard.e2e.cjs` | **17 checks passed** |
+| Browser: all earlier suites and offline | every other `tests/e2e/*.e2e.cjs` | all passed |
+| Accessibility (axe, WCAG 2.2 AA) | 18 new screens, phone and desktop | 0 issues after fixes |
+
+### Defects found and fixed during testing
+
+| # | Found by | Problem | Fix |
+|---|---|---|---|
+| 1 | Browser test | Lab results: an error stayed under a box after it was filled, and hid the High/Low warning | Error clears as soon as the box is changed |
+| 2 | Browser test | Lab order: the "Results saved" message vanished because the screen reloaded while fetching results | Screen stays in place while results load |
+| 3 | Browser test | Keyboard: a patient lost focus when moving from Waiting to With doctor, so the next key did nothing | Every list row can always take focus |
+| 4 | Axe | Staff month calendar used table roles without rows; future days were too faint to read | Calendar is a list of days; future days darker |
+| 5 | Screenshot review | Phone Lab list: cards ran off the right edge with long test names | Cards can shrink; long names end with "…" |
+| 6 | Screenshot review | A black box showed round the page heading after changing screens | Heading still gets focus for screen readers, with no box |
+| 7 | Browser test | An older test still opened "More → Staff" for app logins (now "App logins") | Test updated |
+
+---
+
+## Release 1
+
 Release: new-patient readings and token in one step, Doctor screen, pharmacy queue, expiry
 date, expense dropdown, specialisation list, and prescriptions / expiry / reminders moved to Plus.
 Test plan: [TEST-PLAN.md](TEST-PLAN.md). Run on 24 Dec 2026 against the Firebase emulators

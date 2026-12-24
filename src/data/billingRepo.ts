@@ -17,9 +17,19 @@ import {
   where,
   writeBatch,
   type Firestore,
+  type WriteBatch,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { billCounterId, formatBillNo, type Bill, type BillKind, type BillTotals, type Paise, type Payment, type PaymentMode } from '../domain/billing'
+import {
+  billCounterId,
+  formatBillNo,
+  type Bill,
+  type BillKind,
+  type BillTotals,
+  type Paise,
+  type Payment,
+  type PaymentMode,
+} from '../domain/billing'
 import type { Service } from '../domain/types'
 import type { SessionKey } from '../lib/session'
 import { cancelAuditId, moneySummary } from '../domain/audit'
@@ -63,6 +73,8 @@ export async function createBill(
   online: boolean,
   /** Who is selling, when sold medicines come off the stock list. */
   stockBy?: Actor,
+  /** Writes made with the bill, in the same batch (a lab order uses the bill's id and number). */
+  extra?: (batch: WriteBatch, billId: string, billNo: string) => void,
 ): Promise<SavedBill> {
   const counter = billCounterId(target.kind)
   const billNo = formatBillNo(await nextCounterValue(db, clinicId, counter, online), target.kind)
@@ -95,6 +107,7 @@ export async function createBill(
   }
   bumpCounter(batch, db, clinicId, counter)
   if (stockBy) stockOutInBatch(batch, db, clinicId, stockBy, { id: billRef.id, billNo, items: totals.items }, key.date)
+  extra?.(batch, billRef.id, billNo)
   return { id: billRef.id, billNo, committed: batch.commit() }
 }
 
@@ -153,8 +166,17 @@ export function cancelPayment(db: Firestore, clinicId: string, by: Actor, paymen
     updatedAt: serverTimestamp(),
   })
   logInBatch(
-    batch, db, clinicId, by,
-    { action: 'payment.cancel', refId: payment.id, amount: payment.amount, reason: reason.trim(), summary: moneySummary(`${payment.billNo} payment`, payment.patientName) },
+    batch,
+    db,
+    clinicId,
+    by,
+    {
+      action: 'payment.cancel',
+      refId: payment.id,
+      amount: payment.amount,
+      reason: reason.trim(),
+      summary: moneySummary(`${payment.billNo} payment`, payment.patientName),
+    },
     cancelAuditId('payment', payment.id),
   )
   return batch.commit()
@@ -165,7 +187,7 @@ export function cancelBill(
   db: Firestore,
   clinicId: string,
   by: Actor,
-  bill: Pick<Bill, 'id' | 'billNo' | 'total' | 'patientName' | 'items'>,
+  bill: Pick<Bill, 'id' | 'billNo' | 'total' | 'patientName' | 'items'> & { kind?: BillKind },
   reason: string,
   date: string,
   /** Put sold medicines back in stock (only while the plan has stock tracking). */
@@ -181,11 +203,28 @@ export function cancelBill(
     updatedAt: serverTimestamp(),
   })
   logInBatch(
-    batch, db, clinicId, by,
-    { action: 'bill.cancel', refId: bill.id, amount: bill.total, reason: reason.trim(), summary: moneySummary(bill.billNo, bill.patientName) },
+    batch,
+    db,
+    clinicId,
+    by,
+    {
+      action: 'bill.cancel',
+      refId: bill.id,
+      amount: bill.total,
+      reason: reason.trim(),
+      summary: moneySummary(bill.billNo, bill.patientName),
+    },
     cancelAuditId('bill', bill.id),
   )
   if (restock) stockBackInBatch(batch, db, clinicId, by, bill, date)
+  // A lab bill's order (same id) is cancelled with it.
+  if (bill.kind === 'lab') {
+    batch.update(doc(db, 'clinics', clinicId, 'labOrders', bill.id), {
+      status: 'cancelled',
+      cancelReason: reason.trim(),
+      updatedAt: serverTimestamp(),
+    })
+  }
   return batch.commit()
 }
 
@@ -194,40 +233,101 @@ export function cancelBill(
 const toBill = (id: string, d: Record<string, unknown>) => ({ id, ...d }) as Bill
 const toPayment = (id: string, d: Record<string, unknown>) => ({ id, ...d }) as Payment
 
-export function watchBill(db: Firestore, clinicId: string, id: string, cb: (b: Bill | null) => void, onError?: (e: Error) => void): Unsubscribe {
+export function watchBill(
+  db: Firestore,
+  clinicId: string,
+  id: string,
+  cb: (b: Bill | null) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
   return onSnapshot(doc(billsCol(db, clinicId), id), (s) => cb(s.exists() ? toBill(s.id, s.data()) : null), onError)
 }
 
-export function watchBillPayments(db: Firestore, clinicId: string, billId: string, cb: (p: Payment[]) => void, onError?: (e: Error) => void): Unsubscribe {
+export function watchBillPayments(
+  db: Firestore,
+  clinicId: string,
+  billId: string,
+  cb: (p: Payment[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
   return onSnapshot(
     query(paymentsCol(db, clinicId), where('billId', '==', billId)),
-    (s) => cb(s.docs.map((d) => toPayment(d.id, d.data())).sort((a, b) => (a.createdAt?.toMillis() ?? Infinity) - (b.createdAt?.toMillis() ?? Infinity))),
+    (s) =>
+      cb(
+        s.docs
+          .map((d) => toPayment(d.id, d.data()))
+          .sort((a, b) => (a.createdAt?.toMillis() ?? Infinity) - (b.createdAt?.toMillis() ?? Infinity)),
+      ),
     onError,
   )
 }
 
 /** Bills made on a date (both sessions). */
-export function watchDayBills(db: Firestore, clinicId: string, date: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
+export function watchDayBills(
+  db: Firestore,
+  clinicId: string,
+  date: string,
+  cb: (b: Bill[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
   return onSnapshot(query(billsCol(db, clinicId), where('date', '==', date)), (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))), onError)
 }
 
 /** Payments received on a date (both sessions), whichever day their bill was made. */
-export function watchDayPayments(db: Firestore, clinicId: string, date: string, cb: (p: Payment[]) => void, onError?: (e: Error) => void): Unsubscribe {
-  return onSnapshot(query(paymentsCol(db, clinicId), where('date', '==', date)), (s) => cb(s.docs.map((d) => toPayment(d.id, d.data()))), onError)
+export function watchDayPayments(
+  db: Firestore,
+  clinicId: string,
+  date: string,
+  cb: (p: Payment[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(paymentsCol(db, clinicId), where('date', '==', date)),
+    (s) => cb(s.docs.map((d) => toPayment(d.id, d.data()))),
+    onError,
+  )
 }
 
 /** Bills made between two dates, inclusive (reports). */
-export function watchBillsBetween(db: Firestore, clinicId: string, from: string, to: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
-  return onSnapshot(query(billsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)), (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))), onError)
+export function watchBillsBetween(
+  db: Firestore,
+  clinicId: string,
+  from: string,
+  to: string,
+  cb: (b: Bill[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(billsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)),
+    (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))),
+    onError,
+  )
 }
 
 /** Payments received between two dates, inclusive (reports). */
-export function watchPaymentsBetween(db: Firestore, clinicId: string, from: string, to: string, cb: (p: Payment[]) => void, onError?: (e: Error) => void): Unsubscribe {
-  return onSnapshot(query(paymentsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)), (s) => cb(s.docs.map((d) => toPayment(d.id, d.data()))), onError)
+export function watchPaymentsBetween(
+  db: Firestore,
+  clinicId: string,
+  from: string,
+  to: string,
+  cb: (p: Payment[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(paymentsCol(db, clinicId), where('date', '>=', from), where('date', '<=', to)),
+    (s) => cb(s.docs.map((d) => toPayment(d.id, d.data()))),
+    onError,
+  )
 }
 
 /** A patient's bills, newest first (needs the patientId + createdAt index). */
-export function watchPatientBills(db: Firestore, clinicId: string, patientId: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
+export function watchPatientBills(
+  db: Firestore,
+  clinicId: string,
+  patientId: string,
+  cb: (b: Bill[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
   return onSnapshot(
     query(billsCol(db, clinicId), where('patientId', '==', patientId), orderBy('createdAt', 'desc'), limit(50)),
     (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))),
@@ -237,11 +337,20 @@ export function watchPatientBills(db: Firestore, clinicId: string, patientId: st
 
 /** Every bill still owing money (OP and pharmacy), for the dues list. */
 export function watchOpenBills(db: Firestore, clinicId: string, cb: (b: Bill[]) => void, onError?: (e: Error) => void): Unsubscribe {
-  return onSnapshot(query(billsCol(db, clinicId), where('open', '==', true), limit(1000)), (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))), onError)
+  return onSnapshot(
+    query(billsCol(db, clinicId), where('open', '==', true), limit(1000)),
+    (s) => cb(s.docs.map((d) => toBill(d.id, d.data()))),
+    onError,
+  )
 }
 
 /** Active services in fee-list order, for the billing screen's quick-add buttons. */
-export function watchServicesForBilling(db: Firestore, clinicId: string, cb: (s: Service[]) => void, onError?: (e: Error) => void): Unsubscribe {
+export function watchServicesForBilling(
+  db: Firestore,
+  clinicId: string,
+  cb: (s: Service[]) => void,
+  onError?: (e: Error) => void,
+): Unsubscribe {
   return onSnapshot(
     query(collection(db, 'clinics', clinicId, 'services'), orderBy('sortOrder')),
     (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Service).filter((x) => x.active)),

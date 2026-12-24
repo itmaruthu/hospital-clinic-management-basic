@@ -111,7 +111,7 @@ async function addStaff(page, { name, job, phone = '', weeklyOff, login, payType
 
   // ---- Staff page: calendar, advance ----
   await selviRow.getByRole('link').click()
-  await page.getByRole('cell', { name: `${Number(today.slice(8))}: Absent` }).waitFor()
+  await page.getByRole('listitem', { name: `${Number(today.slice(8))}: Absent` }).waitFor()
   check(true, "month calendar shows today's absence")
   await page.getByRole('button', { name: 'Give advance' }).click()
   await page.getByLabel('Amount').fill('0')

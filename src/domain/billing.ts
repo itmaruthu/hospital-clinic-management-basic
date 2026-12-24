@@ -35,7 +35,7 @@ export type PaymentMode = 'cash' | 'upi' | 'card' | 'other'
 export const PAYMENT_MODES: PaymentMode[] = ['cash', 'upi', 'card', 'other']
 export const MODE_LABEL: Record<PaymentMode, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', other: 'Other' }
 
-export type BillKind = 'op' | 'pharmacy'
+export type BillKind = 'op' | 'pharmacy' | 'lab'
 
 export interface BillItem {
   serviceId: string | null
@@ -150,7 +150,11 @@ export interface DraftErrors {
  * A missing discount reason is reported in `errors.discountReason` but still gives totals, so the
  * screen can show the amount while the reason is typed; don't save while it is set.
  */
-export function computeBill(draft: DraftItem[], discountText: string, discountReasonText = ''): { totals: BillTotals | null; errors: DraftErrors } {
+export function computeBill(
+  draft: DraftItem[],
+  discountText: string,
+  discountReasonText = '',
+): { totals: BillTotals | null; errors: DraftErrors } {
   const errors: DraftErrors = { lines: {} }
   const items: BillItem[] = []
   for (const d of draft) {
@@ -158,8 +162,17 @@ export function computeBill(draft: DraftItem[], discountText: string, discountRe
     if (!d.name.trim()) errors.lines[d.key] = 'Enter what this charge is for'
     else if (!d.price.trim()) errors.lines[d.key] = 'Enter the amount'
     else if (price === null) errors.lines[d.key] = 'Enter a valid price'
-    else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > (d.medicineId ? 9999 : 99)) errors.lines[d.key] = d.medicineId ? 'Enter how many units (1–9999)' : 'Quantity must be 1–99'
-    else items.push({ serviceId: d.serviceId, ...(d.medicineId ? { medicineId: d.medicineId } : {}), name: d.name.trim(), qty: d.qty, price, amount: price * d.qty })
+    else if (!Number.isInteger(d.qty) || d.qty < 1 || d.qty > (d.medicineId ? 9999 : 99))
+      errors.lines[d.key] = d.medicineId ? 'Enter how many units (1–9999)' : 'Quantity must be 1–99'
+    else
+      items.push({
+        serviceId: d.serviceId,
+        ...(d.medicineId ? { medicineId: d.medicineId } : {}),
+        name: d.name.trim(),
+        qty: d.qty,
+        price,
+        amount: price * d.qty,
+      })
   }
   if (draft.length === 0) errors.items = 'Add at least one item'
   if (draft.length > 30) errors.items = 'A bill can have at most 30 lines'
@@ -187,7 +200,7 @@ export function validateReceive(text: string, maxDue: Paise): { amount: Paise | 
   return { amount }
 }
 
-const BILL_PREFIX: Record<BillKind, string> = { op: 'B', pharmacy: 'PH' }
+const BILL_PREFIX: Record<BillKind, string> = { op: 'B', pharmacy: 'PH', lab: 'LB' }
 
 /** OP bills B-0001…, pharmacy sales PH-0001… (separate running numbers). */
 export function formatBillNo(n: number, kind: BillKind = 'op'): string {
@@ -195,7 +208,7 @@ export function formatBillNo(n: number, kind: BillKind = 'op'): string {
 }
 
 export function billCounterId(kind: BillKind): string {
-  return kind === 'op' ? 'bills' : 'pharmacyBills'
+  return kind === 'op' ? 'bills' : kind === 'pharmacy' ? 'pharmacyBills' : 'labBills'
 }
 
 /** The `open` flag a bill must carry for these amounts. */
@@ -225,7 +238,14 @@ export function groupDues(bills: Bill[]): { patients: PatientDues[]; total: Pais
     if (owed <= 0) continue
     total += owed
     const key = b.patientId || `walk-in:${b.id}`
-    const entry = byPatient.get(key) ?? { patientId: b.patientId, patientName: b.patientName, patientCode: b.patientCode, due: 0, bills: [], since: b.date }
+    const entry = byPatient.get(key) ?? {
+      patientId: b.patientId,
+      patientName: b.patientName,
+      patientCode: b.patientCode,
+      due: 0,
+      bills: [],
+      since: b.date,
+    }
     entry.due += owed
     entry.bills.push(b)
     if (b.date < entry.since) entry.since = b.date

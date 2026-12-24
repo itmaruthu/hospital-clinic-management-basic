@@ -10,7 +10,7 @@ import type { Medicine } from './stock'
 
 export interface EarnerLine {
   name: string
-  kind: 'op' | 'pharmacy'
+  kind: 'op' | 'pharmacy' | 'lab'
   qty: number
   amount: Paise
 }
@@ -33,7 +33,11 @@ export function buildProfit(report: Report, bills: Bill[], expenses: Expense[]):
     if (e.status !== 'active' || e.date < report.from || e.date > report.to) continue
     byCat.set(e.category, (byCat.get(e.category) ?? 0) + e.amount)
   }
-  const lines = EXPENSE_CATEGORIES.filter((c) => byCat.get(c)).map((c) => ({ category: c, label: CATEGORY_LABEL[c], amount: byCat.get(c)! }))
+  const lines = EXPENSE_CATEGORIES.filter((c) => byCat.get(c)).map((c) => ({
+    category: c,
+    label: CATEGORY_LABEL[c],
+    amount: byCat.get(c)!,
+  }))
   lines.sort((a, b) => b.amount - a.amount)
 
   const earners = new Map<string, EarnerLine>()
@@ -76,7 +80,12 @@ export function previousPeriod(from: string, to: string): { from: string; to: st
 }
 
 /** Money in minus money out for a period, from payments and expenses alone. */
-export function periodNet(payments: Payment[], expenses: Expense[], from: string, to: string): { income: Paise; expenses: Paise; profit: Paise } {
+export function periodNet(
+  payments: Payment[],
+  expenses: Expense[],
+  from: string,
+  to: string,
+): { income: Paise; expenses: Paise; profit: Paise } {
   const inRange = (d: string) => d >= from && d <= to
   const income = payments.filter((p) => p.status === 'active' && inRange(p.date)).reduce((s, p) => s + p.amount, 0)
   const out = expenses.filter((e) => e.status === 'active' && inRange(e.date)).reduce((s, e) => s + e.amount, 0)
@@ -127,7 +136,7 @@ export function billsRegisterCsv(bills: Bill[], payments: Payment[], from: strin
     .map((b) => [
       b.date,
       b.billNo,
-      b.kind === 'op' ? 'OP' : 'Pharmacy',
+      b.kind === 'op' ? 'OP' : b.kind === 'lab' ? 'Lab' : 'Pharmacy',
       b.patientCode,
       b.patientName,
       b.items.map((i) => (i.qty > 1 ? `${i.name} × ${i.qty}` : i.name)).join('; '),
@@ -140,7 +149,25 @@ export function billsRegisterCsv(bills: Bill[], payments: Payment[], from: strin
       b.status === 'active' ? 'Active' : 'Cancelled',
       b.cancelReason ?? b.discountReason ?? '',
     ])
-  return [['Date', 'Bill no.', 'Type', 'Patient no.', 'Patient', 'Items', 'Subtotal (₹)', 'Discount (₹)', 'Total (₹)', 'Paid (₹)', 'Due (₹)', 'Paid by', 'Status', 'Note'], ...rows]
+  return [
+    [
+      'Date',
+      'Bill no.',
+      'Type',
+      'Patient no.',
+      'Patient',
+      'Items',
+      'Subtotal (₹)',
+      'Discount (₹)',
+      'Total (₹)',
+      'Paid (₹)',
+      'Due (₹)',
+      'Paid by',
+      'Status',
+      'Note',
+    ],
+    ...rows,
+  ]
 }
 
 export interface MedicineProfit {

@@ -48,7 +48,7 @@ let page
 
   await signUpClinic(owner, '9800000001', { name: 'Sri Lakshmi Clinic' })
   await openNav(owner, 'More')
-  await owner.getByRole('link', { name: /^Staff/ }).click()
+  await owner.getByRole('link', { name: /^App logins/ }).click()
   await owner.getByLabel('Name').fill('Ravi')
   await owner.getByLabel('Mobile number').fill('9800000003')
   await owner.getByRole('button', { name: 'Send invite' }).click()
@@ -119,7 +119,7 @@ let page
 
   // Owner turns staff expense entry off.
   await openNav(owner, 'More')
-  await owner.getByRole('link', { name: /^Staff/ }).click()
+  await owner.getByRole('link', { name: /^App logins/ }).click()
   await owner.getByLabel('Staff can record expenses').uncheck()
   await owner.getByText('Saved.').waitFor()
   await openExpenses(staff)

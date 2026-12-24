@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Copyright } from '../components/CompanyInfo'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
@@ -10,6 +11,7 @@ import { APP_NAME, APP_VERSION } from '../config/app'
 import { formatPhone } from '../lib/format'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { setShortcutsEnabled, shortcutsEnabled } from '../lib/shortcuts'
 
 interface NavLinkItem {
   to: string
@@ -32,9 +34,7 @@ const moneyLinks: NavLinkItem[] = [
   { to: '/expenses', label: 'Expenses', hint: 'Rent, salary, medicine purchase, supplies' },
 ]
 
-const staffLinks: NavLinkItem[] = [
-  { to: '/staff', label: 'Staff & attendance', hint: 'Staff register, daily attendance, I’m here' },
-]
+const staffLinks: NavLinkItem[] = [{ to: '/staff', label: 'Staff & attendance', hint: 'Staff register, daily attendance, I’m here' }]
 
 const helpLinks: NavLinkItem[] = [
   { to: '/help', label: 'Help & feedback', hint: 'How-to guide, and tell us what to improve' },
@@ -64,7 +64,20 @@ function LinkList({ items }: { items: NavLinkItem[] }) {
 export function MorePage() {
   const { clinic, member, isOwner, signOut } = useClinic()
   const access = usePlanAccess()
-  const { tier } = useFeatures()
+  const { tier, pro } = useFeatures()
+  const labOn = pro && !!clinic.labOn
+  const [keys, setKeys] = useState(shortcutsEnabled)
+  const settings = pro
+    ? [
+        ...settingsLinks.slice(0, 4),
+        labOn
+          ? { to: '/lab/tests', label: 'Lab tests and prices', hint: 'Tests you do, prices, your own normal ranges' }
+          : { to: '/lab', label: 'Lab', hint: 'Set up tests and prices, then turn on the lab' },
+        ...settingsLinks.slice(4),
+      ]
+    : settingsLinks
+  // With the lab on, Lab takes Reports' place in the phone menu, so Reports is here.
+  const money = labOn ? [{ to: '/reports', label: 'Reports', hint: 'Day close, collections, profit, Excel' }, ...moneyLinks] : moneyLinks
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -86,17 +99,38 @@ export function MorePage() {
 
       {isOwner && (
         <Card title="Settings">
-          <LinkList items={settingsLinks} />
+          <LinkList items={settings} />
         </Card>
       )}
 
       <Card title="Money">
-        <LinkList items={moneyLinks} />
+        <LinkList items={money} />
       </Card>
 
       <Card title="Staff">
         <LinkList items={staffLinks} />
       </Card>
+
+      <div className="hidden md:block">
+        <Card title="Keyboard">
+          <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={keys}
+              onChange={(e) => {
+                setShortcutsEnabled(e.target.checked)
+                setKeys(e.target.checked)
+              }}
+              className="h-5 w-5 accent-brand-600"
+            />
+            Keyboard shortcuts on this computer
+          </label>
+          <p className="mt-1 text-sm text-stone-600">
+            Press <kbd className="rounded border border-stone-300 bg-stone-50 px-1 font-mono">?</kbd> anywhere to see them. Turn off if they
+            get in the way, for example with a screen reader.
+          </p>
+        </Card>
+      </div>
 
       <Card>
         <LinkList items={helpLinks} />
