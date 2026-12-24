@@ -10,6 +10,8 @@ import { Notice } from '../../ui/Notice'
 import { clinicPayee } from '../../domain/upi'
 import { useClinic } from '../auth/AuthContext'
 import { useMedicines } from '../stock/useStock'
+import { useRx } from '../rx/useRx'
+import { rxSaleItems } from '../rx/rxSale'
 import { useFeatures } from '../plan/useFeatures'
 import { BillForm } from '../billing/BillForm'
 import { newLineKey } from '../billing/draft'
@@ -33,6 +35,8 @@ export function NewSalePage() {
   const { clinic } = useClinic()
   const [params] = useSearchParams()
   const patientId = params.get('patient') ?? undefined
+  const rxId = params.get('rx') ?? undefined
+  const fromRx = useRx(rxId, !!rxId)
   const fromProfile = usePatient(clinic.id, patientId)
   const today = sessionKeyFor(useNow(), clinic.sessionSplitHour).date
   const visits = useDayVisits(today)
@@ -44,9 +48,11 @@ export function NewSalePage() {
   const tracking = useFeatures().stockOn
   const medicines = useMedicines(tracking)
   // Without a stock list, most sales are one line: "Medicines" and the amount from the pharmacy's own bill.
-  const [initialItems] = useState(() => (tracking ? [] : [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }]))
+  const plainStart = () => (tracking ? [] : [{ key: newLineKey(), serviceId: null, name: 'Medicines', qty: 1, price: '' }])
 
-  if ((patientId && fromProfile === undefined) || (tracking && medicines === undefined)) return <LoadingScreen />
+  if ((patientId && fromProfile === undefined) || (tracking && medicines === undefined) || (rxId && fromRx === undefined)) return <LoadingScreen />
+  // From a prescription: its medicines, at stock prices when they are on the stock list.
+  const initialItems = fromRx ? rxSaleItems(fromRx.items, tracking ? (medicines ?? []) : []) : plainStart()
   const preset: Customer | null = fromProfile ? { patientId: fromProfile.id, patientName: fromProfile.name, patientCode: fromProfile.code } : null
   const customer = picked ?? preset
 

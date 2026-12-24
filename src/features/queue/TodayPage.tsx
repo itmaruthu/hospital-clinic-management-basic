@@ -13,6 +13,7 @@ import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
 import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
+import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
 import { QueueCard } from './QueueCard'
 import { TokenSearch } from './TokenSearch'
@@ -49,6 +50,7 @@ function Section({ title, count, children, collapsible }: { title: string; count
 }
 
 export function TodayPage() {
+  const { pro } = useFeatures()
   const { clinic, actor } = useClinic()
   const now = useNow()
   const online = useOnlineStatus()
@@ -108,7 +110,7 @@ export function TodayPage() {
   const status = (v: Visit, s: VisitStatus) => db && void write(setVisitStatus(db, clinic.id, actor, v, s))
   const complaint = (v: Visit, c: string) => db && void write(setVisitComplaint(db, clinic.id, v.id, c))
   const card = (v: Visit) => (
-    <QueueCard key={v.id} visit={v} bill={billByVisit.get(v.id)} onStatus={(s) => status(v, s)} onComplaint={(c) => complaint(v, c)} />
+    <QueueCard key={v.id} visit={v} bill={billByVisit.get(v.id)} rx={pro} onStatus={(s) => status(v, s)} onComplaint={(c) => complaint(v, c)} />
   )
 
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })

@@ -73,6 +73,7 @@ export function PlanComparison() {
                 <li>{info.stock ? 'Medicine stock and low-stock alerts' : 'Pharmacy sales by amount (no stock counts)'}</li>
                 {t === 'pro' && (
                   <>
+                    <li>Prescriptions, printed or on WhatsApp</li>
                     <li>Reports for any period and full backups</li>
                     <li>We help move your notebook records in</li>
                   </>

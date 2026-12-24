@@ -12,6 +12,7 @@ import { NewSalePage } from './features/pharmacy/NewSalePage'
 import { PharmacyPage } from './features/pharmacy/PharmacyPage'
 import { MedicinePage } from './features/stock/MedicinePage'
 import { PlansPage } from './features/plan/PlansPage'
+import { RxPage } from './features/rx/RxPage'
 import { StockPage } from './features/stock/StockPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { EditPatientPage } from './features/patients/EditPatientPage'
@@ -37,6 +38,7 @@ export function AppRoutes() {
         <Route path="patients/:id/edit" element={<EditPatientPage />} />
         <Route path="bill/new" element={<NewBillPage />} />
         <Route path="bills/:id" element={<BillPage />} />
+        <Route path="visits/:id/rx" element={<RxPage />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="pharmacy/new" element={<NewSalePage />} />
         <Route path="pharmacy/stock" element={<StockPage />} />

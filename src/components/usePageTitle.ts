@@ -16,6 +16,7 @@ const TITLES: [pattern: string, title: string][] = [
   ['/pharmacy/new', 'New sale'],
   ['/pharmacy/stock', 'Medicine stock'],
   ['/plans', 'Plans'],
+  ['/visits/:id/rx', 'Prescription'],
   ['/pharmacy/stock/:id', 'Medicine'],
   ['/dues', 'Dues'],
   ['/expenses', 'Expenses'],

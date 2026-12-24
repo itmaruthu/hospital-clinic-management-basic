@@ -26,6 +26,7 @@ const LABEL: Record<BackupCollection, string> = {
   audit: 'Activity log',
   medicines: 'Medicine stock',
   stockMoves: 'Stock history',
+  prescriptions: 'Prescriptions',
 }
 
 const stamp = () => new Date().toISOString().slice(0, 10)

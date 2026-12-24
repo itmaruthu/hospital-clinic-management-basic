@@ -8,9 +8,13 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 |---|---|---|---|
 | Monthly | ₹499 | ₹799 | ₹999 |
 | Yearly (2 months free) | ₹4,990 | ₹7,990 | ₹9,990 |
-| Patient register, OP tokens, bills, dues, UPI QR, pharmacy sales, expenses, reports, backup, offline | ✓ | ✓ | ✓ |
+| Patient register, OP tokens, bills, dues, UPI QR, pharmacy sales, expenses, offline | ✓ | ✓ | ✓ |
+| Today's day close, shared on WhatsApp | ✓ | ✓ | ✓ |
 | Staff logins besides the owner | 1 | Up to 3 | Any number |
 | Medicine stock: counts, low-stock alerts, history | — | ✓ | ✓ |
+| Prescriptions: print, WhatsApp, repeat last, turn into a pharmacy sale | — | — | ✓ |
+| Reports for any period, Excel downloads | — | — | ✓ |
+| Full backup download any time | — | — | ✓ |
 | Help moving notebook records in | — | — | ✓ |
 | Priority WhatsApp support | — | — | ✓ |
 
@@ -19,6 +23,13 @@ include GST depends on whether the business is GST-registered. Decide this befor
 state it on the plans page.
 
 ## How it is enforced
+
+- **Prescriptions:** the security rules allow writing them only in the trial or on Pro
+  (`proAllowed`). A prescription can be changed for 24 hours, then it stays as given. Old ones stay
+  readable on every plan.
+- **Reports for other periods and backups:** checked in the app only. The rules can't tell a report
+  read from the reads the app needs every day, so a modified app could still read the data. The
+  backup page is always open on the locked screen, so a clinic that stops paying can take its records.
 
 - **Medicine stock:** the security rules allow stock writes only in the trial or on Plus/Pro
   (`stockAllowed` in `firestore.rules`), including turning stock tracking on. A clinic that moves

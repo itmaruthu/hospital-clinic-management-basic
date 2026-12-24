@@ -9,6 +9,7 @@ import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
+import { useFeatures } from '../plan/useFeatures'
 import { useDayVisits, useGiveToken, usePatientVisits, type TokenResult } from './useVisits'
 
 function formatDate(date: string) {
@@ -24,6 +25,7 @@ export function PatientVisits({ patient }: { patient: Patient }) {
   const today = useDayVisits(key.date)
   const history = usePatientVisits(patient.id)
   const giveToken = useGiveToken()
+  const { pro } = useFeatures()
   const [busy, setBusy] = useState(false)
   const [given, setGiven] = useState<TokenResult | null>(null)
   const [error, setError] = useState('')
@@ -86,6 +88,14 @@ export function PatientVisits({ patient }: { patient: Patient }) {
                   {v.complaint && <p className="text-stone-600">{v.complaint}</p>}
                 </div>
                 <p className="shrink-0 text-right text-stone-600">
+                  {pro && v.status !== 'cancelled' && (
+                    <>
+                      <Link to={`/visits/${v.id}/rx`} className="font-semibold text-brand-700 underline">
+                        Rx
+                      </Link>
+                      {' · '}
+                    </>
+                  )}
                   Token {v.token}
                   <br />
                   {STATUS_LABEL[v.status]}

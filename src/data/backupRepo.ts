@@ -1,7 +1,7 @@
 import { collection, doc, getDocFromServer, getDocsFromServer, Timestamp, type Firestore } from 'firebase/firestore'
 
 /** Everything a clinic owns, collection by collection. */
-export const BACKUP_COLLECTIONS = ['patients', 'visits', 'bills', 'payments', 'expenses', 'services', 'members', 'invites', 'counters', 'audit', 'medicines', 'stockMoves'] as const
+export const BACKUP_COLLECTIONS = ['patients', 'visits', 'bills', 'payments', 'expenses', 'services', 'members', 'invites', 'counters', 'audit', 'medicines', 'stockMoves', 'prescriptions'] as const
 export type BackupCollection = (typeof BACKUP_COLLECTIONS)[number]
 
 export interface ClinicBackup {

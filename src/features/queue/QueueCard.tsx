@@ -16,13 +16,15 @@ const TOKEN_STYLE: Record<VisitStatus, string> = {
 
 interface Props {
   visit: Visit
+  /** Show the prescription button (Pro). */
+  rx?: boolean
   /** The visit's active bill, if one has been made. */
   bill?: Bill
   onStatus: (status: VisitStatus) => void
   onComplaint: (complaint: string) => void
 }
 
-export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
+export function QueueCard({ visit, bill, rx, onStatus, onComplaint }: Props) {
   const [editing, setEditing] = useState(false)
   const [reason, setReason] = useState(visit.complaint)
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -131,6 +133,14 @@ export function QueueCard({ visit, bill, onStatus, onComplaint }: Props) {
                 }`}
               >
                 Bill
+              </Link>
+            )}
+            {rx && visit.status !== 'cancelled' && (
+              <Link
+                to={`/visits/${visit.id}/rx`}
+                className="inline-flex min-h-11 items-center rounded-lg border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+              >
+                Rx
               </Link>
             )}
             {visit.status === 'waiting' ? (
