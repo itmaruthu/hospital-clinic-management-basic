@@ -1,3 +1,4 @@
+import type { Doctor } from './doctors'
 import type { Timestamp } from 'firebase/firestore'
 import type { Gender } from './patients'
 import type { SpecialtyId } from './specialties'
@@ -29,6 +30,8 @@ export interface Clinic extends ClinicProfile {
   staffCanAddExpenses?: boolean
   /** Pharmacy keeps a medicine stock list, and sales take units off it. Off unless the owner turns it on. */
   stockTracking?: boolean
+  /** Other doctors seeing patients here, each with their own queue (Pro). */
+  doctors?: Doctor[]
 }
 
 export interface Member {

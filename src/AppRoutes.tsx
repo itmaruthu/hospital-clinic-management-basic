@@ -13,6 +13,7 @@ import { PharmacyPage } from './features/pharmacy/PharmacyPage'
 import { MedicinePage } from './features/stock/MedicinePage'
 import { PlansPage } from './features/plan/PlansPage'
 import { RxPage } from './features/rx/RxPage'
+import { DoctorsPage } from './features/settings/DoctorsPage'
 import { StockPage } from './features/stock/StockPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { EditPatientPage } from './features/patients/EditPatientPage'
@@ -55,6 +56,7 @@ export function AppRoutes() {
         <Route path="settings/services" element={<RequireOwner><ServicesPage /></RequireOwner>} />
         <Route path="settings/backup" element={<RequireOwner><BackupPage /></RequireOwner>} />
         <Route path="settings/staff" element={<RequireOwner><StaffPage /></RequireOwner>} />
+        <Route path="settings/doctors" element={<RequireOwner><DoctorsPage /></RequireOwner>} />
         {/* After signing in from the public page's "/signin" link. */}
         <Route path="signin" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />

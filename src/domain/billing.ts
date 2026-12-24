@@ -64,6 +64,8 @@ export interface Bill {
   /** Why the discount was given; required by the security rules when there is one. */
   discountReason?: string
   total: Paise
+  /** An added doctor (Pro); missing means the clinic's main doctor. */
+  doctorId?: string
   /** Sum of active payments; kept in step with them by the security rules. */
   paid: Paise
   /** Active and not fully paid: the dues list queries on this. */
@@ -96,6 +98,8 @@ export interface Payment {
   cancelledAt?: Timestamp
   createdAt: Timestamp
   createdBy: string
+  /** The bill's doctor (Pro); missing means the clinic's main doctor. */
+  doctorId?: string
 }
 
 export function due(bill: Pick<Bill, 'total' | 'paid' | 'status'>): Paise {

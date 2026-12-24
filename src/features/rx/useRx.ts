@@ -7,6 +7,7 @@ import { useLive } from '../../lib/useLive'
 import { useOnlineStatus } from '../../lib/useOnlineStatus'
 import { runWrite } from '../../lib/writes'
 import { useClinic } from '../auth/AuthContext'
+import { doctorName } from '../../domain/doctors'
 
 export function useVisit(id: string | undefined) {
   const { clinic } = useClinic()
@@ -32,5 +33,5 @@ export function useSaveRx() {
   const { clinic, user } = useClinic()
   const online = useOnlineStatus()
   return (visit: Visit, existing: boolean, input: RxInput) =>
-    runWrite(existing ? updateRx(db!, clinic.id, visit.id, input) : createRx(db!, clinic.id, user.uid, clinic.doctorName, visit, input), online)
+    runWrite(existing ? updateRx(db!, clinic.id, visit.id, input) : createRx(db!, clinic.id, user.uid, doctorName(clinic.doctors ?? [], visit.doctorId, clinic.doctorName), visit, input), online)
 }

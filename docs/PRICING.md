@@ -17,6 +17,7 @@ of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the pla
 | Review-visit reminders on Today, one-tap WhatsApp | — | — | ✓ |
 | Reports for any period; profit and loss with the period before; bills register and P&L for the accountant (Excel) | — | — | ✓ |
 | Full backup download any time | — | — | ✓ |
+| More than one doctor: own queue and token numbers, split in reports | — | — | ✓ |
 | Help moving notebook records in | — | — | ✓ |
 | Priority WhatsApp support | — | — | ✓ |
 
@@ -34,6 +35,10 @@ state it on the plans page.
   medicine's price paid must match the delivery saved with it. What is left of each batch is an
   estimate: the count filled from the newest delivery back (oldest sold first). Medicine profit uses
   the latest price paid.
+- **More than one doctor:** the rules allow adding doctors and giving tokens to an added doctor only
+  in the trial or on Pro; a payment must carry its bill's doctor. After moving off Pro, the extra
+  doctors are hidden and their past tokens and bills are kept. Data from before the feature reads as
+  the main doctor's.
 - **Reports for other periods and backups:** checked in the app only. The rules can't tell a report
   read from the reads the app needs every day, so a modified app could still read the data. The
   backup page is always open on the locked screen, so a clinic that stops paying can take its records.

@@ -1,3 +1,4 @@
+import { doctorField } from '../domain/doctors'
 /**
  * Bills and payments. Every payment write also updates its bill's `paid` and
  * `lastPaymentId` in the same batch, and the security rules check the two
@@ -35,6 +36,8 @@ export interface BillFor {
   patientId: string
   patientName: string
   patientCode: string
+  /** An added doctor (Pro), from the visit. */
+  doctorId?: string
 }
 
 export interface Receive {
@@ -67,9 +70,11 @@ export async function createBill(
   const payRef = receive && receive.amount > 0 ? doc(paymentsCol(db, clinicId)) : null
   const batch = writeBatch(db)
 
+  const { doctorId, ...rest } = target
   batch.set(billRef, {
     billNo,
-    ...target,
+    ...rest,
+    ...doctorField(doctorId),
     date: key.date,
     session: key.session,
     items: totals.items,
@@ -96,12 +101,13 @@ export async function createBill(
 function paymentDoc(
   billId: string,
   billNo: string,
-  target: Pick<BillFor, 'kind' | 'patientId' | 'patientName'>,
+  target: Pick<BillFor, 'kind' | 'patientId' | 'patientName' | 'doctorId'>,
   receive: Receive,
   key: SessionKey,
   uid: string,
 ) {
   return {
+    ...doctorField(target.doctorId),
     billId,
     billNo,
     billKind: target.kind,

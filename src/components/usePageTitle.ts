@@ -29,6 +29,7 @@ const TITLES: [pattern: string, title: string][] = [
   ['/settings/services', 'Services & fees'],
   ['/settings/backup', 'Backup'],
   ['/settings/staff', 'Staff'],
+  ['/settings/doctors', 'Doctors'],
 ]
 
 export function pageTitle(pathname: string): string {

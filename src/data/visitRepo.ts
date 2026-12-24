@@ -17,6 +17,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore'
+import { doctorField } from '../domain/doctors'
 import { tokenCounterId, type Visit, type VisitStatus } from '../domain/visits'
 import type { SessionKey } from '../lib/session'
 import { bumpCounter, nextCounterValue } from './counters'
@@ -39,8 +40,9 @@ export async function giveToken(
   { date, session }: SessionKey,
   online: boolean,
   complaint = '',
+  doctorId?: string,
 ): Promise<GivenToken> {
-  const counter = tokenCounterId(date, session)
+  const counter = tokenCounterId(date, session, doctorId)
   const token = await nextCounterValue(db, clinicId, counter, online)
   const ref = doc(visitsCol(db, clinicId))
   const batch = writeBatch(db)
@@ -56,6 +58,7 @@ export async function giveToken(
     token,
     status: 'waiting' satisfies VisitStatus,
     complaint: complaint.trim(),
+    ...doctorField(doctorId),
     createdAt: serverTimestamp(),
     createdBy: uid,
     updatedAt: serverTimestamp(),

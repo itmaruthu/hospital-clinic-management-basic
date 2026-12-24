@@ -53,7 +53,7 @@ export function NewBillPage() {
     setError('')
     try {
       const saved = await create(
-        { kind: 'op', visitId: visit.id, patientId: visit.patientId, patientName: visit.patientName, patientCode: visit.patientCode },
+        { kind: 'op', visitId: visit.id, patientId: visit.patientId, patientName: visit.patientName, patientCode: visit.patientCode, doctorId: visit.doctorId },
         totals,
         receive.amount > 0 ? receive : null,
       )

@@ -20,6 +20,7 @@ const settingsLinks: NavLinkItem[] = [
   { to: '/settings/clinic', label: 'Clinic details', hint: 'Name, doctor, address, UPI ID, session time' },
   { to: '/settings/services', label: 'Services & fees', hint: 'Consultation, procedures and default prices' },
   { to: '/settings/staff', label: 'Staff', hint: 'Invite staff, turn access on or off' },
+  { to: '/settings/doctors', label: 'Doctors', hint: 'More than one doctor, each with their own queue' },
   { to: '/activity', label: 'Activity log', hint: 'Who cancelled or changed what, and why' },
   { to: '/settings/backup', label: 'Backup', hint: 'Download all clinic data as a file' },
 ]

@@ -9,7 +9,7 @@ vi.mock('../../lib/firebase', () => ({ db: {}, isFirebaseConfigured: true }))
 vi.mock('./useReport', () => ({
   useReport: (from: string, to: string, enabled: boolean) => {
     calls.push({ from, to, enabled })
-    return enabled ? { report: buildReport({ from, to, visits: [], bills: [], payments: [], expenses: [] }), bills: [], payments: [], expenses: [] } : undefined
+    return enabled ? { report: buildReport({ from, to, visits: [], bills: [], payments: [], expenses: [] }), visits: [], bills: [], payments: [], expenses: [] } : undefined
   },
   usePeriodNet: () => ({ income: 0, expenses: 0, profit: 0 }),
 }))

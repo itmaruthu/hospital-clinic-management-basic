@@ -10,6 +10,9 @@ import { Card } from '../../ui/Card'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
 import { useFeatures } from '../plan/useFeatures'
+import { doctorIdOf } from '../../domain/doctors'
+import { SelectField } from '../../ui/Field'
+import { useDoctorChoice } from './useDoctors'
 import { useDayVisits, useGiveToken, usePatientVisits, type TokenResult } from './useVisits'
 
 function formatDate(date: string) {
@@ -26,17 +29,18 @@ export function PatientVisits({ patient }: { patient: Patient }) {
   const history = usePatientVisits(patient.id)
   const giveToken = useGiveToken()
   const { pro } = useFeatures()
+  const [doctorId, setDoctorId, doctors] = useDoctorChoice()
   const [busy, setBusy] = useState(false)
   const [given, setGiven] = useState<TokenResult | null>(null)
   const [error, setError] = useState('')
 
-  const open = today ? openVisitFor(today.filter((v) => v.session === key.session), patient.id) : undefined
+  const open = today ? openVisitFor(today.filter((v) => v.session === key.session && doctorIdOf(v) === doctorId), patient.id) : undefined
 
   async function give() {
     setBusy(true)
     setError('')
     try {
-      setGiven(await giveToken(patient, key))
+      setGiven(await giveToken(patient, key, doctorId))
     } catch (err) {
       setError(friendlyError(err))
     } finally {
@@ -47,6 +51,19 @@ export function PatientVisits({ patient }: { patient: Patient }) {
   return (
     <>
       <Card className="mb-4">
+        {doctors.length > 1 && (
+          <div className="mb-3">
+            <SelectField
+              label="Doctor"
+              value={doctorId}
+              onChange={(e) => {
+                setDoctorId(e.target.value)
+                setGiven(null)
+              }}
+              options={doctors.map((d) => ({ value: d.id, label: d.room ? `${d.name} · ${d.room}` : d.name }))}
+            />
+          </div>
+        )}
         {error && (
           <div className="mb-3">
             <Notice tone="error">{error}</Notice>

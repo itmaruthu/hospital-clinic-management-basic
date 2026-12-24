@@ -93,7 +93,8 @@ service cloud.firestore {
         // Link read from the clinic's own UPI QR stand.
         && (!('upiUri' in d) || (d.upiUri is string && d.upiUri.size() <= 300 && (d.upiUri == '' || d.upiUri.matches('^upi://pay[?].*'))))
         && d.sessionSplitHour is int && d.sessionSplitHour >= 10 && d.sessionSplitHour <= 18
-        && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool);
+        && (!('staffCanAddExpenses' in d) || d.staffCanAddExpenses is bool)
+        && (!('doctors' in d) || (d.doctors is list && d.doctors.size() <= 8));
     }
 
     function validService(d) {
@@ -117,8 +118,9 @@ service cloud.firestore {
 
     function validVisit(d) {
       return d.keys().hasOnly(['patientId', 'patientName', 'patientCode', 'patientPhone', 'patientDob',
-                               'patientGender', 'date', 'session', 'token', 'status', 'complaint',
+                               'patientGender', 'date', 'session', 'token', 'status', 'complaint', 'doctorId',
                                'createdAt', 'createdBy', 'updatedAt'])
+        && isOptionalText(d, 'doctorId', 20)
         && d.patientId is string
         && isShortText(d.patientName, 80)
         && d.patientCode is string
@@ -222,12 +224,13 @@ service cloud.firestore {
     }
 
     function validBill(d) {
-      return d.keys().hasOnly(['billNo', 'kind', 'visitId', 'patientId', 'patientName', 'patientCode',
+      return d.keys().hasOnly(['billNo', 'kind', 'visitId', 'patientId', 'patientName', 'patientCode', 'doctorId',
                                'date', 'session', 'items', 'subtotal', 'discount', 'discountReason', 'total', 'paid', 'open',
                                'lastPaymentId', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
                                'createdAt', 'createdBy', 'updatedAt'])
         && d.kind in ['op', 'pharmacy']
         && d.billNo is string
+        && isOptionalText(d, 'doctorId', 20)
         && d.billNo.matches(d.kind == 'op' ? '^B-[0-9]{4,}$' : '^PH-[0-9]{4,}$')
         && (d.visitId == null || d.visitId is string)
         && d.patientId is string
@@ -248,12 +251,13 @@ service cloud.firestore {
     }
 
     function validPayment(d) {
-      return d.keys().hasOnly(['billId', 'billNo', 'billKind', 'patientId', 'patientName', 'amount', 'mode',
+      return d.keys().hasOnly(['billId', 'billNo', 'billKind', 'patientId', 'patientName', 'doctorId', 'amount', 'mode',
                                'date', 'session', 'status', 'cancelReason', 'cancelledBy', 'cancelledAt',
                                'createdAt', 'createdBy'])
         && d.billId is string
         && d.billNo is string
         && d.billKind in ['op', 'pharmacy']
+        && isOptionalText(d, 'doctorId', 20)
         && d.patientId is string
         && isShortText(d.patientName, 80)
         && d.amount is int && d.amount > 0 && d.amount <= 100000000
@@ -434,7 +438,11 @@ service cloud.firestore {
           // Turning on medicine stock needs a plan that has it.
           && (request.resource.data.get('stockTracking', false) != true
               || resource.data.get('stockTracking', false) == true
-              || stockAllowed(clinicId)))
+              || stockAllowed(clinicId))
+          // Adding doctors is a Pro feature (removing them is always allowed).
+          && (!('doctors' in request.resource.data.diff(resource.data).affectedKeys())
+              || request.resource.data.doctors.size() == 0
+              || proAllowed(clinicId)))
         || (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan'])
           && validPlan(request.resource.data.plan));
@@ -507,6 +515,7 @@ service cloud.firestore {
         allow read: if isMember(clinicId);
         allow create: if canWrite(clinicId)
           && validVisit(request.resource.data)
+          && (!('doctorId' in request.resource.data) || proAllowed(clinicId))
           && request.resource.data.status == 'waiting'
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
           && request.resource.data.createdBy == request.auth.uid
@@ -572,6 +581,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && getAfter(billPath(clinicId, request.resource.data.billId)).data.lastPaymentId == paymentId
           && getAfter(billPath(clinicId, request.resource.data.billId)).data.status == 'active'
+          && getAfter(billPath(clinicId, request.resource.data.billId)).data.get('doctorId', '') == request.resource.data.get('doctorId', '')
           && getAfter(billPath(clinicId, request.resource.data.billId)).data.paid ==
                paidBefore(clinicId, request.resource.data.billId) + request.resource.data.amount;
 

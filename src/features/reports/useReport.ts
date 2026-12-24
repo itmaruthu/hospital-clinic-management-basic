@@ -19,7 +19,7 @@ export function useReport(from: string, to: string, enabled: boolean) {
   const expenses = useExpensesBetween(from, to, enabled)
 
   if (!enabled || !visits || !bills || !payments || !expenses) return undefined
-  return { report: buildReport({ from, to, visits, bills, payments, expenses }), bills, payments, expenses }
+  return { report: buildReport({ from, to, visits, bills, payments, expenses }), visits, bills, payments, expenses }
 }
 
 /** Money in and out for a period (payments and expenses only), for comparisons. */

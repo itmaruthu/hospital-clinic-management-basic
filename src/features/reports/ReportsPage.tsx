@@ -24,6 +24,7 @@ import { TextField } from '../../ui/Field'
 import { Notice } from '../../ui/Notice'
 import { Stat, Stats } from '../../ui/Stats'
 import { useClinic } from '../auth/AuthContext'
+import { DoctorsCard } from './DoctorsCard'
 import { ProfitCard } from './ProfitCard'
 import { useReport } from './useReport'
 import { useFeatures } from '../plan/useFeatures'
@@ -200,6 +201,8 @@ export function ReportsPage() {
                   </dl>
                 </Card>
               </div>
+
+              {pro && <DoctorsCard visits={data.visits} bills={data.bills} payments={data.payments} from={from} to={to} />}
 
               {pro && !single && (
                 <ProfitCard

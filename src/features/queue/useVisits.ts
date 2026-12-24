@@ -41,9 +41,9 @@ export function useGiveToken() {
   const { clinic, user } = useClinic()
   const online = useOnlineStatus()
   return useCallback(
-    async (patient: TokenPatient, key: SessionKey): Promise<TokenResult> => {
+    async (patient: TokenPatient, key: SessionKey, doctorId?: string): Promise<TokenResult> => {
       if (!db) throw new Error('Not connected')
-      const given = await giveToken(db, clinic.id, user.uid, patient, key, online)
+      const given = await giveToken(db, clinic.id, user.uid, patient, key, online, '', doctorId)
       const result = await runWrite(given.committed, online)
       return { token: given.token, patientName: patient.name, queued: result === 'queued' }
     },

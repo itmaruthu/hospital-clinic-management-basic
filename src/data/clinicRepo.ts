@@ -14,6 +14,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  updateDoc,
   where,
   writeBatch,
   type Firestore,
@@ -21,6 +22,7 @@ import {
 } from 'firebase/firestore'
 import { formatPaise, toPaise } from '../domain/billing'
 import { getSpecialty } from '../domain/specialties'
+import type { Doctor } from '../domain/doctors'
 import type { Clinic, ClinicProfile, Invite, Member, Role, Service, UserClinic } from '../domain/types'
 import { formatLocalPhone } from '../lib/format'
 import { logInBatch, type Actor } from './audit'
@@ -251,4 +253,9 @@ export function watchServices(db: Firestore, clinicId: string, cb: Listener<Serv
 export async function getClinic(db: Firestore, clinicId: string): Promise<Clinic | null> {
   const s = await getDoc(clinicRef(db, clinicId))
   return s.exists() ? ({ id: s.id, ...s.data() } as Clinic) : null
+}
+
+/** Owner: the clinic's other doctors (Pro). Removing sets active: false, so old tokens keep their doctor's name. */
+export function setDoctors(db: Firestore, clinicId: string, doctors: Doctor[]): Promise<void> {
+  return updateDoc(doc(db, 'clinics', clinicId), { doctors: doctors.map((d) => ({ id: d.id, name: d.name, ...(d.room ? { room: d.room } : {}), active: d.active })) })
 }
