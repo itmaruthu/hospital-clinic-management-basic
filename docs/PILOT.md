@@ -11,7 +11,7 @@ the end is all ticked.
 ## 1. Go-live checklist (once, about 2 hours)
 
 ### Firebase project
-- [ ] Create a Firebase project, e.g. `clinicdesk-prod`, location **asia-south1 (Mumbai)** for Firestore (data stays in India and is fastest there). The location cannot be changed later.
+- [ ] Create a Firebase project, e.g. `medflow-prod`, location **asia-south1 (Mumbai)** for Firestore (data stays in India and is fastest there). The location cannot be changed later.
 - [ ] Switch to the **Blaze (pay-as-you-go)** plan — phone sign-in by SMS needs it.
 - [ ] Google Cloud console → Billing → **Budgets & alerts**: add a monthly budget (e.g. ₹1,000) with email alerts at 50 % and 90 %.
 - [ ] Authentication → Sign-in method → enable **Phone**.

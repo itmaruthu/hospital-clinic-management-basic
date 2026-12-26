@@ -1,4 +1,4 @@
-# ClinicDesk: Clinic Register & Billing
+# MedFlow: Clinic Register & Billing
 
 > Working name; branding to be decided.
 

@@ -30,8 +30,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'ClinicDesk – Clinic Register & Billing',
-        short_name: 'ClinicDesk',
+        name: 'MedFlow – Clinic Register & Billing',
+        short_name: 'MedFlow',
         description: 'OP register, billing, pharmacy sales, dues and reports for small clinics.',
         theme_color: '#155c49',
         background_color: '#f5f5f4',

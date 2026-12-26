@@ -1,4 +1,4 @@
-# ClinicDesk — staff guide (print and keep at the desk)
+# MedFlow — staff guide (print and keep at the desk)
 
 **Open the app** from the phone's home screen. The top bar shows **Online**, **Syncing…** or **Offline – saving on this device**. All three are fine — keep working.
 

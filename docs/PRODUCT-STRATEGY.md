@@ -1,4 +1,4 @@
-# ClinicDesk: Product Strategy, UX and Conversion Plan
+# MedFlow: Product Strategy, UX and Conversion Plan
 
 Status: **pre-pilot**. No clinic has used the app yet, so almost everything about customers below is an
 assumption to test, not a finding. Each claim is labelled:
@@ -14,7 +14,7 @@ assumption to test, not a finding. Each claim is labelled:
 
 ### 1.1 The business and its objective
 
-ClinicDesk is a subscription web app (PWA) for small clinics in India. It replaces the paper notebooks used
+MedFlow is a subscription web app (PWA) for small clinics in India. It replaces the paper notebooks used
 for the OP register, fee collection and pharmacy sales. It is sold to many clinics (multi-tenant SaaS).
 
 Near-term objective: prove that **one clinic runs a full week of OP on the app instead of the notebook**,
@@ -71,7 +71,7 @@ history. The notebook is free, needs no training and never runs out of charge. I
 
 ### 1.6 Market gap and opportunity (assumptions)
 
-Most listed products centre on the **doctor**: prescriptions, EMR, appointments. ClinicDesk centres on the
+Most listed products centre on the **doctor**: prescriptions, EMR, appointments. MedFlow centres on the
 **reception desk and the money**: tokens, fees, dues, pharmacy sales, day close, and staff accountability.
 Working offline is a core design decision, not an add-on.
 
@@ -200,7 +200,7 @@ never see them.
 ### 2.5 Wireframe of the public page (built from this)
 
 ```
-[logo ClinicDesk]                                  [Sign in]
+[logo MedFlow]                                  [Sign in]
 ---------------------------------------------------------------
 H1  The OP register, cash book and pharmacy        [ phone   ]
     book of your clinic, on one phone.             [ Today   ]

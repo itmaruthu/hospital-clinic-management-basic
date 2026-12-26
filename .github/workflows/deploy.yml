@@ -6,7 +6,7 @@ name: Deploy
 # One-time setup (GitHub → Settings → Secrets and variables → Actions):
 #   Secret   FIREBASE_SERVICE_ACCOUNT   JSON key of a service account with the
 #                                       "Firebase Admin" role (Google Cloud console → IAM)
-#   Variable FIREBASE_PROJECT_ID        e.g. clinicdesk-prod
+#   Variable FIREBASE_PROJECT_ID        e.g. medflow-prod
 #   Variables VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
 #            VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID
 #            (from Firebase console → Project settings → Your apps; these are public by design)

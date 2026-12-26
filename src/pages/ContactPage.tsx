@@ -3,7 +3,7 @@ import { PageHeader } from '../components/PageHeader'
 import { COMPANY } from '../config/app'
 import { Card } from '../ui/Card'
 
-/** /contact (signed in only): how to reach the ClinicDesk team. */
+/** /contact (signed in only): how to reach the MedFlow team. */
 export function ContactPage() {
   return (
     <div className="max-w-xl">
