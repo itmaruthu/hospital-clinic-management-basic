@@ -100,7 +100,7 @@ needs testing (E2).
   put comparable tools at roughly ₹399–₹2,000/month.
 - **Challenge:** "price to be decided" is the weakest requirement in the business today. Without a price, the
   public page cannot answer the most important objection, and trial-to-paid cannot be measured. Pick a
-  launch price before the first pilot ends (E3), and set `VITE_PRICE_NOTE` so the public page shows it.
+  launch price before the first pilot ends (E3). *(Done: Basic ₹499, Plus ₹799, Pro ₹999 a month, shown on the public page from `src/domain/tiers.ts`.)*
 
 ### 1.9 Objections and trust barriers (assumptions; answers are facts)
 

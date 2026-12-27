@@ -11,6 +11,7 @@ import { Card } from '../../ui/Card'
 import { TextField } from '../../ui/Field'
 import { Notice } from '../../ui/Notice'
 import { useClinic } from '../auth/AuthContext'
+import { setReadyFlag } from '../../domain/setup'
 
 function parsePrice(value: string): number | null {
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(value.trim())) return null
@@ -31,6 +32,9 @@ export function ServicesPage() {
     if (!db) return
     return watchServices(db, clinic.id, setServices, (e) => setError(friendlyError(e)))
   }, [clinic.id])
+
+  // Opening this page ticks "Check your fees" in the owner's Get ready list.
+  useEffect(() => setReadyFlag(clinic.id, 'fees'), [clinic.id])
 
   async function write(p: Promise<unknown>) {
     setError('')
@@ -76,7 +80,11 @@ export function ServicesPage() {
         ) : (
           <ul className="divide-y divide-stone-100">
             {services.map((s) => (
-              <ServiceRow key={s.id} service={s} onChange={(changes) => db && void write(updateService(db, clinic.id, actor, s, changes))} />
+              <ServiceRow
+                key={s.id}
+                service={s}
+                onChange={(changes) => db && void write(updateService(db, clinic.id, actor, s, changes))}
+              />
             ))}
           </ul>
         )}
@@ -84,7 +92,13 @@ export function ServicesPage() {
 
       <Card title="Add a service">
         <form onSubmit={(e) => void add(e)} className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-start" noValidate>
-          <TextField label="Service name" value={newName} onChange={(e) => setNewName(e.target.value)} error={addError.name} placeholder="ECG" />
+          <TextField
+            label="Service name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            error={addError.name}
+            placeholder="ECG"
+          />
           <TextField
             label="Price"
             prefix="₹"
@@ -128,7 +142,9 @@ function ServiceRow({ service, onChange }: { service: Service; onChange: (c: Par
           Price for {service.name}
         </label>
         <div className="flex">
-          <span className="inline-flex items-center rounded-l-lg border border-r-0 border-stone-300 bg-stone-50 px-2 text-sm text-stone-600">₹</span>
+          <span className="inline-flex items-center rounded-l-lg border border-r-0 border-stone-300 bg-stone-50 px-2 text-sm text-stone-600">
+            ₹
+          </span>
           <input
             id={`price-${service.id}`}
             inputMode="decimal"

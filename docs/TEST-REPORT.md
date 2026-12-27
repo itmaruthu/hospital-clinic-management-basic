@@ -1,5 +1,21 @@
 # Test report
 
+## Release 4: public page and Get your clinic ready (27 Dec 2026)
+
+From the first-use review, findings 5 and 6.
+
+| Suite | Result |
+|---|---|
+| Unit and component | **249 passed** (new: Get ready steps 4; public page plans and "not done yet" 2, replacing the old "no price" test) |
+| Type check, lint, build | clean |
+| Browser: `getready.e2e.cjs` (new) | **16 checks passed** |
+| Browser: every other suite, and offline | all passed |
+| Accessibility (axe, WCAG 2.2 AA) | public page (phone and desktop), Get ready card: 0 issues |
+
+Found and fixed while testing: the lab test read the lab list before it had loaded and failed now and then. It now waits for the list.
+
+---
+
 ## Release 3: receipts, duplicate patients, seen without a bill (27 Dec 2026)
 
 From the first-use review ([FIRST-USE-REVIEW.md](FIRST-USE-REVIEW.md)), findings 1–3.

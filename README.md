@@ -23,10 +23,11 @@ See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis, decisions, MVP s
 
 ## Public page
 
-Signed-out visitors to `/` see a short public page: what the app replaces, who it is for, answers to the
-questions clinics ask first, and what it does not do yet. Both buttons lead to `/signin`, which signs in an
-existing clinic or starts a new clinic's 30-day trial. Set `VITE_PRICE_NOTE` (for example `₹399 a month after
-the trial`) once the price is decided; until then the page says the price is told before the trial ends.
+Signed-out visitors to `/` see a short public page: who it is for, a day at the clinic (desk, doctor,
+pharmacy, lab, fees, day close), what moves from the notebook, the three plans with prices, answers to the
+questions clinics ask first, and what it does not do yet. Prices come from `src/domain/tiers.ts`, the same
+list the in-app plans use. Both buttons lead to `/signin`, which signs in an existing clinic or starts a new
+clinic's 30-day trial.
 `public/robots.txt` lets search engines index only this page.
 
 <img src="docs/screenshots/landing.png" width="220">
@@ -277,6 +278,7 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 | `node tests/e2e/rx.e2e.cjs` | End-to-end run of prescriptions: write, history, staff entry, pharmacy |
 | `node tests/e2e/doctor.e2e.cjs` | End-to-end run of new-patient readings and BMI, the Doctor screen, the pharmacy queue, expiry date, expense Other, specialisations and Plus/Basic access |
 | `node tests/e2e/firstuse.e2e.cjs` | End-to-end run of the first-use fixes: receipts, duplicate patients, seen without a bill and No charge |
+| `node tests/e2e/getready.e2e.cjs` | Public page plans and prices; the owner's Get your clinic ready list ticking off each step, and Hide |
 | `node tests/e2e/staff.e2e.cjs` | End-to-end run of the staff register, attendance, advances, payroll, payslips and Pro access |
 | `node tests/e2e/lab.e2e.cjs` | End-to-end run of the lab: tests and prices, menu change, ordering, results with flags, verifying, report, HIV consent and privacy, cancel with bill, Pro access |
 | `node tests/e2e/keyboard.e2e.cjs` | End-to-end run of keyboard use on a computer: help, go-to keys, Ctrl+Enter, list keys, skip link, off switch |

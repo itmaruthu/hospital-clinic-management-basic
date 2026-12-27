@@ -18,6 +18,7 @@ import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
 import { FollowUpsCard } from '../rx/FollowUpsCard'
 import { SalaryDueCard } from '../staff/SalaryDueCard'
+import { GetReadyCard } from '../setup/GetReadyCard'
 import { QueueCard } from './QueueCard'
 import { useDoctorChoice } from './useDoctors'
 import { doctorIdOf } from '../../domain/doctors'
@@ -209,6 +210,7 @@ export function TodayPage() {
         </div>
       )}
 
+      {isOwner && dayVisits && <GetReadyCard hadToken={dayVisits.length > 0} />}
       {plus && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
       {pro && isOwner && <SalaryDueCard today={current.date} />}
 

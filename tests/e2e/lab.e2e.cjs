@@ -213,6 +213,7 @@ async function newPatientWithToken(page, { phone, name, years, gender }) {
   await desk.getByText('Only the owner and doctors enter and see its result.').waitFor()
   check(!(await desk.getByRole('button', { name: 'Save results' }).count()), 'desk cannot enter a confidential result')
   await desk.goto(BASE + '/lab')
+  await desk.getByText(/Results to enter \(1\)/).waitFor()
   check((await desk.locator('main').innerText()).includes('Confidential test'), 'lab list hides the confidential test name')
 
   // Cancel LB-0002 through its bill.
