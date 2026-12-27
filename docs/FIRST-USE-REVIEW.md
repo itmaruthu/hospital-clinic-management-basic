@@ -29,6 +29,12 @@ or confirmed in the code; nothing is guessed.
 | 11 | Privacy | No note at registration about how patient data is kept. | India's data protection law (DPDP Act 2023) expects notice and a way to ask for deletion. Needs a legal check. | One line on the new-patient form and a privacy page; owner can delete a patient on request. |
 | 12 | Pharmacy (decision) | Sales are by amount; the bill carries no batch, expiry or prescriber. | Pharmacies selling prescription medicines are expected to keep these on the sale bill. Needs a product and legal decision. | On Plus/Pro with stock on, print batch and expiry on the receipt and ask the prescriber for marked medicines. |
 
+## Fixed (27 Dec 2026)
+
+- **1 Receipts:** every OP bill, pharmacy sale and lab bill has **Print receipt** (fits a small receipt printer or A4) and **Send on WhatsApp** (to the patient's number; walk-ins choose the chat). The "saved" message links straight to it.
+- **2 Duplicate patients:** the yellow box has **Give token** / **Open** for each patient on the number. Registering the same name on the same number (case, dots and word order ignored) stops and asks "Is this the same person?". If the patient already has a token, "Yes" opens the queue instead of giving a second one. A quick tap on Register waits for the lookup, so it cannot slip through.
+- **3 Seen without a bill:** done patients with no bill show under **Seen, not billed** on Today, and in a **Seen without a bill** list (with a Bill button) in the day close and its WhatsApp text. **No charge** marks a visit free with a reason (quick choices: free review, staff or family, charity, doctor said no charge); who marked it is saved and the security rules check the name. Free visits are listed in the day close.
+
 ## Suggested order
 
 1. Receipts (1), duplicate patients (2), unbilled patients (3). These are what a clinic notices in the first week.

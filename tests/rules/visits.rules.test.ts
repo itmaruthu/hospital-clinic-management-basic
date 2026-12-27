@@ -4,7 +4,14 @@ import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc, type Firest
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createClinic } from '../../src/data/clinicRepo'
 import { createPatient } from '../../src/data/patientRepo'
-import { giveToken, setPharmacySkipped, setVisitComplaint, setVisitDetails, setVisitStatus } from '../../src/data/visitRepo'
+import {
+  giveToken,
+  setPharmacySkipped,
+  setVisitComplaint,
+  setVisitDetails,
+  setVisitNoCharge,
+  setVisitStatus,
+} from '../../src/data/visitRepo'
 import { EMPTY_PATIENT } from '../../src/domain/patients'
 import type { ClinicProfile, Patient } from '../../src/domain/types'
 import type { Visit } from '../../src/domain/visits'
@@ -12,17 +19,32 @@ import type { Visit } from '../../src/domain/visits'
 let env: RulesTestEnvironment
 const OWNER = { uid: 'owner-1', phone: '+919800000001' }
 const OTHER = { uid: 'owner-2', phone: '+919800000002' }
-const profile: ClinicProfile = { name: 'Clinic', doctorName: 'Dr. A', specialty: 'general', address: '', phone: '', upiId: '', sessionSplitHour: 14 }
+const profile: ClinicProfile = {
+  name: 'Clinic',
+  doctorName: 'Dr. A',
+  specialty: 'general',
+  address: '',
+  phone: '',
+  upiId: '',
+  sessionSplitHour: 14,
+}
 const MORNING: { date: string; session: 'morning' | 'evening' } = { date: '2026-12-21', session: 'morning' }
 const EVENING = { date: '2026-12-21', session: 'evening' as const }
 const ACTOR = { uid: OWNER.uid, name: 'Dr. A' }
 
-const dbFor = (u: { uid: string; phone: string }) => env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore
+const dbFor = (u: { uid: string; phone: string }) =>
+  env.authenticatedContext(u.uid, { phone_number: u.phone }).firestore() as unknown as Firestore
 
 async function setup() {
   const db = dbFor(OWNER)
   const clinicId = await createClinic(db, { ...OWNER, profile })
-  const created = await createPatient(db, clinicId, OWNER.uid, { ...EMPTY_PATIENT, name: 'Lakshmi', phone: '9876543210', gender: 'female' }, true)
+  const created = await createPatient(
+    db,
+    clinicId,
+    OWNER.uid,
+    { ...EMPTY_PATIENT, name: 'Lakshmi', phone: '9876543210', gender: 'female' },
+    true,
+  )
   await created.committed
   const patient = { id: created.id, ...(await getDoc(doc(db, 'clinics', clinicId, 'patients', created.id))).data() } as Patient
   return { db, clinicId, patient }
@@ -82,7 +104,18 @@ describe('OP tokens', () => {
   it('refuses readings outside sensible limits or with unknown fields', async () => {
     const { db, clinicId, patient } = await setup()
     const { id } = await token(db, clinicId, patient)
-    for (const bad of [{ temp: 37 }, { temp: 111 }, { bpSys: 120 }, { bpSys: 300, bpDia: 80 }, { sugar: 900 }, { sugarKind: 'fasting' }, { height: 10 }, { weight: 0 }, { pulse: 80 }, { temp: '99' }]) {
+    for (const bad of [
+      { temp: 37 },
+      { temp: 111 },
+      { bpSys: 120 },
+      { bpSys: 300, bpDia: 80 },
+      { sugar: 900 },
+      { sugarKind: 'fasting' },
+      { height: 10 },
+      { weight: 0 },
+      { pulse: 80 },
+      { temp: '99' },
+    ]) {
       await assertFails(setVisitDetails(db, clinicId, id, '', bad as never))
     }
     await assertFails(giveToken(db, clinicId, OWNER.uid, patient, MORNING, true, '', undefined, { temp: 120 }).then((t) => t.committed))
@@ -138,9 +171,20 @@ describe('OP tokens', () => {
     const { db, clinicId, patient } = await setup()
     await assertFails(giveToken(db, clinicId, OWNER.uid, { ...patient, id: 'ghost' }, MORNING, true).then((t) => t.committed))
     const base = {
-      patientId: patient.id, patientName: 'Lakshmi', patientCode: 'P-0001', patientPhone: '', patientDob: null, patientGender: null,
-      date: MORNING.date, session: 'morning', token: 1, status: 'done', complaint: '',
-      createdAt: serverTimestamp(), createdBy: OWNER.uid, updatedAt: serverTimestamp(),
+      patientId: patient.id,
+      patientName: 'Lakshmi',
+      patientCode: 'P-0001',
+      patientPhone: '',
+      patientDob: null,
+      patientGender: null,
+      date: MORNING.date,
+      session: 'morning',
+      token: 1,
+      status: 'done',
+      complaint: '',
+      createdAt: serverTimestamp(),
+      createdBy: OWNER.uid,
+      updatedAt: serverTimestamp(),
     }
     await assertFails(setDoc(doc(db, 'clinics', clinicId, 'visits', 'x'), base))
     await assertFails(setDoc(doc(db, 'clinics', clinicId, 'visits', 'y'), { ...base, status: 'waiting', token: 0 }))
@@ -154,5 +198,36 @@ describe('OP tokens', () => {
     await assertFails(getDoc(doc(other, 'clinics', clinicId, 'visits', id)))
     await assertFails(setVisitStatus(other, clinicId, { uid: OTHER.uid, name: 'Dr. A' }, await visit(db, clinicId, id), 'done'))
     await assertFails(giveToken(other, clinicId, OTHER.uid, patient, MORNING, true).then((t) => t.committed))
+  })
+
+  it('marks a visit "no charge" with a reason and the name of who did it, and undoes it', async () => {
+    const { db, clinicId, patient } = await setup()
+    const { id } = await token(db, clinicId, patient)
+    const name = (await getDoc(doc(db, 'clinics', clinicId, 'members', OWNER.uid))).data()!.name as string
+    await assertSucceeds(setVisitNoCharge(db, clinicId, id, 'Free review visit', name))
+    expect(await visit(db, clinicId, id)).toMatchObject({ noCharge: 'Free review visit', noChargeByName: name })
+    await assertSucceeds(setVisitNoCharge(db, clinicId, id, null, name))
+    const after = await visit(db, clinicId, id)
+    expect(after.noCharge).toBeUndefined()
+    expect(after.noChargeByName).toBeUndefined()
+  })
+
+  it('refuses "no charge" without a reason, under another name, or as part of a new token', async () => {
+    const { db, clinicId, patient } = await setup()
+    const { id } = await token(db, clinicId, patient)
+    const ref = doc(db, 'clinics', clinicId, 'visits', id)
+    await assertFails(updateDoc(ref, { noCharge: '', noChargeByName: 'Dr. A', updatedAt: serverTimestamp() }))
+    await assertFails(updateDoc(ref, { noCharge: 'Free', updatedAt: serverTimestamp() }))
+    await assertFails(setVisitNoCharge(db, clinicId, id, 'Free review visit', 'Somebody else'))
+    await assertFails(
+      setDoc(doc(db, 'clinics', clinicId, 'visits', 'new-one'), {
+        ...(await visit(db, clinicId, id)),
+        token: 99,
+        noCharge: 'Free',
+        noChargeByName: 'Dr. A',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    )
   })
 })

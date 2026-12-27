@@ -139,7 +139,7 @@ export function PharmacyPage() {
             </p>
           </div>
           <Link to={`/bills/${saved.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline">
-            View
+            Receipt
           </Link>
           <button type="button" className="min-h-11 px-1 text-sm underline" onClick={() => setSaved(null)}>
             Dismiss

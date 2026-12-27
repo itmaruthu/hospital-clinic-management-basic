@@ -5,6 +5,8 @@
 ## A patient comes in
 1. **Today** → type the **mobile number** or **name** in the search box.
 2. Found → tap **Give token**. Not found → **New patient** (name and mobile number are needed; family members can share one number). From Today, **Give a token now** is already ticked, so registering also gives the token.
+   - A yellow box lists who is already registered on that number. Same person? Tap **Give token** there instead of registering again.
+   - If you type the same name as someone on that number, the app asks **Is this the same person?** Tap **Yes** unless it really is a different person (for example, a child with the same name).
 3. Optional, for the doctor: **reason for visit**, **temperature (°F)**, **BP** (like 120/80), **sugar**, **height (cm)** and **weight (kg)**. BMI is worked out for you. Missed it? Tap **+ Add temperature, BP, sugar, height, weight** on the token later.
 4. Tell the patient their **token number**. Morning and evening sessions have their own numbers.
 
@@ -17,6 +19,10 @@
 3. Choose **Cash**, **UPI** or **Card** → save.
    - Part payment: change *amount received*; the rest becomes a **due**.
    - Paying later: **Pay later**.
+4. Patient wants a receipt? Tap **Receipt** on the green "saved" message (or open the bill) → **Print receipt** or **Send on WhatsApp**.
+
+## No fee for this visit
+Free review visit, staff family or charity: tap **No charge** on the token and choose why. Patients the doctor has seen with no bill and no "No charge" show under **Seen, not billed** on Today, and in the day close, so nobody is missed.
 
 ## Old due paid
 **More → Dues** → open the patient → open the bill → **Receive payment**.

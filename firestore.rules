@@ -149,8 +149,11 @@ service cloud.firestore {
     function validVisit(d) {
       return d.keys().hasOnly(['patientId', 'patientName', 'patientCode', 'patientPhone', 'patientDob',
                                'patientGender', 'date', 'session', 'token', 'status', 'complaint', 'vitals', 'doctorId', 'source',
-                               'doneAt', 'pharmacy', 'createdAt', 'createdBy', 'updatedAt'])
+                               'doneAt', 'pharmacy', 'noCharge', 'noChargeByName', 'createdAt', 'createdBy', 'updatedAt'])
         && (!('pharmacy' in d) || d.pharmacy == 'skipped')
+        // A free visit says why, and the two fields come and go together.
+        && (('noCharge' in d) == ('noChargeByName' in d))
+        && (!('noCharge' in d) || (isShortText(d.noCharge, 120) && isShortText(d.noChargeByName, 80)))
         && (!('doneAt' in d) || d.doneAt is timestamp)
         && (!('vitals' in d) || validVitals(d.vitals))
         && isOptionalText(d, 'doctorId', 20)
@@ -753,7 +756,7 @@ service cloud.firestore {
           && validVisit(request.resource.data)
           && (!('doctorId' in request.resource.data) || proAllowed(clinicId))
           && !('source' in request.resource.data)
-          && !request.resource.data.keys().hasAny(['doneAt', 'pharmacy'])
+          && !request.resource.data.keys().hasAny(['doneAt', 'pharmacy', 'noCharge', 'noChargeByName'])
           && request.resource.data.status == 'waiting'
           && exists(/databases/$(database)/documents/clinics/$(clinicId)/patients/$(request.resource.data.patientId))
           && request.resource.data.createdBy == request.auth.uid
@@ -763,7 +766,11 @@ service cloud.firestore {
         // pharmacy's "not buying" mark change after a token is given.
         allow update: if canWrite(clinicId)
           && validVisit(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'vitals', 'doneAt', 'pharmacy', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'complaint', 'vitals', 'doneAt', 'pharmacy', 'noCharge', 'noChargeByName', 'updatedAt'])
+          // Marking a visit free records the name of whoever did it.
+          && (!('noCharge' in request.resource.data)
+              || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['noCharge', 'noChargeByName'])
+              || request.resource.data.noChargeByName == get(memberPath(clinicId)).data.name)
           // doneAt is the server's time of marking done, present only while done.
           && (!('doneAt' in request.resource.data.diff(resource.data).affectedKeys())
               || (request.resource.data.status == 'done' && request.resource.data.doneAt == request.time)

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { SESSION_LABEL } from '../../lib/session'
 import { useState } from 'react'
 import { PageHeader } from '../../components/PageHeader'
 import { formatPaise, MODE_LABEL, modeBreakdown, PAYMENT_MODES } from '../../domain/billing'
@@ -236,6 +238,58 @@ export function ReportsPage() {
                   <Row label="Discounts given" value={formatPaise(data.report.totals.discounts)} />
                 </dl>
               </Card>
+
+              {data.report.notBilledLines.length > 0 && (
+                <Card title={`Seen without a bill (${data.report.notBilledLines.length})`} className="mb-4 ring-1 ring-amber-300">
+                  <p className="mb-2 text-sm text-stone-600">
+                    The doctor saw these patients, but no bill was made and they were not marked “No charge”.
+                  </p>
+                  <ul className="divide-y divide-stone-100 text-sm">
+                    {data.report.notBilledLines.map((v) => (
+                      <li key={v.visitId} className="flex items-center justify-between gap-3 py-2">
+                        <p className="min-w-0">
+                          <span className="font-medium">{v.patientName}</span>
+                          <span className="text-stone-600">
+                            {' '}
+                            · {v.patientCode} · Token {v.token}, {SESSION_LABEL[v.session].toLowerCase()}
+                            {!single && ` · ${shortDate(v.date)}`}
+                          </span>
+                        </p>
+                        <Link
+                          to={`/bill/new?visit=${v.visitId}`}
+                          className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-stone-300 bg-white px-3 font-semibold text-brand-700 hover:bg-stone-50"
+                          aria-label={`Bill ${v.patientName}`}
+                        >
+                          Bill
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+
+              {data.report.noChargeLines.length > 0 && (
+                <Card title={`No charge (${data.report.noChargeLines.length})`} className="mb-4">
+                  <ul className="divide-y divide-stone-100 text-sm">
+                    {data.report.noChargeLines.map((v) => (
+                      <li key={v.visitId} className="py-2">
+                        <p className="font-medium">
+                          {v.patientName}
+                          <span className="font-normal text-stone-600">
+                            {' '}
+                            · {v.patientCode}
+                            {!single && ` · ${shortDate(v.date)}`}
+                          </span>
+                        </p>
+                        <p className="text-stone-600">
+                          {v.reason}
+                          {v.byName && ` · by ${v.byName}`}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
 
               {data.report.discountLines.length > 0 && (
                 <Card title={`Discounts (${data.report.discountLines.length})`} className="mb-4">

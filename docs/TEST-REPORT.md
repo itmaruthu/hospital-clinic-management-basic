@@ -1,5 +1,25 @@
 # Test report
 
+## Release 3: receipts, duplicate patients, seen without a bill (27 Dec 2026)
+
+From the first-use review ([FIRST-USE-REVIEW.md](FIRST-USE-REVIEW.md)), findings 1–3.
+
+| Suite | Result |
+|---|---|
+| Unit and component (`npx vitest run`) | **244 passed** (new: receipt 6, same name 3, seen without a bill 3) |
+| Security rules (`npm run test:rules`) | **104 passed** (new: No charge allowed with reason and own name; refused empty, half-set, under another name, or on a new token) |
+| Cloud Functions | 4 passed |
+| Type check, lint, build | clean |
+| Browser: first-use fixes (`firstuse.e2e.cjs`, new) | **19 checks passed** |
+| Browser: every other suite, and offline | all passed |
+| Accessibility (axe, WCAG 2.2 AA) | 6 changed screens, 0 issues |
+
+Found and fixed while testing:
+- A quick tap on Register (before the number lookup finished) could still make a duplicate. Register now finishes the lookup first.
+- The keyboard test expected a patient marked done without a bill under "Done"; it now goes under "Seen, not billed", as intended.
+
+---
+
 ## Release 2: staff and payroll, lab, keyboard (24 Dec 2026)
 
 Plan and analysis: [STAFF-LAB-KEYBOARD-PLAN.md](STAFF-LAB-KEYBOARD-PLAN.md). Run against the Firebase emulators and the local app.

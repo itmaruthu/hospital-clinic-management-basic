@@ -276,6 +276,7 @@ Then open `/admin` and tap **Check again**. Add `--remove` to take admin away. F
 | `node tests/e2e/admin.e2e.cjs` | End-to-end run of the activity log, backup download, admin panel and plan lock |
 | `node tests/e2e/rx.e2e.cjs` | End-to-end run of prescriptions: write, history, staff entry, pharmacy |
 | `node tests/e2e/doctor.e2e.cjs` | End-to-end run of new-patient readings and BMI, the Doctor screen, the pharmacy queue, expiry date, expense Other, specialisations and Plus/Basic access |
+| `node tests/e2e/firstuse.e2e.cjs` | End-to-end run of the first-use fixes: receipts, duplicate patients, seen without a bill and No charge |
 | `node tests/e2e/staff.e2e.cjs` | End-to-end run of the staff register, attendance, advances, payroll, payslips and Pro access |
 | `node tests/e2e/lab.e2e.cjs` | End-to-end run of the lab: tests and prices, menu change, ordering, results with flags, verifying, report, HIV consent and privacy, cancel with bill, Pro access |
 | `node tests/e2e/keyboard.e2e.cjs` | End-to-end run of keyboard use on a computer: help, go-to keys, Ctrl+Enter, list keys, skip link, off switch |

@@ -1,4 +1,6 @@
 import {
+  sameName,
+  sameNameOnNumber,
   ageFromDob,
   dobFromAge,
   formatAge,
@@ -89,5 +91,26 @@ describe('formatPatientCode', () => {
   it('pads to 4 digits and grows beyond', () => {
     expect(formatPatientCode(7)).toBe('P-0007')
     expect(formatPatientCode(12345)).toBe('P-12345')
+  })
+})
+
+describe('sameName', () => {
+  it('ignores case, dots, spaces and word order', () => {
+    expect(sameName('Lakshmi Devi', 'lakshmi  devi')).toBe(true)
+    expect(sameName('R. Lakshmi', 'Lakshmi R')).toBe(true)
+    expect(sameName('Lakshmi Devi.', 'LAKSHMI DEVI')).toBe(true)
+  })
+  it('tells different people apart', () => {
+    expect(sameName('Lakshmi Devi', 'Lakshmi')).toBe(false)
+    expect(sameName('Ravi Kumar', 'Ravi Kumaran')).toBe(false)
+    expect(sameName('', '')).toBe(false)
+  })
+  it('finds the matching family member', () => {
+    const family = [
+      { id: 'a', name: 'Ravi Kumar' },
+      { id: 'b', name: 'Lakshmi Devi' },
+    ]
+    expect(sameNameOnNumber(family, 'lakshmi devi')?.id).toBe('b')
+    expect(sameNameOnNumber(family, 'Meena')).toBeUndefined()
   })
 })
