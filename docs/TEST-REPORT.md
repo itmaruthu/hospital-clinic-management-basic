@@ -1,5 +1,20 @@
 # Test report
 
+## Release 5: public page redesign (28 Dec 2026)
+
+See [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md), section 7, for the audit and speed measurements.
+
+| Suite | Result |
+|---|---|
+| Unit and component | **255 passed** (new: public page who-makes-it and no-fake-proof checks, analytics helper 4) |
+| Type check, lint, build (with pre-render) | clean |
+| Browser: `landing.e2e.cjs` (new, against a built app) | **13 checks passed** |
+| Browser: every other suite, and offline (against the pre-rendered build) | all passed |
+| Accessibility (axe, WCAG 2.2 AA) at 360, 768, 1280 px | 0 issues; no horizontal scroll |
+| Lighthouse mobile (real throttling) | performance 77–80 → 96; LCP 3.9–4.2 s → 1.6 s; accessibility 100; SEO 100 |
+
+---
+
 ## Release 4: public page and Get your clinic ready (27 Dec 2026)
 
 From the first-use review, findings 5 and 6.

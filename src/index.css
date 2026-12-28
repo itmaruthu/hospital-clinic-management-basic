@@ -27,6 +27,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Anchor links on the public page (Plans, Who makes MedFlow) glide, unless motion is reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

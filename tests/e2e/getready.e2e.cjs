@@ -20,10 +20,10 @@ const check = (ok, msg) => {
   await p.goto(BASE)
   await p.getByRole('heading', { level: 1, name: /doctor’s desk, pharmacy/ }).waitFor()
   check(await p.getByRole('heading', { name: 'A day at your clinic' }).isVisible(), 'public page shows a day at the clinic')
-  const plans = p.locator('section[aria-labelledby="plans"]')
+  const plans = p.locator('section[aria-labelledby="plans-title"]')
   const planText = await plans.innerText()
-  check(/Basic[\s\S]*₹499[\s\S]*Plus[\s\S]*₹799[\s\S]*Pro[\s\S]*₹999/.test(planText), 'plans show Basic ₹499, Plus ₹799, Pro ₹999 a month')
-  check(planText.includes('₹4,990 a year'), 'yearly price is shown')
+  check(/Basic\s*₹499[\s\S]*Plus\s*₹799[\s\S]*Pro\s*₹999/.test(planText), 'plans show Basic ₹499, Plus ₹799, Pro ₹999 a month')
+  check(planText.includes('₹4,990/yr'), 'yearly price is shown')
   check(
     (await p.locator('main').innerText()).includes('After the trial, plans are ₹499, ₹799 or ₹999 a month.'),
     'price line under the trial button',

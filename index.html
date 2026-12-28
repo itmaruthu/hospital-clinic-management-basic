@@ -6,13 +6,34 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#155c49" />
-    <meta name="description" content="OP register, fees in cash or UPI, pharmacy sales, dues and day close for small clinics in India. Works without internet. 30-day free trial." />
+    <meta name="description" content="OP register, tokens, prescriptions, pharmacy, lab, fees and day close for small clinics in India. Works without internet. 30-day free trial; plans from ₹499 a month. Made in Madurai by M2P Nexus." />
+    <link rel="canonical" href="https://clinicdesk-m2pnexus.web.app/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="MedFlow · OP register and billing for small clinics" />
-    <meta property="og:description" content="The OP register, cash book and pharmacy book of your clinic, on one phone." />
+    <meta property="og:site_name" content="MedFlow" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://clinicdesk-m2pnexus.web.app/" />
+    <meta property="og:title" content="MedFlow · your clinic’s OP register, pharmacy and cash book, on one phone" />
+    <meta property="og:description" content="Tokens, prescriptions, pharmacy, lab, fees and day close for small clinics. Works without internet. 30-day free trial." />
+    <meta property="og:image" content="https://clinicdesk-m2pnexus.web.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MedFlow: the Today screen of a clinic, with tokens and fees collected" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MedFlow" />
-    <title>MedFlow · OP register and billing for small clinics</title>
+    <title>MedFlow · OP register, billing, pharmacy and lab for small clinics</title>
+    <!-- The public page is pre-rendered into #root (scripts/prerender.mjs). Hide it at once on app addresses
+         and for anyone who has signed in on this device, so the app never flashes the public page. -->
+    <script>
+      try {
+        if (location.pathname !== '/' || localStorage.getItem('medflow.session')) document.documentElement.classList.add('skip-prerender')
+      } catch (e) {}
+    </script>
+    <style>
+      .skip-prerender [data-prerender] {
+        display: none;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

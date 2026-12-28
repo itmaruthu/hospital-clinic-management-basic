@@ -25,4 +25,7 @@ export const COMPANY = {
   logo: '/brand/company-logo.png',
 }
 
+/** The public address of the app, for search engines and link previews. */
+export const SITE_URL: string = (import.meta.env.VITE_SITE_URL ?? '').replace(/\/$/, '') || 'https://clinicdesk-m2pnexus.web.app'
+
 export const COPYRIGHT_YEAR = new Date().getFullYear()
