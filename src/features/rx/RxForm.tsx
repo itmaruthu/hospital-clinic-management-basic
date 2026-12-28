@@ -1,5 +1,15 @@
 import { useId, useState, type FormEvent } from 'react'
-import { ADVICE_CHIPS, checkRx, courseQty, DOSES, MAX_RX_ITEMS, type Prescription, type RxDraftItem, type RxItem, type Timing } from '../../domain/rx'
+import {
+  ADVICE_CHIPS,
+  checkRx,
+  courseQty,
+  DOSES,
+  MAX_RX_ITEMS,
+  type Prescription,
+  type RxDraftItem,
+  type RxItem,
+  type Timing,
+} from '../../domain/rx'
 import type { Medicine } from '../../domain/stock'
 import type { RxInput } from '../../data/rxRepo'
 import { Button } from '../../ui/Button'
@@ -22,7 +32,8 @@ const addDays = (date: string, days: number) => {
   return t.toISOString().slice(0, 10)
 }
 
-const input = 'min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
+const input =
+  'min-h-11 rounded-lg border border-stone-300 bg-white px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100'
 
 /** Write or change a prescription. */
 export function RxForm({
@@ -45,7 +56,9 @@ export function RxForm({
   onCancel?: () => void
 }) {
   const id = useId()
-  const [rows, setRows] = useState<RxDraftItem[]>(() => (initial ? initial.items.map((i) => ({ ...newRow(i), qty: String(i.qty) })) : [newRow()]))
+  const [rows, setRows] = useState<RxDraftItem[]>(() =>
+    initial ? initial.items.map((i) => ({ ...newRow(i), qty: String(i.qty) })) : [newRow()],
+  )
   const [advice, setAdvice] = useState(initial?.advice ?? '')
   const [followUp, setFollowUp] = useState(initial?.followUp ?? '')
   const [submitted, setSubmitted] = useState(false)
@@ -86,9 +99,11 @@ export function RxForm({
         }
       >
         <datalist id={`${id}-names`}>
-          {medicines.filter((m) => m.active).map((m) => (
-            <option key={m.id} value={m.name} />
-          ))}
+          {medicines
+            .filter((m) => m.active)
+            .map((m) => (
+              <option key={m.id} value={m.name} />
+            ))}
         </datalist>
         <datalist id={`${id}-doses`}>
           {DOSES.map((d) => (
@@ -101,17 +116,16 @@ export function RxForm({
             const auto = courseQty(r.dose, Number(r.days) || 0)
             return (
               <li key={r.key} className="rounded-lg bg-stone-50 p-3 ring-1 ring-stone-200">
+                <label htmlFor={`${r.key}-n`} className="mb-1 block text-sm font-medium text-stone-700">
+                  Medicine {n + 1}
+                </label>
                 <div className="flex items-center gap-2">
-                  <span className="w-5 text-sm text-stone-600 tabular-nums">{n + 1}.</span>
-                  <label htmlFor={`${r.key}-n`} className="sr-only">
-                    Medicine {n + 1}
-                  </label>
                   <input
                     id={`${r.key}-n`}
                     list={`${id}-names`}
                     value={r.name}
                     maxLength={80}
-                    placeholder="Medicine name and strength"
+                    placeholder="Paracetamol 500 mg"
                     autoFocus={n > 0 && !r.name}
                     onChange={(e) => update(r.key, { name: e.target.value })}
                     className={`${input} min-w-0 flex-1`}
@@ -132,7 +146,7 @@ export function RxForm({
                       type="button"
                       aria-pressed={r.dose === d}
                       onClick={() => update(r.key, { dose: d })}
-                      className={`min-h-10 rounded-full px-3 text-sm font-medium tabular-nums ring-1 ${r.dose === d ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'}`}
+                      className={`min-h-11 rounded-full px-3 text-sm font-medium tabular-nums ring-1 ${r.dose === d ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300 hover:bg-stone-50'}`}
                     >
                       {d}
                     </button>
@@ -200,15 +214,15 @@ export function RxForm({
       </Card>
 
       <Card title="Advice and review">
-        <label htmlFor={`${id}-advice`} className="sr-only">
-          Advice
+        <label htmlFor={`${id}-advice`} className="mb-1 block text-sm font-medium text-stone-700">
+          Advice for the patient (optional)
         </label>
         <textarea
           id={`${id}-advice`}
           value={advice}
           rows={3}
           maxLength={1000}
-          placeholder="Advice for the patient (optional)"
+          placeholder="e.g. Drink plenty of water, rest for 2 days"
           onChange={(e) => setAdvice(e.target.value)}
           className="w-full rounded-lg border border-stone-300 px-3 py-2 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
         />
@@ -218,7 +232,7 @@ export function RxForm({
               key={a}
               type="button"
               onClick={() => setAdvice((t) => (t.includes(a) ? t : t.trim() ? `${t.trim()}\n${a}` : a))}
-              className="min-h-10 rounded-full bg-white px-3 text-sm text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50"
+              className="min-h-11 rounded-full bg-white px-3 text-sm text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50"
             >
               + {a}
             </button>
@@ -235,7 +249,7 @@ export function RxForm({
                   type="button"
                   aria-pressed={followUp === value}
                   onClick={() => setFollowUp(followUp === value ? '' : value)}
-                  className={`min-h-10 rounded-full px-3 text-sm ring-1 ${followUp === value ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300'}`}
+                  className={`min-h-11 rounded-full px-3 text-sm ring-1 ${followUp === value ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-700 ring-stone-300'}`}
                 >
                   {d} days
                 </button>
@@ -244,7 +258,14 @@ export function RxForm({
             <label className="sr-only" htmlFor={`${id}-fu`}>
               Review date
             </label>
-            <input id={`${id}-fu`} type="date" min={date} value={followUp} onChange={(e) => setFollowUp(e.target.value)} className={input} />
+            <input
+              id={`${id}-fu`}
+              type="date"
+              min={date}
+              value={followUp}
+              onChange={(e) => setFollowUp(e.target.value)}
+              className={input}
+            />
           </div>
         </div>
       </Card>

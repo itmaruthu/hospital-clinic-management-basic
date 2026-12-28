@@ -63,8 +63,8 @@ export function PatientsPage() {
       />
 
       <div className="mb-4">
-        <label htmlFor="patient-search" className="sr-only">
-          Search patients
+        <label htmlFor="patient-search" className="mb-1 block text-sm font-medium text-stone-700">
+          Find a patient
         </label>
         <input
           id="patient-search"

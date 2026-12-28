@@ -441,7 +441,7 @@ function LabReport({ order, results }: { order: LabOrder; results: LabResults })
                 return (
                   <tr key={p.key} className="border-b border-stone-100">
                     <td className="py-1 pr-2">{p.name}</td>
-                    <td className={`py-1 pr-2 tabular-nums ${flag ? 'font-bold' : ''}`}>
+                    <td className={`py-1 pr-2 tabular-nums ${flag ? 'font-semibold' : ''}`}>
                       {v || '—'}
                       {flag && <span className="ml-1 text-red-700">{flag === 'A' ? '*' : flag}</span>}
                       {flag && <span className="sr-only"> ({FLAG_LABEL[flag]})</span>}

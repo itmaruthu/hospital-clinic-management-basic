@@ -171,7 +171,7 @@ function EmployeeDetails({ e }: { e: Employee }) {
                 className={`rounded-md py-1.5 ring-1 ${unmarked ? 'bg-white text-stone-600 ring-stone-200' : DAY_TONE[s.code]}`}
               >
                 <span className="block font-medium">{i + 1}</span>
-                <span className="block text-[10px] font-semibold">{unmarked ? '·' : s.code === 'H' ? '½' : s.code}</span>
+                <span className="block text-xs font-semibold">{unmarked ? '·' : s.code === 'H' ? '½' : s.code}</span>
               </div>
             )
           })}

@@ -11,7 +11,11 @@ const SHOTS = path.join(__dirname, '../../docs/screenshots/')
 async function collected(page, notEqual) {
   const tile = page.locator('main [data-stat="OP collected"] dd:nth-child(2)')
   if (notEqual !== undefined) {
-    await page.waitForFunction((v) => document.querySelector('main [data-stat="OP collected"] dd:nth-child(2)')?.textContent !== v, notEqual, { timeout: 10000 })
+    await page.waitForFunction(
+      (v) => document.querySelector('main [data-stat="OP collected"] dd:nth-child(2)')?.textContent !== v,
+      notEqual,
+      { timeout: 10000 },
+    )
   }
   return tile.innerText()
 }
@@ -25,7 +29,11 @@ async function giveToken(page, query, name) {
 }
 
 function card(page, name) {
-  return page.locator('main article, main li').filter({ hasText: name }).filter({ has: page.getByRole('link', { name: /Bill|B-\d+/ }) }).first()
+  return page
+    .locator('main article, main li')
+    .filter({ hasText: name })
+    .filter({ has: page.getByRole('link', { name: /Bill|B-\d+/ }) })
+    .first()
 }
 
 async function saved(page) {
@@ -64,7 +72,9 @@ async function saved(page) {
   check(/B-0001/.test(b1) && !/due/.test(b1), 'bill B-0001 saved fully paid')
   const fee = (await collected(page, '₹0')).trim()
   check(fee !== '₹0', `Collected tile shows the fee (${fee})`)
-  await card(page, 'Lakshmi Devi').getByText(/^Paid ₹/).waitFor({ timeout: 10000 })
+  await card(page, 'Lakshmi Devi')
+    .getByText(/^Paid ₹/)
+    .waitFor({ timeout: 10000 })
   check(true, 'queue card shows Paid badge')
 
   // 2. Part payment by UPI with an extra charge.
@@ -79,22 +89,35 @@ async function saved(page) {
   await page.getByRole('button', { name: /Save bill · received ₹200/ }).click()
   const b2 = await saved(page)
   check(/B-0002/.test(b2) && /due/.test(b2), `part payment saved with a due (${b2.replace(/\s+/g, ' ')})`)
-  await card(page, 'Ravi Kumar').getByText(/^Due ₹/).waitFor({ timeout: 10000 })
+  await card(page, 'Ravi Kumar')
+    .getByText(/^Due ₹/)
+    .waitFor({ timeout: 10000 })
   check(true, 'queue card shows Due badge')
-  await page.locator('main [data-stat="OP collected"]').getByText(/UPI ₹200/).waitFor({ timeout: 10000 })
+  await page
+    .locator('main [data-stat="OP collected"]')
+    .getByText(/UPI ₹200/)
+    .waitFor({ timeout: 10000 })
   check(true, 'Collected tile splits UPI')
 
   // 3. Receive the balance on the bill page.
-  await card(page, 'Ravi Kumar').getByRole('link', { name: /^B-\d+/ }).click()
+  await card(page, 'Ravi Kumar')
+    .getByRole('link', { name: /^B-\d+/ })
+    .click()
   await page.getByRole('heading', { name: 'Bill B-0002' }).waitFor()
   await page.getByRole('button', { name: /^Receive ₹/ }).click()
   await page.getByText(/received \(Cash\)/).waitFor()
-  await page.getByText(/^Paid ₹/).first().waitFor()
+  await page
+    .getByText(/^Paid ₹/)
+    .first()
+    .waitFor()
   check(!(await page.getByRole('heading', { name: 'Receive payment' }).isVisible()), 'balance received; nothing due')
   await page.screenshot({ path: SHOTS + 'bill-page.png', fullPage: true })
 
   // 4. Cancel a payment needs a reason; bill can be cancelled only after.
-  check(await page.getByText('To cancel this bill, cancel its payments first.').isVisible(), 'bill with payments cannot be cancelled directly')
+  check(
+    await page.getByText('To cancel this bill, cancel its payments first.').isVisible(),
+    'bill with payments cannot be cancelled directly',
+  )
   await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
   await page.getByRole('button', { name: 'Cancel payment' }).click()
   await page.getByText('Write a short reason').waitFor()
@@ -113,7 +136,7 @@ async function saved(page) {
   await page.getByRole('button', { name: 'Save bill (unpaid)' }).click()
   check(/B-0003/.test(await saved(page)), 'unpaid bill saved')
   await openNav(page, 'Patients')
-  await page.getByLabel('Search patients').fill('selvam')
+  await page.getByLabel('Find a patient').fill('selvam')
   await page.getByText('1 found').waitFor()
   await page.getByRole('link', { name: /Selvam/ }).click()
   await page.getByText(/Total due ₹/).waitFor()

@@ -119,7 +119,7 @@ export function SelfTokenPage() {
       ) : current ? (
         <div className="mt-6 rounded-lg border border-stone-200 bg-white p-6 text-center" role="status">
           <h1 className="text-sm font-normal text-stone-600">{current.again ? 'You already have a token' : 'Your token'}</h1>
-          <p className="my-2 text-7xl leading-none font-bold text-brand-800 tabular-nums">{current.token}</p>
+          <p className="my-2 text-7xl leading-none font-semibold text-brand-800 tabular-nums">{current.token}</p>
           <p className="font-medium">{current.name}</p>
           <p className="text-sm text-stone-600">{current.session} session</p>
           <div className="mt-4 rounded-lg bg-stone-50 px-4 py-3 text-left">

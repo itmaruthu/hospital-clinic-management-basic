@@ -68,7 +68,7 @@ export function GetReadyCard({ hadToken }: { hadToken: boolean }) {
           <li key={s.id} className="flex items-center gap-3 py-2.5">
             <span
               aria-hidden
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                 s.done ? 'bg-brand-700 text-white' : 'border-2 border-stone-300 text-transparent'
               }`}
             >

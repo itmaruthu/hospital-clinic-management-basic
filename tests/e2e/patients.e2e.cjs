@@ -14,7 +14,7 @@ const assert = (cond, msg) => {
 // Moves inside the app (no page reload), the way staff use it, so it also works offline.
 async function openPatients(page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Patients' }).last().click()
-  await page.getByLabel('Search patients').waitFor()
+  await page.getByLabel('Find a patient').waitFor()
 }
 
 async function register(page, { phone = '', name, years = '', months = '', gender, address = '' }, shot) {
@@ -34,10 +34,20 @@ async function register(page, { phone = '', name, years = '', months = '', gende
 
 async function search(page, q) {
   await openPatients(page)
-  await page.getByLabel('Search patients').fill(q)
+  await page.getByLabel('Find a patient').fill(q)
   await page.waitForFunction(() => !document.body.innerText.includes('Searching…'))
   await page.waitForTimeout(400)
-  return page.locator('main ul li p.font-medium').allInnerTexts().then((t) => t.map((s) => s.split('\n')[0].replace(/\s+\d.*$/, '').trim()))
+  return page
+    .locator('main ul li p.font-medium')
+    .allInnerTexts()
+    .then((t) =>
+      t.map((s) =>
+        s
+          .split('\n')[0]
+          .replace(/\s+\d.*$/, '')
+          .trim(),
+      ),
+    )
 }
 
 ;(async () => {
@@ -54,15 +64,25 @@ async function search(page, q) {
   await page.getByText('No patients yet').waitFor()
   assert(true, 'empty register shows a "register first patient" prompt')
 
-  const c1 = await register(page, { phone: '9876543210', name: 'Lakshmi Devi', years: '34', gender: 'Female', address: 'Anna Nagar, Madurai' })
+  const c1 = await register(page, {
+    phone: '9876543210',
+    name: 'Lakshmi Devi',
+    years: '34',
+    gender: 'Female',
+    address: 'Anna Nagar, Madurai',
+  })
   assert(c1 === 'P-0001', 'first patient gets P-0001')
   await page.screenshot({ path: SHOTS + 'patient-profile.png' })
 
   // Family member on the same number: warning appears.
-  const c2 = await register(page, { phone: '9876543210', name: 'Kavya', months: '8', gender: 'Female', address: 'Anna Nagar, Madurai' }, async () => {
-    await page.getByText('Already registered on this number:').waitFor()
-    await page.screenshot({ path: SHOTS + 'patient-new.png', fullPage: true })
-  })
+  const c2 = await register(
+    page,
+    { phone: '9876543210', name: 'Kavya', months: '8', gender: 'Female', address: 'Anna Nagar, Madurai' },
+    async () => {
+      await page.getByText('Already registered on this number:').waitFor()
+      await page.screenshot({ path: SHOTS + 'patient-new.png', fullPage: true })
+    },
+  )
   assert(c2 === 'P-0002', 'family member warning shown, second patient gets P-0002')
   assert((await page.locator('dd').nth(1).innerText()) === '8 m', 'infant age shows in months')
 

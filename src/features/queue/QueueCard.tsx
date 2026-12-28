@@ -63,14 +63,14 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, on
     <li data-kbd-item tabIndex={-1} className={`rounded-lg border border-stone-200 bg-white p-3 md:p-4 ${muted ? 'bg-stone-50' : ''}`}>
       <div className="flex items-start gap-3">
         <div
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-bold tabular-nums ${TOKEN_STYLE[visit.status]}`}
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-semibold tabular-nums ${TOKEN_STYLE[visit.status]}`}
         >
           <span className="sr-only">Token </span>
           {visit.token}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <Link to={`/patients/${visit.patientId}`} className="min-w-0 truncate font-semibold hover:underline">
+            <Link to={`/patients/${visit.patientId}`} className="-my-2.5 block min-w-0 truncate py-2.5 font-semibold hover:underline">
               {visit.patientName}
               {summary && <span className="ml-1.5 text-sm font-normal text-stone-600">{summary}</span>}
             </Link>
@@ -94,7 +94,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, on
           {bill && (
             <Link
               to={`/bills/${bill.id}`}
-              className="mt-1 flex min-h-8 w-fit items-center gap-2 text-sm font-medium text-brand-700 hover:underline"
+              className="mt-1 flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-brand-700 hover:underline"
             >
               {bill.billNo} <BillStateBadge bill={bill} />
             </Link>
@@ -107,7 +107,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, on
                 {visit.noChargeByName && <span className="text-stone-600"> · by {visit.noChargeByName}</span>}
               </span>
               {onNoCharge && (
-                <button type="button" className="min-h-8 text-sm font-medium text-brand-700 underline" onClick={() => onNoCharge(null)}>
+                <button type="button" className="min-h-11 text-sm font-medium text-brand-700 underline" onClick={() => onNoCharge(null)}>
                   Undo
                 </button>
               )}
@@ -148,7 +148,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, on
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="mt-1 min-h-8 text-sm font-medium text-brand-700 hover:underline"
+                className="mt-1 min-h-11 text-sm font-medium text-brand-700 hover:underline"
               >
                 + Add reason for visit
               </button>
@@ -167,7 +167,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, on
                 setReadings(vitalsToForm(visit.vitals))
                 setReadingErrors({})
               }}
-              className="mt-1 block min-h-8 text-sm font-medium text-brand-700 hover:underline"
+              className="mt-1 block min-h-11 text-left text-sm font-medium text-brand-700 hover:underline"
               aria-label={`${vitalsLine ? 'Change' : 'Add'} readings for ${visit.patientName}`}
             >
               {vitalsLine ? 'Change readings' : '+ Add temperature, BP, sugar, height, weight'}
@@ -197,7 +197,12 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, on
         {confirmCancel ? (
           <>
             <span className="mr-auto text-sm text-stone-700">Cancel token {visit.token}?</span>
-            <Button variant="secondary" onClick={() => setConfirmCancel(false)}>
+            <Button
+              variant="secondary"
+              autoFocus
+              onKeyDown={(e) => e.key === 'Escape' && setConfirmCancel(false)}
+              onClick={() => setConfirmCancel(false)}
+            >
               Keep
             </Button>
             <Button

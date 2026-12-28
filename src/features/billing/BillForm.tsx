@@ -145,7 +145,7 @@ export function BillForm({
                 key={s.id}
                 type="button"
                 onClick={() => addService(s)}
-                className="min-h-10 rounded-full bg-brand-50 px-3 text-sm font-medium text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100"
+                className="min-h-11 rounded-full bg-brand-50 px-3 text-sm font-medium text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100"
               >
                 + {s.name} <span className="font-normal text-brand-700">{formatPaise(toPaise(s.price))}</span>
               </button>
@@ -191,14 +191,14 @@ export function BillForm({
                       <p className="min-w-0 flex-1 truncate font-medium">{i.name}</p>
                     ) : (
                       <div className="min-w-0 flex-1">
-                        <label htmlFor={`${i.key}-name`} className="sr-only">
-                          Charge description
+                        <label htmlFor={`${i.key}-name`} className="mb-1 block text-sm font-medium text-stone-700">
+                          What is this charge for?
                         </label>
                         <input
                           id={`${i.key}-name`}
                           autoFocus={!i.name}
                           value={i.name}
-                          placeholder="What is this charge for?"
+                          placeholder="e.g. Dressing"
                           onChange={(e) => update(i.key, { name: e.target.value })}
                           className="min-h-11 w-full rounded-lg border border-stone-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                         />
@@ -264,7 +264,7 @@ export function BillForm({
                       hideLabel
                       className="w-28"
                       value={i.price}
-                      placeholder="Amount"
+                      placeholder="0"
                       autoFocus={i.focusPrice}
                       onValue={(v) => update(i.key, { price: v })}
                     />

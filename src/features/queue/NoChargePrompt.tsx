@@ -31,7 +31,7 @@ export function NoChargePrompt({
               setReason(q)
               setError('')
             }}
-            className={`min-h-9 rounded-full px-3 text-sm ring-1 ${reason === q ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-800 ring-stone-300'}`}
+            className={`min-h-11 rounded-full px-3 text-sm ring-1 ${reason === q ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-stone-800 ring-stone-300'}`}
           >
             {q}
           </button>

@@ -41,7 +41,7 @@ function Section({ title, count, children, collapsible }: { title: string; count
     <section className="mb-5">
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-stone-700">
         {collapsible ? (
-          <button type="button" className="flex min-h-8 items-center gap-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button type="button" className="flex min-h-11 items-center gap-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <span aria-hidden>{open ? '▾' : '▸'}</span> {title} ({count})
           </button>
         ) : (
@@ -159,7 +159,7 @@ export function TodayPage() {
                 setPicked(s === current.session ? null : s)
                 setGiven(null)
               }}
-              className={`min-h-10 rounded-md px-4 text-sm font-medium ${session === s ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
+              className={`min-h-11 rounded-md px-4 text-sm font-medium ${session === s ? 'bg-white text-stone-900 ring-1 ring-stone-200' : 'text-stone-600'}`}
             >
               {SESSION_LABEL[s]}
             </button>
@@ -183,7 +183,7 @@ export function TodayPage() {
                   setDoctorId(d.id)
                   setGiven(null)
                 }}
-                className={`min-h-11 shrink-0 rounded-md px-3 text-left text-sm font-medium ${doctorId === d.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
+                className={`min-h-11 shrink-0 rounded-md px-3 text-left text-sm font-medium ${doctorId === d.id ? 'bg-white text-stone-900 ring-1 ring-stone-200' : 'text-stone-600'}`}
               >
                 {d.name}
                 <span className="block text-xs font-normal text-stone-600">
@@ -222,7 +222,7 @@ export function TodayPage() {
         <div className="mb-4 flex items-center gap-4 rounded-lg bg-brand-700 p-4 text-white" role="status">
           <div className="text-center">
             <p className="text-xs uppercase opacity-80">Token</p>
-            <p className="text-4xl leading-none font-bold tabular-nums">{given.token}</p>
+            <p className="text-4xl leading-none font-semibold tabular-nums">{given.token}</p>
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{given.patientName}</p>

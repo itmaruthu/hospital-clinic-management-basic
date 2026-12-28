@@ -173,7 +173,7 @@ function ShortcutHelp({ targets, onClose }: { targets: GoTarget[]; onClose: () =
       ref={ref}
       aria-labelledby="kbd-help-title"
       onClose={onClose}
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg border border-stone-200 p-0 shadow-xl backdrop:bg-stone-900/40"
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-lg border border-stone-200 p-0 shadow-[0_8px_24px_rgb(0_0_0/0.06)] backdrop:bg-stone-900/40"
     >
       <div className="max-h-[80vh] overflow-y-auto p-5">
         <div className="mb-3 flex items-center justify-between gap-3">

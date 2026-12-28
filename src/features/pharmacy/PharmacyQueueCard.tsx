@@ -66,7 +66,13 @@ export function PharmacyQueueCard({
                   {confirm === visit.id ? (
                     <>
                       <span className="mr-auto text-sm text-stone-700">Remove {visit.patientName} from the queue?</span>
-                      <Button variant="secondary" compact onClick={() => setConfirm(null)}>
+                      <Button
+                        variant="secondary"
+                        compact
+                        autoFocus
+                        onKeyDown={(e) => e.key === 'Escape' && setConfirm(null)}
+                        onClick={() => setConfirm(null)}
+                      >
                         Keep
                       </Button>
                       <Button

@@ -30,13 +30,16 @@ function addMonths(from: Date, months: number) {
 export function AdminPage() {
   const { state, isAdmin, refreshClaims, signOut } = useAuth()
 
-  if (state.status === 'unconfigured' || state.status === 'loading' || (state.status !== 'signedOut' && isAdmin === undefined)) return <LoadingScreen />
+  if (state.status === 'unconfigured' || state.status === 'loading' || (state.status !== 'signedOut' && isAdmin === undefined))
+    return <LoadingScreen />
   if (state.status === 'signedOut') return <LoginPage />
   if (!isAdmin) {
     return (
       <FullScreen>
         <h1 className="text-xl font-semibold">Not an admin</h1>
-        <p className="mt-2 mb-6 text-sm text-stone-600">This login is not allowed to manage clinics. If you were just made an admin, check again.</p>
+        <p className="mt-2 mb-6 text-sm text-stone-600">
+          This login is not allowed to manage clinics. If you were just made an admin, check again.
+        </p>
         <div className="flex gap-2">
           <Button onClick={() => void refreshClaims()}>Check again</Button>
           <Button variant="secondary" onClick={() => void signOut()}>
@@ -114,7 +117,8 @@ function FeedbackList() {
   const { rows, error } = useAdminList(recentFeedback)
   if (error) return <Notice tone="error">{error}</Notice>
   if (!rows) return <p className="text-sm text-stone-600">Loading…</p>
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-stone-600">No feedback yet. Clinics send it from More → Help & feedback.</p>
+  if (rows.length === 0)
+    return <p className="py-6 text-center text-sm text-stone-600">No feedback yet. Clinics send it from More → Help & feedback.</p>
   return (
     <ul className="divide-y divide-stone-100 rounded-lg bg-white border border-stone-200" aria-label="Feedback">
       {rows.map((f) => (
@@ -133,7 +137,8 @@ function ProblemList() {
   const { rows, error } = useAdminList(recentProblems)
   if (error) return <Notice tone="error">{error}</Notice>
   if (!rows) return <p className="text-sm text-stone-600">Loading…</p>
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-stone-600">No problems reported. App crashes and unexpected errors show up here.</p>
+  if (rows.length === 0)
+    return <p className="py-6 text-center text-sm text-stone-600">No problems reported. App crashes and unexpected errors show up here.</p>
   return (
     <ul className="divide-y divide-stone-100 rounded-lg bg-white border border-stone-200" aria-label="Problems">
       {rows.map((p) => (
@@ -145,8 +150,8 @@ function ProblemList() {
           {p.stack && (
             <details className="mt-1">
               <summary className="cursor-pointer text-xs text-stone-600">Details</summary>
-              <pre className="mt-1 max-h-48 overflow-auto rounded bg-stone-50 p-2 text-[11px] whitespace-pre-wrap">{p.stack}</pre>
-              <p className="mt-1 text-[11px] text-stone-600">{p.userAgent}</p>
+              <pre className="mt-1 max-h-48 overflow-auto rounded bg-stone-50 p-2 text-xs whitespace-pre-wrap">{p.stack}</pre>
+              <p className="mt-1 text-xs text-stone-600">{p.userAgent}</p>
             </details>
           )}
         </li>
@@ -179,7 +184,9 @@ function ClinicList() {
 
   const q = search.trim().toLowerCase()
   const shown = q
-    ? rows.filter(({ clinic, owner }) => [clinic.name, clinic.doctorName, owner?.phone ?? '', clinic.id].some((v) => v.toLowerCase().includes(q)))
+    ? rows.filter(({ clinic, owner }) =>
+        [clinic.name, clinic.doctorName, owner?.phone ?? '', clinic.id].some((v) => v.toLowerCase().includes(q)),
+      )
     : rows
   const states = rows.map((r) => planAccess(r.clinic.plan, now))
   const tally = {
@@ -197,7 +204,13 @@ function ClinicList() {
       </Stats>
 
       <div className="mb-4">
-        <TextField label="Find a clinic" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Clinic, doctor, phone or ID" />
+        <TextField
+          label="Find a clinic"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Clinic, doctor, phone or ID"
+        />
       </div>
 
       <ul className="space-y-2" aria-label="Clinics">
@@ -217,7 +230,19 @@ function ClinicList() {
   )
 }
 
-function ClinicRow({ row, now, open, onToggle, onChanged }: { row: ClinicSummary; now: number; open: boolean; onToggle: () => void; onChanged: () => void }) {
+function ClinicRow({
+  row,
+  now,
+  open,
+  onToggle,
+  onChanged,
+}: {
+  row: ClinicSummary
+  now: number
+  open: boolean
+  onToggle: () => void
+  onChanged: () => void
+}) {
   const { clinic, owner } = row
   const access = planAccess(clinic.plan, now)
   const tone = access.state === 'locked' ? 'text-red-700' : access.state === 'ok' ? 'text-emerald-700' : 'text-amber-800'
@@ -291,15 +316,30 @@ function PlanActions({ row, onChanged }: { row: ClinicSummary; onChanged: () => 
           <TextField label="Paid until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
         </div>
         <div className="min-w-48 flex-1">
-          <TextField label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="₹3,000 by UPI, ref 1234" />
+          <TextField
+            label="Note (optional)"
+            value={note}
+            maxLength={200}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="₹3,000 by UPI, ref 1234"
+          />
         </div>
-        <Button disabled={busy || !until} onClick={() => void apply({ kind: 'paidUntil', until: new Date(y, m - 1, d), note, tier }, `Marked as paid (${TIER_INFO[tier].name}).`)}>
+        <Button
+          disabled={busy || !until}
+          onClick={() =>
+            void apply({ kind: 'paidUntil', until: new Date(y, m - 1, d), note, tier }, `Marked as paid (${TIER_INFO[tier].name}).`)
+          }
+        >
           Mark paid
         </Button>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={busy} onClick={() => void apply({ kind: 'extendTrial', days: 14 }, 'Trial extended by 14 days.')}>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void apply({ kind: 'extendTrial', days: 14 }, 'Trial extended by 14 days.')}
+        >
           Extend trial 14 days
         </Button>
         {clinic.plan.status === 'suspended' ? (

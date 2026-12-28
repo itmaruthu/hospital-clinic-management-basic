@@ -137,14 +137,14 @@ export function StockPage() {
         ) : (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <label htmlFor="stock-search" className="sr-only">
+              <label htmlFor="stock-search" className="basis-full text-sm font-medium text-stone-700">
                 Find a medicine
               </label>
               <input
                 id="stock-search"
                 type="search"
                 value={search}
-                placeholder="Find a medicine"
+                placeholder="Paracetamol"
                 onChange={(e) => setSearch(e.target.value)}
                 className="min-h-11 min-w-0 flex-1 rounded-lg border border-stone-300 px-3 text-base outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
               />

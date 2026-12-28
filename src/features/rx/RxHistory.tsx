@@ -68,7 +68,10 @@ export function RxHistory({
                 {rx.followUp && <p className="text-sm text-stone-700">Review visit: {longDate(rx.followUp)}</p>}
                 <p className="mt-1 mb-2 flex flex-wrap items-center gap-x-3 text-xs text-stone-600">
                   {enteredBy(rx) && <span>{enteredBy(rx)}</span>}
-                  <Link to={`/visits/${rx.visitId}/rx`} className="inline-flex min-h-8 items-center font-semibold text-brand-700 underline">
+                  <Link
+                    to={`/visits/${rx.visitId}/rx`}
+                    className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline"
+                  >
                     Open, print or send
                   </Link>
                 </p>

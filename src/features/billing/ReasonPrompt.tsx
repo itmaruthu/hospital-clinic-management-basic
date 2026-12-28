@@ -2,7 +2,19 @@ import { useState } from 'react'
 import { Button } from '../../ui/Button'
 
 /** Inline "why?" box used before cancelling any money entry. */
-export function ReasonPrompt({ label, confirmLabel, busy, onConfirm, onCancel }: { label: string; confirmLabel: string; busy?: boolean; onConfirm: (reason: string) => void; onCancel: () => void }) {
+export function ReasonPrompt({
+  label,
+  confirmLabel,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  label: string
+  confirmLabel: string
+  busy?: boolean
+  onConfirm: (reason: string) => void
+  onCancel: () => void
+}) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   return (
@@ -16,6 +28,7 @@ export function ReasonPrompt({ label, confirmLabel, busy, onConfirm, onCancel }:
         maxLength={200}
         value={reason}
         placeholder="e.g. Wrong amount entered"
+        onKeyDown={(e) => e.key === 'Escape' && onCancel()}
         onChange={(e) => {
           setReason(e.target.value)
           if (e.target.value.trim()) setError('')

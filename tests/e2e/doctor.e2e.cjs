@@ -193,7 +193,10 @@ async function newPatientWithToken(page, { phone, name, years, reason, temp, bp,
   check(true, 'paper prescription entered at the pharmacy; now "Give medicines"')
   // Give medicines from the prescription.
   await page.getByRole('link', { name: 'Give medicines to Ravi Kumar' }).click()
-  await page.getByPlaceholder('Amount').first().fill('2')
+  await page
+    .getByLabel(/^Price of /)
+    .first()
+    .fill('2')
   await page.getByRole('button', { name: /Save sale/ }).click()
   await page.getByRole('heading', { name: 'Pharmacy queue (2)' }).waitFor()
   check(true, 'patient leaves the queue once medicines are given')

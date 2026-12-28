@@ -113,7 +113,7 @@ export function StaffPage() {
                 {!isSelf && m.active && (
                   <SelectField
                     label={`Who is ${m.name}?`}
-                    className="!min-h-10 py-1 text-sm"
+                    className="py-1 text-sm"
                     value={doctors.some((d) => d.id === m.doctorId) ? m.doctorId : ''}
                     options={[{ value: '', label: 'Reception / other staff' }, ...doctors.map((d) => ({ value: d.id, label: d.name }))]}
                     onChange={(e) => {

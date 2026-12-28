@@ -97,7 +97,7 @@ export function DoctorPage() {
               role="radio"
               aria-checked={session === s}
               onClick={() => setPicked(s === current.session ? null : s)}
-              className={`min-h-10 rounded-md px-4 text-sm font-medium ${session === s ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
+              className={`min-h-11 rounded-md px-4 text-sm font-medium ${session === s ? 'bg-white text-stone-900 ring-1 ring-stone-200' : 'text-stone-600'}`}
             >
               {SESSION_LABEL[s]}
             </button>
@@ -114,7 +114,7 @@ export function DoctorPage() {
               role="radio"
               aria-checked={doctorId === d.id}
               onClick={() => setDoctorId(d.id)}
-              className={`min-h-11 shrink-0 rounded-md px-3 text-sm font-medium ${doctorId === d.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
+              className={`min-h-11 shrink-0 rounded-md px-3 text-sm font-medium ${doctorId === d.id ? 'bg-white text-stone-900 ring-1 ring-stone-200' : 'text-stone-600'}`}
             >
               {d.name}
             </button>
@@ -183,7 +183,7 @@ function DoctorPatientCard({
     >
       <div className="flex items-start gap-3">
         <div
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-bold tabular-nums ${
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-semibold tabular-nums ${
             visit.status === 'with_doctor' ? 'bg-brand-700 text-white' : done ? 'bg-stone-100 text-stone-600' : 'bg-brand-50 text-brand-800'
           }`}
         >
@@ -220,7 +220,7 @@ function DoctorPatientCard({
           ))}
           <Link
             to={`/patients/${visit.patientId}`}
-            className="mt-1 inline-flex min-h-8 items-center text-sm font-medium text-brand-700 hover:underline"
+            className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline"
           >
             Details and history
           </Link>

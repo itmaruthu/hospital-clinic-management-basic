@@ -78,7 +78,7 @@ describe('BillForm', () => {
     await user.click(screen.getByRole('button', { name: /Save bill/ }))
     expect(onSave).not.toHaveBeenCalled()
     expect(screen.getByText('Enter what this charge is for')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Charge description'), 'Injection')
+    await user.type(screen.getByLabelText('What is this charge for?'), 'Injection')
     await user.click(screen.getByRole('button', { name: /Save bill/ }))
     expect(onSave.mock.calls[0][0].items[0]).toMatchObject({ name: 'Injection', amount: 5000 })
   })
@@ -87,7 +87,14 @@ describe('BillForm', () => {
     const onSave = vi.fn()
     const user = userEvent.setup()
     render(
-      <BillForm services={[]} initialItems={[{ key: 'm', serviceId: null, name: 'Medicines', qty: 1, price: '' }]} title="Items" noun="sale" fullPaymentOnly onSave={onSave} />,
+      <BillForm
+        services={[]}
+        initialItems={[{ key: 'm', serviceId: null, name: 'Medicines', qty: 1, price: '' }]}
+        title="Items"
+        noun="sale"
+        fullPaymentOnly
+        onSave={onSave}
+      />,
     )
     expect(screen.queryByRole('button', { name: 'Pay later' })).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Price of Medicines'), '480')
@@ -134,7 +141,14 @@ describe('BillForm', () => {
 
   it('shows a UPI QR with the amount when paying by UPI', async () => {
     const user = userEvent.setup()
-    render(<BillForm services={[consult]} initialItems={[draftFromService(consult)]} upi={{ upiId: 'clinic@okaxis', name: 'Sri Clinic' }} onSave={vi.fn()} />)
+    render(
+      <BillForm
+        services={[consult]}
+        initialItems={[draftFromService(consult)]}
+        upi={{ upiId: 'clinic@okaxis', name: 'Sri Clinic' }}
+        onSave={vi.fn()}
+      />,
+    )
     expect(screen.queryByRole('button', { name: /Show UPI QR/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'UPI' }))
     await user.click(screen.getByRole('button', { name: 'Show UPI QR · ₹300' }))

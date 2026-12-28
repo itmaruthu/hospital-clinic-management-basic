@@ -171,7 +171,7 @@ function Included({ value }: { value: boolean | string }) {
   if (typeof value === 'string') return <span className="text-sm font-medium">{value}</span>
   return value ? (
     <>
-      <span aria-hidden className="text-lg font-bold text-brand-700">
+      <span aria-hidden className="text-lg font-semibold text-brand-700">
         ✓
       </span>
       <span className="sr-only">Included</span>

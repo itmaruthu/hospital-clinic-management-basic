@@ -78,7 +78,7 @@ export function PatientVisits({ patient }: { patient: Patient }) {
         {open ? (
           <div className="flex items-center justify-between gap-3">
             <p className="min-w-0">
-              <span className="block text-2xl font-bold tabular-nums">Token {open.token}</span>
+              <span className="block text-2xl font-semibold tabular-nums">Token {open.token}</span>
               <span className="block text-sm text-stone-600">
                 {SESSION_LABEL[open.session]} · {STATUS_LABEL[open.status]}
                 {given?.queued ? ' · saved on this device' : ''}

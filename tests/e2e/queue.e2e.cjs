@@ -60,7 +60,7 @@ async function giveFromQueue(page, query, name) {
 
   // From the patient profile.
   await openNav(phone, 'Patients')
-  await phone.getByLabel('Search patients').fill('ravi')
+  await phone.getByLabel('Find a patient').fill('ravi')
   await phone.getByText('1 found').waitFor()
   await phone.getByRole('link', { name: /Ravi Kumar/ }).click()
   await phone.getByRole('button', { name: /Give token/ }).click()
@@ -117,7 +117,7 @@ async function giveFromQueue(page, query, name) {
 
   // Visit history on the profile.
   await openNav(phone, 'Patients')
-  await phone.getByLabel('Search patients').fill('lakshmi')
+  await phone.getByLabel('Find a patient').fill('lakshmi')
   await phone.getByText('1 found').waitFor()
   await phone.getByRole('link', { name: /Lakshmi Devi/ }).click()
   await phone.getByText('Visits').waitFor()
