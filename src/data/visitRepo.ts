@@ -97,6 +97,16 @@ export function setVisitComplaint(db: Firestore, clinicId: string, visitId: stri
   return updateDoc(doc(visitsCol(db, clinicId), visitId), { complaint: complaint.trim(), updatedAt: serverTimestamp() })
 }
 
+/** Marks a visit as free, with why and who (or, with no reason, takes the mark off). */
+export function setVisitNoCharge(db: Firestore, clinicId: string, visitId: string, reason: string | null, byName: string): Promise<void> {
+  const r = reason?.trim()
+  return updateDoc(doc(visitsCol(db, clinicId), visitId), {
+    noCharge: r ? r : deleteField(),
+    noChargeByName: r ? byName : deleteField(),
+    updatedAt: serverTimestamp(),
+  })
+}
+
 /** The pharmacy marks a patient as not buying medicines here (or undoes it). */
 export function setPharmacySkipped(db: Firestore, clinicId: string, visitId: string, skipped: boolean): Promise<void> {
   return updateDoc(doc(visitsCol(db, clinicId), visitId), { pharmacy: skipped ? 'skipped' : deleteField(), updatedAt: serverTimestamp() })

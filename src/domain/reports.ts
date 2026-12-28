@@ -3,9 +3,20 @@
  * numbers always agree with the screens they came from.
  */
 import type { OpSession } from '../lib/session'
-import { due, formatPaise, MODE_LABEL, modeBreakdown, PAYMENT_MODES, type Bill, type BillKind, type Paise, type Payment, type PaymentMode } from './billing'
+import {
+  due,
+  formatPaise,
+  MODE_LABEL,
+  modeBreakdown,
+  PAYMENT_MODES,
+  type Bill,
+  type BillKind,
+  type Paise,
+  type Payment,
+  type PaymentMode,
+} from './billing'
 import { addDays, CATEGORY_LABEL, type Expense } from './expenses'
-import type { Visit } from './visits'
+import { billedVisitIds, isUnbilled, type Visit } from './visits'
 
 export type ByMode = Record<PaymentMode, Paise> & { total: Paise }
 
@@ -34,6 +45,8 @@ export interface Totals {
   stillDue: Paise
   /** Discounts on active bills made in this period. */
   discounts: Paise
+  /** Patients seen with no bill and not marked "no charge". */
+  notBilled: number
 }
 
 export interface DayRow extends Totals {
@@ -49,12 +62,29 @@ export interface DiscountLine {
   reason: string
 }
 
+/** A visit seen without a bill, or marked free, for the owner to check. */
+export interface VisitLine {
+  visitId: string
+  date: string
+  token: number
+  session: OpSession
+  patientName: string
+  patientCode: string
+  /** Why it was free, and who said so (no-charge lines only). */
+  reason?: string
+  byName?: string
+}
+
 export interface Report {
   from: string
   to: string
   totals: Totals
   /** Discounted bills in the period, newest first. */
   discountLines: DiscountLine[]
+  /** Seen with no bill and not marked free, oldest first. */
+  notBilledLines: VisitLine[]
+  /** Marked "no charge", oldest first. */
+  noChargeLines: VisitLine[]
   /** One row per day, oldest first (days with no activity included). */
   days: DayRow[]
 }
@@ -76,6 +106,7 @@ function emptyTotals(): Totals {
     cashInHand: 0,
     stillDue: 0,
     discounts: 0,
+    notBilled: 0,
   }
 }
 
@@ -109,13 +140,32 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
     fn(totals)
   }
 
+  const billed = billedVisitIds(bills)
+  const notBilledLines: VisitLine[] = []
+  const noChargeLines: VisitLine[] = []
+  const line = (v: Visit): VisitLine => ({
+    visitId: v.id,
+    date: v.date,
+    token: v.token,
+    session: v.session,
+    patientName: v.patientName,
+    patientCode: v.patientCode,
+  })
   for (const v of visits) {
     if (v.status === 'cancelled' || !inRange(v.date)) continue
+    const missed = isUnbilled(v, billed)
     both(v.date, (t) => {
       t.patients++
       t.patientsBySession[v.session]++
+      if (missed) t.notBilled++
     })
+    if (missed) notBilledLines.push(line(v))
+    else if (v.noCharge && !billed.has(v.id)) noChargeLines.push({ ...line(v), reason: v.noCharge, byName: v.noChargeByName })
   }
+  const byWhen = (a: VisitLine, b: VisitLine) =>
+    a.date.localeCompare(b.date) || (a.session === b.session ? 0 : a.session === 'morning' ? -1 : 1) || a.token - b.token
+  notBilledLines.sort(byWhen)
+  noChargeLines.sort(byWhen)
 
   const billDate = new Map<string, string>()
   const discountLines: DiscountLine[] = []
@@ -158,7 +208,7 @@ export function buildReport({ from, to, visits, bills, payments, expenses }: Rep
     finish(t)
     rows.push({ date, ...t })
   }
-  return { from, to, totals, discountLines, days: rows }
+  return { from, to, totals, discountLines, notBilledLines, noChargeLines, days: rows }
 }
 
 // ---------- text for WhatsApp ----------
@@ -205,10 +255,16 @@ export function shareText(clinicName: string, r: Report, includeExpenses: boolea
   if (t.duesCollected > 0) lines.push(`(includes old dues ${formatPaise(t.duesCollected)})`)
   lines.push(`*Total collected: ${formatPaise(t.collected.total)}*`)
   if (includeExpenses) {
-    lines.push(`Expenses: ${formatPaise(t.expenses.total)}${modes(t.expenses)}`, `*Net: ${formatPaise(t.net)}*`, `Cash in hand: ${formatPaise(t.cashInHand)}`)
+    lines.push(
+      `Expenses: ${formatPaise(t.expenses.total)}${modes(t.expenses)}`,
+      `*Net: ${formatPaise(t.net)}*`,
+      `Cash in hand: ${formatPaise(t.cashInHand)}`,
+    )
   }
   if (t.discounts > 0) lines.push(`Discounts given: ${formatPaise(t.discounts)}`)
   if (t.stillDue > 0) lines.push(`Still due on these bills: ${formatPaise(t.stillDue)}`)
+  if (t.notBilled > 0) lines.push(`Seen without a bill: ${t.notBilled}`)
+  if (r.noChargeLines.length > 0) lines.push(`No charge: ${r.noChargeLines.length}`)
   return lines.join('\n')
 }
 
@@ -217,13 +273,43 @@ export function shareText(clinicName: string, r: Report, includeExpenses: boolea
 const rupees = (p: Paise) => (p / 100).toFixed(2)
 
 export function dayRowsCsv(r: Report): string[][] {
-  const header = ['Date', 'Patients', 'OP cash', 'OP UPI', 'OP card/other', 'OP total', 'Pharmacy cash', 'Pharmacy UPI', 'Pharmacy card/other', 'Pharmacy total',
-    'Lab total', 'Total collected', 'Of which old dues', 'Expenses', 'Net', 'Cash in hand', 'Still due on bills']
+  const header = [
+    'Date',
+    'Patients',
+    'OP cash',
+    'OP UPI',
+    'OP card/other',
+    'OP total',
+    'Pharmacy cash',
+    'Pharmacy UPI',
+    'Pharmacy card/other',
+    'Pharmacy total',
+    'Lab total',
+    'Total collected',
+    'Of which old dues',
+    'Expenses',
+    'Net',
+    'Cash in hand',
+    'Still due on bills',
+  ]
   const row = (label: string, t: Totals) => [
-    label, String(t.patients),
-    rupees(t.op.cash), rupees(t.op.upi), rupees(t.op.card + t.op.other), rupees(t.op.total),
-    rupees(t.pharmacy.cash), rupees(t.pharmacy.upi), rupees(t.pharmacy.card + t.pharmacy.other), rupees(t.pharmacy.total),
-    rupees(t.lab.total), rupees(t.collected.total), rupees(t.duesCollected), rupees(t.expenses.total), rupees(t.net), rupees(t.cashInHand), rupees(t.stillDue),
+    label,
+    String(t.patients),
+    rupees(t.op.cash),
+    rupees(t.op.upi),
+    rupees(t.op.card + t.op.other),
+    rupees(t.op.total),
+    rupees(t.pharmacy.cash),
+    rupees(t.pharmacy.upi),
+    rupees(t.pharmacy.card + t.pharmacy.other),
+    rupees(t.pharmacy.total),
+    rupees(t.lab.total),
+    rupees(t.collected.total),
+    rupees(t.duesCollected),
+    rupees(t.expenses.total),
+    rupees(t.net),
+    rupees(t.cashInHand),
+    rupees(t.stillDue),
   ]
   return [header, ...r.days.map((d) => row(d.date, d)), row('Total', r.totals)]
 }
@@ -240,7 +326,18 @@ export function entryRowsCsv(payments: Payment[], expenses: Expense[], from: str
     rows.push({
       date: p.date,
       ms: ms ?? 0,
-      cells: [p.date, time(ms), p.session, KIND[p.billKind], p.billNo, p.patientName, MODE_LABEL[p.mode], rupees(p.amount), p.status, p.cancelReason ?? ''],
+      cells: [
+        p.date,
+        time(ms),
+        p.session,
+        KIND[p.billKind],
+        p.billNo,
+        p.patientName,
+        MODE_LABEL[p.mode],
+        rupees(p.amount),
+        p.status,
+        p.cancelReason ?? '',
+      ],
     })
   }
   for (const e of expenses) {
@@ -250,11 +347,25 @@ export function entryRowsCsv(payments: Payment[], expenses: Expense[], from: str
     rows.push({
       date: e.date,
       ms: ms ?? 0,
-      cells: [e.date, time(ms), '', `Expense: ${CATEGORY_LABEL[e.category]}`, '', what, MODE_LABEL[e.mode], rupees(-e.amount), e.status, e.cancelReason ?? ''],
+      cells: [
+        e.date,
+        time(ms),
+        '',
+        `Expense: ${CATEGORY_LABEL[e.category]}`,
+        '',
+        what,
+        MODE_LABEL[e.mode],
+        rupees(-e.amount),
+        e.status,
+        e.cancelReason ?? '',
+      ],
     })
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.ms - b.ms)
-  return [['Date', 'Time', 'Session', 'Type', 'Bill no.', 'Patient / paid to', 'Mode', 'Amount (₹)', 'Status', 'Cancel reason'], ...rows.map((r) => r.cells)]
+  return [
+    ['Date', 'Time', 'Session', 'Type', 'Bill no.', 'Patient / paid to', 'Mode', 'Amount (₹)', 'Status', 'Cancel reason'],
+    ...rows.map((r) => r.cells),
+  ]
 }
 
 /** CSV text that Excel opens correctly (UTF-8 BOM for ₹ and Indian names). */

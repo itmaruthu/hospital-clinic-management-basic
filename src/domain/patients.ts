@@ -107,9 +107,7 @@ export function patientKeywords(name: string, phone: string, code: string): stri
   return [...words]
 }
 
-export type SearchQuery =
-  | { kind: 'none' }
-  | { kind: 'keyword'; keyword: string; mustMatch: string[] }
+export type SearchQuery = { kind: 'none' } | { kind: 'keyword'; keyword: string; mustMatch: string[] }
 
 /**
  * Turns what reception typed into one keyword for the database query plus
@@ -144,4 +142,16 @@ export function parseSearch(raw: string): SearchQuery {
 
 export function formatPatientCode(n: number): string {
   return `P-${String(n).padStart(4, '0')}`
+}
+
+/** Same person's name written a little differently: case, dots, spaces and word order ignored. */
+export function sameName(a: string, b: string): boolean {
+  const x = nameWords(a).sort()
+  const y = nameWords(b).sort()
+  return x.length > 0 && x.join(' ') === y.join(' ')
+}
+
+/** The patient on this number whose name matches the one being registered, if any. */
+export function sameNameOnNumber<T extends { name: string }>(family: T[], name: string): T | undefined {
+  return family.find((p) => sameName(p.name, name))
 }

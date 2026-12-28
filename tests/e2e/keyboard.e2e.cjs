@@ -69,7 +69,7 @@ const { BASE, resetEmulators, signUpClinic, trackErrors, check } = require('./he
   check(true, 'c calls the focused patient in')
   await page.locator('[data-kbd-item]').first().focus()
   await page.keyboard.press('d')
-  await page.getByRole('button', { name: /Done \(1\)/ }).waitFor()
+  await page.getByRole('heading', { name: /Seen, not billed \(1\)/ }).waitFor()
   check(true, 'd marks the focused patient done')
 
   // g then a letter moves between screens; focus goes to the new heading.

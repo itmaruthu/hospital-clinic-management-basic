@@ -1,6 +1,6 @@
 # Test plan
 
-Scope: every page of ClinicDesk, with the most detail on the pages this release changes:
+Scope: every page of MedFlow, with the most detail on the pages this release changes:
 the new-patient form (reason, readings, BMI, token in one step), the queue card readings,
 the Doctor screen, the pharmacy queue, the expiry date, the expense dropdown, the
 specialisation list and the move of prescriptions, expiry and reminders to Plus.

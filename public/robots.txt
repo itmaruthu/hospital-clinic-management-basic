@@ -1,10 +1,14 @@
 # Only the public home page is for search engines; everything else is the signed-in app.
-# The page is built by JavaScript, so its scripts, styles and images must stay crawlable.
+# The page is pre-rendered into index.html; its styles, scripts and images stay crawlable.
 User-agent: *
 Allow: /$
 Allow: /assets/
 Allow: /landing/
 Allow: /icons/
 Allow: /favicon.svg
+Allow: /og-image.png
 Allow: /manifest.webmanifest
+Allow: /sitemap.xml
 Disallow: /
+
+Sitemap: https://clinicdesk-m2pnexus.web.app/sitemap.xml

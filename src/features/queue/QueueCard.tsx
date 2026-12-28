@@ -9,6 +9,7 @@ import { VisitDetailsFields } from './VisitDetailsFields'
 import { formatLocalPhone } from '../../lib/format'
 import { Button } from '../../ui/Button'
 import { BillStateBadge } from '../billing/BillStateBadge'
+import { NoChargePrompt } from './NoChargePrompt'
 
 const TOKEN_STYLE: Record<VisitStatus, string> = {
   waiting: 'bg-brand-50 text-brand-800',
@@ -27,9 +28,13 @@ interface Props {
   onComplaint: (complaint: string) => void
   /** Save the desk readings; leave out to hide the readings editor. */
   onVitals?: (vitals: Vitals) => void
+  /** Mark the visit free with a reason, or take the mark off (null). Leave out to hide. */
+  onNoCharge?: (reason: string | null) => void
 }
 
-export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: Props) {
+export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals, onNoCharge }: Props) {
+  const [askNoCharge, setAskNoCharge] = useState(false)
+  const unbilled = !bill && visit.status === 'done' && !visit.noCharge
   const [editing, setEditing] = useState(false)
   const [readings, setReadings] = useState<VitalsForm | null>(null)
   const [readingErrors, setReadingErrors] = useState<Partial<Record<keyof VitalsForm, string>>>({})
@@ -93,6 +98,20 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
             >
               {bill.billNo} <BillStateBadge bill={bill} />
             </Link>
+          )}
+          {unbilled && <p className="mt-1 w-fit rounded bg-amber-100 px-2 py-0.5 text-sm font-semibold text-amber-900">Seen, not billed</p>}
+          {!bill && visit.noCharge && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-stone-700">
+              <span>
+                <span className="font-semibold">No charge:</span> {visit.noCharge}
+                {visit.noChargeByName && <span className="text-stone-600"> · by {visit.noChargeByName}</span>}
+              </span>
+              {onNoCharge && (
+                <button type="button" className="min-h-8 text-sm font-medium text-brand-700 underline" onClick={() => onNoCharge(null)}>
+                  Undo
+                </button>
+              )}
+            </p>
           )}
 
           {editing ? (
@@ -193,7 +212,7 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
           </>
         ) : (
           <>
-            {!bill && visit.status !== 'cancelled' && (
+            {!bill && !visit.noCharge && visit.status !== 'cancelled' && (
               <Link
                 to={`/bill/new?visit=${visit.id}`}
                 data-kbd-action="b"
@@ -206,6 +225,11 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
               >
                 Bill
               </Link>
+            )}
+            {onNoCharge && !bill && !visit.noCharge && visit.status !== 'cancelled' && visit.status !== 'waiting' && !askNoCharge && (
+              <Button variant="ghost" compact onClick={() => setAskNoCharge(true)}>
+                No charge
+              </Button>
             )}
             {rx && visit.status !== 'cancelled' && (
               <Link
@@ -241,6 +265,16 @@ export function QueueCard({ visit, bill, rx, onStatus, onComplaint, onVitals }: 
           </>
         )}
       </div>
+      {askNoCharge && onNoCharge && (
+        <NoChargePrompt
+          patientName={visit.patientName}
+          onCancel={() => setAskNoCharge(false)}
+          onConfirm={(r) => {
+            setAskNoCharge(false)
+            onNoCharge(r)
+          }}
+        />
+      )}
     </li>
   )
 }

@@ -1,4 +1,4 @@
-# ClinicDesk security review
+# MedFlow security review
 
 Date: 22 Dec 2026. Scope: the code on `claude/great-franklin-1474ym` (commit 1b02054): Firestore rules, sign-in,
 staff access, money records, exports, offline storage, hosting and the build/deploy pipeline.
@@ -46,13 +46,13 @@ project yet, so console settings (App Check, budgets, SMS region, backups) could
 ## Legal and process gaps (India, DPDP Act 2023)
 
 Patients' names, phones, addresses, ages and visits are personal data. Health context makes it sensitive.
-Under the DPDP Act the **clinic is the Data Fiduciary** and ClinicDesk is the **Data Processor**. None of this
+Under the DPDP Act the **clinic is the Data Fiduciary** and MedFlow is the **Data Processor**. None of this
 is legal advice; have a lawyer review before charging clinics.
 
 | Gap | Needed |
 |---|---|
 | No privacy policy or terms on the public page | Privacy policy (what is stored, where, for how long, who can see it) and terms of service |
-| No contract with clinics about data | A short data processing agreement: ClinicDesk processes only on the clinic's instructions, keeps it secure, reports breaches, returns or deletes it at the end |
+| No contract with clinics about data | A short data processing agreement: MedFlow processes only on the clinic's instructions, keeps it secure, reports breaches, returns or deletes it at the end |
 | No way to erase a patient | DPDP gives a right to erasure, while medical-record practice expects long retention. Decide a policy; add owner-only "anonymise patient" |
 | No breach plan | Who is told, how fast (the Data Protection Board and affected people), and how |
 | Region not yet chosen | Create Firestore in **asia-south1 (Mumbai)**; it can't be changed later |

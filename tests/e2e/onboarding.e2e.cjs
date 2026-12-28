@@ -38,7 +38,7 @@ async function login(page, local) {
   const owner = await ownerCtx.newPage(); track(owner, 'owner')
   // A newcomer lands on the public page and starts the trial from it.
   await owner.goto(BASE)
-  await owner.getByRole('heading', { level: 1, name: /OP register, cash book and pharmacy book/ }).waitFor()
+  await owner.getByRole('heading', { level: 1, name: /OP register, doctor’s desk, pharmacy and cash book/ }).waitFor()
   await owner.screenshot({ path: SP + 'landing.png' })
   await owner.getByRole('link', { name: 'Start the 30-day free trial' }).first().click()
   await owner.getByLabel('Mobile number').waitFor()

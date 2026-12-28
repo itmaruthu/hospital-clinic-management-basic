@@ -38,7 +38,7 @@ const staffLinks: NavLinkItem[] = [{ to: '/staff', label: 'Staff & attendance', 
 
 const helpLinks: NavLinkItem[] = [
   { to: '/help', label: 'Help & feedback', hint: 'How-to guide, and tell us what to improve' },
-  { to: '/contact', label: 'Contact us', hint: 'Call or email the ClinicDesk team' },
+  { to: '/contact', label: 'Contact us', hint: 'Call or email the MedFlow team' },
 ]
 
 function LinkList({ items }: { items: NavLinkItem[] }) {

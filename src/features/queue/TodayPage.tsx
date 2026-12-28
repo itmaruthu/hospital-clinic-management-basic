@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { setVisitComplaint, setVisitDetails, setVisitStatus } from '../../data/visitRepo'
+import { setVisitComplaint, setVisitDetails, setVisitNoCharge, setVisitStatus } from '../../data/visitRepo'
 import { collectionByMode, formatPaise, modeBreakdown, type Bill } from '../../domain/billing'
 import type { Patient } from '../../domain/types'
 import { groupQueue, nextToCall, queueStats, type Visit, type VisitStatus } from '../../domain/visits'
@@ -18,6 +18,7 @@ import { useFeatures } from '../plan/useFeatures'
 import { useDayBills, useDayPayments } from '../billing/useBilling'
 import { FollowUpsCard } from '../rx/FollowUpsCard'
 import { SalaryDueCard } from '../staff/SalaryDueCard'
+import { GetReadyCard } from '../setup/GetReadyCard'
 import { QueueCard } from './QueueCard'
 import { useDoctorChoice } from './useDoctors'
 import { doctorIdOf } from '../../domain/doctors'
@@ -56,7 +57,7 @@ function Section({ title, count, children, collapsible }: { title: string; count
 
 export function TodayPage() {
   const { plus, pro } = useFeatures()
-  const { clinic, actor, isOwner } = useClinic()
+  const { clinic, actor, isOwner, member } = useClinic()
   const now = useNow()
   const online = useOnlineStatus()
   const navigate = useNavigate()
@@ -78,6 +79,8 @@ export function TodayPage() {
   const dayPayments = useDayPayments(current.date)
   const billByVisit = new Map<string, Bill>()
   for (const b of dayBills ?? []) if (b.kind === 'op' && b.visitId && b.status === 'active') billByVisit.set(b.visitId, b)
+  // Only once the day's bills have loaded, so nobody is wrongly shown as not billed.
+  const notBilled = dayBills ? groups.done.filter((v) => !billByVisit.has(v.id) && !v.noCharge) : []
   const collected = collectionByMode(
     (dayPayments ?? []).filter((p) => p.session === session && doctorIdOf(p) === doctorId),
     'op',
@@ -120,6 +123,7 @@ export function TodayPage() {
   const status = (v: Visit, s: VisitStatus) => db && void write(setVisitStatus(db, clinic.id, actor, v, s))
   const complaint = (v: Visit, c: string) => db && void write(setVisitComplaint(db, clinic.id, v.id, c))
   const vitals = (v: Visit, x: Vitals) => db && void write(setVisitDetails(db, clinic.id, v.id, v.complaint, x))
+  const noCharge = (v: Visit, r: string | null) => db && void write(setVisitNoCharge(db, clinic.id, v.id, r, member.name))
   const card = (v: Visit) => (
     <QueueCard
       key={v.id}
@@ -129,6 +133,7 @@ export function TodayPage() {
       onStatus={(s) => status(v, s)}
       onComplaint={(c) => complaint(v, c)}
       onVitals={(x) => vitals(v, x)}
+      onNoCharge={(r) => noCharge(v, r)}
     />
   )
 
@@ -205,6 +210,7 @@ export function TodayPage() {
         </div>
       )}
 
+      {isOwner && dayVisits && <GetReadyCard hadToken={dayVisits.length > 0} />}
       {plus && dayVisits && <FollowUpsCard today={current.date} dayVisits={dayVisits} />}
       {pro && isOwner && <SalaryDueCard today={current.date} />}
 
@@ -247,7 +253,7 @@ export function TodayPage() {
             </p>
           </div>
           <Link to={`/bills/${billSaved.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline">
-            View
+            Receipt
           </Link>
           <button type="button" className="min-h-11 px-1 text-sm underline" onClick={() => setBillSaved(null)}>
             Dismiss
@@ -283,8 +289,11 @@ export function TodayPage() {
           <Section title="Waiting" count={groups.waiting.length}>
             {groups.waiting.map(card)}
           </Section>
-          <Section title="Done" count={groups.done.length} collapsible>
-            {groups.done.map(card)}
+          <Section title="Seen, not billed" count={notBilled.length}>
+            {notBilled.map(card)}
+          </Section>
+          <Section title="Done" count={groups.done.length - notBilled.length} collapsible>
+            {groups.done.filter((v) => !notBilled.includes(v)).map(card)}
           </Section>
           <Section title="Cancelled" count={groups.cancelled.length} collapsible>
             {groups.cancelled.map(card)}

@@ -1,6 +1,6 @@
 # Plans and pricing
 
-ClinicDesk has a 30-day free trial with every feature. After it, a clinic picks one
+MedFlow has a 30-day free trial with every feature. After it, a clinic picks one
 of three plans. Payment is by UPI, arranged on WhatsApp; the admin turns the plan on
 (`/admin` → Plan → Mark paid). Nothing is charged automatically.
 

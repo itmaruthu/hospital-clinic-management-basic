@@ -38,6 +38,10 @@ export interface Visit {
   doneAt?: Timestamp
   /** 'skipped' when the pharmacy noted the patient is not buying medicines here. */
   pharmacy?: 'skipped'
+  /** Why the visit is free (e.g. "Free review visit"); seen without a bill on purpose. */
+  noCharge?: string
+  /** Who marked it free. */
+  noChargeByName?: string
   /** 'self' when the patient took the token by scanning the waiting-room QR. */
   source?: 'self'
   createdAt: Timestamp
@@ -92,4 +96,14 @@ export function nextToCall(visits: Visit[]): Visit | undefined {
 /** Token numbers run per session, and per doctor for added doctors (Pro). */
 export function tokenCounterId(date: string, session: OpSession, doctorId?: string): string {
   return doctorId && doctorId !== 'main' ? `tokens-${date}-${session}-${doctorId}` : `tokens-${date}-${session}`
+}
+
+/** Visit ids that have an active OP bill. */
+export function billedVisitIds(bills: { kind: string; visitId: string | null; status: string }[]): Set<string> {
+  return new Set(bills.filter((b) => b.kind === 'op' && b.visitId && b.status === 'active').map((b) => b.visitId!))
+}
+
+/** Seen by the doctor, with no bill and not marked free: money the clinic may have missed. */
+export function isUnbilled(v: Pick<Visit, 'id' | 'status' | 'noCharge'>, billed: Set<string>): boolean {
+  return v.status === 'done' && !v.noCharge && !billed.has(v.id)
 }

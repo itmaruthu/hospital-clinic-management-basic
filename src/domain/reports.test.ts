@@ -128,3 +128,38 @@ describe('presetRange', () => {
     expect(shareText('Clinic', r, true)).toContain('Discounts given: ₹50')
   })
 })
+
+describe('patients seen without a bill', () => {
+  const v = (id: string, token: number, status: Visit['status'], extra: Partial<Visit> = {}) =>
+    ({ id, token, status, date: '2026-12-21', session: 'morning', patientName: `P${token}`, patientCode: `P-000${token}`, ...extra }) as Visit
+  const opBill = (visitId: string, status: Bill['status'] = 'active') =>
+    ({ id: `b-${visitId}`, visitId, kind: 'op', status, date: '2026-12-21', total: 20000, paid: 20000, discount: 0 }) as Bill
+  const r = buildReport({
+    from: '2026-12-21',
+    to: '2026-12-21',
+    visits: [
+      v('v1', 1, 'done'), // billed
+      v('v2', 2, 'done'), // seen, not billed
+      v('v3', 3, 'done', { noCharge: 'Free review visit', noChargeByName: 'Anitha' }),
+      v('v4', 4, 'waiting'), // not seen yet
+      v('v5', 5, 'done'), // its bill was cancelled
+      v('v6', 6, 'cancelled'),
+    ],
+    bills: [opBill('v1'), opBill('v5', 'cancelled')],
+    payments: [],
+    expenses: [],
+  })
+  it('counts and lists them, leaving out billed, free, waiting and cancelled tokens', () => {
+    expect(r.totals.notBilled).toBe(2)
+    expect(r.notBilledLines.map((l) => l.token)).toEqual([2, 5])
+    expect(r.days[0].notBilled).toBe(2)
+  })
+  it('lists free visits with the reason and who', () => {
+    expect(r.noChargeLines).toEqual([expect.objectContaining({ token: 3, reason: 'Free review visit', byName: 'Anitha' })])
+  })
+  it('says so in the WhatsApp day close', () => {
+    const t = shareText('Clinic', r, true)
+    expect(t).toContain('Seen without a bill: 2')
+    expect(t).toContain('No charge: 1')
+  })
+})

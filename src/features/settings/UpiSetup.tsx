@@ -56,7 +56,7 @@ export function UpiSetup({ clinicName, upiId, upiUri, onRead }: Props) {
 
       {payee && (
         <div className="flex gap-4 rounded-lg border border-stone-200 bg-stone-50 p-3">
-          <QrImage text={upiPayUri(payee, 100, 'ClinicDesk test')} label={`Test QR for ₹1 to ${payee.upiId}`} className="w-28 shrink-0 rounded" />
+          <QrImage text={upiPayUri(payee, 100, 'MedFlow test')} label={`Test QR for ₹1 to ${payee.upiId}`} className="w-28 shrink-0 rounded" />
           <div className="text-sm">
             <p className="font-medium">Patients will see a QR like this, with the bill amount.</p>
             <p className="mt-1 text-stone-600">Test it once: scan this with your own phone, pay ₹1, and check it reaches the clinic's account.</p>
