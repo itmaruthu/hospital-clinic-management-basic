@@ -55,7 +55,9 @@ describe('entry dates', () => {
     await assertSucceeds(createBill(staffDb, clinicId, STAFF.uid, target, plain, { amount: 30000, mode: 'cash' }, day(TODAY), true).then((s) => s.committed))
     await assertSucceeds(createBill(staffDb, clinicId, STAFF.uid, target, plain, null, day(istDate(-2)), true).then((s) => s.committed))
     await assertFails(createBill(staffDb, clinicId, STAFF.uid, target, plain, null, day(istDate(-4)), true).then((s) => s.committed))
-    await assertFails(createBill(staffDb, clinicId, STAFF.uid, target, plain, null, day(istDate(1)), true).then((s) => s.committed))
+    // Two days ahead, not one: the rules allow tomorrow in the last hour of the Indian day (a phone clock
+    // running fast at midnight), so "tomorrow" would pass between 23:00 and 24:00 IST.
+    await assertFails(createBill(staffDb, clinicId, STAFF.uid, target, plain, null, day(istDate(2)), true).then((s) => s.committed))
   })
 
   it('refuses a payment moved to an earlier day', async () => {
